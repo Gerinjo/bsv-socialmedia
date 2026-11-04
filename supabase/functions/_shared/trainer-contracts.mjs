@@ -1,6 +1,6 @@
 import {financialDirectoryPhotos,financialRecordPhoto} from './trainer-financial-photos.mjs';
 import {compensationSeason} from '../../../src/trainer-compensation.mjs';
-import {createTrainerContractDraft,validateTrainerContract,trainerContractIssues,contractSourceChanged,contractCandidates,trainerContractAnnualIssues,TRAINER_CONTRACT_VERSION} from '../../../src/trainer-contracts.mjs';
+import {createTrainerContractDraft,validateTrainerContract,trainerContractIssues,contractSourceChanged,contractCandidates,trainerContractAnnualIssues,TRAINER_CONTRACT_VERSION,trainerContractFilename} from '../../../src/trainer-contracts.mjs';
 import {trainerContractDocument} from '../../../src/trainer-contract-document.mjs';
 import {receiptHash} from './referee-receipts.mjs';
 
@@ -30,7 +30,7 @@ export async function handleTrainerContracts(db,actor,body,{pdf,inspectSigned}={
   if(!path)throw new Error('Diese Vertragsfassung liegt noch nicht vor.');
   const {data,error}=await db.storage.from(TRAINER_CONTRACT_BUCKET).download(path);if(error||!data)throw new Error('Die Vertragsdatei konnte nicht geladen werden.');
   const bytes=new Uint8Array(await data.arrayBuffer());if(await receiptHash(bytes)!==(body.kind==='signed'?c.signed_hash:c.document_hash))throw new Error('Die Integritätsprüfung der Vertragsdatei ist fehlgeschlagen.');
-  return {mime:'application/pdf',filename:number(c)+(body.kind==='signed'?'-unterzeichnet':'')+'.pdf',base64:encoded(bytes)};
+  return {mime:'application/pdf',filename:trainerContractFilename(c,body.kind),base64:encoded(bytes)};
  }
  if(!Number.isSafeInteger(body.version)||body.version!==c.version)throw Object.assign(new Error('Der Vertrag wurde inzwischen geändert. Bitte neu laden.'),{status:409});
  if(['delete','cancel'].includes(action))return rpc({action,id,version:c.version,confirmed:body.confirmed===true});
@@ -42,7 +42,7 @@ export async function handleTrainerContracts(db,actor,body,{pdf,inspectSigned}={
  }
  if(action==='preview'){
   if(c.snapshot.templateVersion!==TRAINER_CONTRACT_VERSION)throw new Error('Bitte die archivierte freigegebene Fassung herunterladen.');
-  const bytes=await pdf(trainerContractDocument(c.snapshot),{number:number(c),templateVersion:c.snapshot.templateVersion,draft:true});return {mime:'application/pdf',filename:number(c)+'-Entwurf.pdf',base64:encoded(bytes)};
+  const bytes=await pdf(trainerContractDocument(c.snapshot),{number:number(c),templateVersion:c.snapshot.templateVersion,draft:true});return {mime:'application/pdf',filename:trainerContractFilename(c,'preview'),base64:encoded(bytes)};
  }
  if(action==='issue'){
   if(c.status!=='draft')throw new Error('Nur Entwürfe können freigegeben werden.');

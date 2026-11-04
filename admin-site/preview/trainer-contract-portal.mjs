@@ -1,3 +1,4 @@
+import {trainerContractFilename} from '/trainer-contracts-model.mjs';
 import {validatePortalSubmission,contractEvidencePages,contractPortalStatus,contractGuardianConsentPages} from '/trainer-contract-portal-model.mjs';
 import {trainerContractDocument,trainerContractWaiverDocument} from '/trainer-contract-document.mjs';
 import {trainerPreviewRaw} from '/preview-trainer-management.mjs';
@@ -31,7 +32,7 @@ export async function contractPortalPreviewApi(body,persona,administrator=false)
   const part=body.kind||'contract';let f;
   if(part==='guardian_template')f=await render(contractGuardianConsentPages(c),{number:c.reference,templateVersion:c.snapshot.templateVersion});else if(part==='original')f=raw.issuedFile;else if(['contract','all','agreement','allowance','conduct','club'].includes(part))f=await combined(part==='all');else if(part==='guardian'||part.startsWith('guardian_waiver_')){f=part==='guardian'?raw.guardianFile:raw.guardianFiles?.[part.slice(9)];if(!f)throw new Error('Zustimmung fehlt.');}
   else{const s=c.signatures.find(s=>s.part===part);f=s?await merge([await render(trainerContractWaiverDocument(c.snapshot,part.slice(7),s),{number:c.reference,templateVersion:c.snapshot.templateVersion,signatures:[s]}),await render(contractEvidencePages(c,[s]),{number:c.reference,templateVersion:c.snapshot.templateVersion})]):await render(trainerContractDocument(c.snapshot).slice(part.startsWith('waiver_')?6:0,part.startsWith('waiver_')?9:6),{number:c.reference,templateVersion:c.snapshot.templateVersion,draft:true});}
-  return {...f,mime:'application/pdf',filename:c.reference+'-'+part+'.pdf'};
+  return {...f,mime:'application/pdf',filename:trainerContractFilename(c,part)};
  }
  throw new Error('Unbekannte Aktion.');
  async function combined(waivers){const options={number:c.reference,templateVersion:c.snapshot.templateVersion},files=[];

@@ -1,6 +1,6 @@
 import {trainerPersonalPreviewApi} from '/preview-trainer-management.mjs';
 import {compensationPreviewApi} from '/preview-trainer-compensation.mjs';
-import {contractCandidates,createTrainerContractDraft,validateTrainerContract,trainerContractIssues,contractSourceChanged} from '/trainer-contracts-model.mjs';
+import {contractCandidates,createTrainerContractDraft,validateTrainerContract,trainerContractIssues,contractSourceChanged,trainerContractFilename} from '/trainer-contracts-model.mjs';
 import {trainerContractDocument} from '/trainer-contract-document.mjs';
 const key='bsv-trainer-contracts-preview-v1';
 export async function trainerContractsPreviewApi(body){
@@ -12,11 +12,11 @@ export async function trainerContractsPreviewApi(body){
  if(action==='prepare_all'){const data=await context(body.season),results=[];for(const p of contractCandidates(data,body.season).filter(r=>r.enabled&&!all.some(c=>c.season===body.season&&c.person_id===r.personId&&c.team_id===r.teamId&&c.slot===r.slot&&c.status!=='cancelled')))results.push(create(data,p));return {ok:true,results};}
  const c=all.find(c=>c.id===body.id);if(!c)throw new Error('Vertrag nicht gefunden.');
  if(action==='get')return {...c,reference:'TV-'+c.season.replace('/','-')+'-'+String(c.number).padStart(5,'0'),hasDocument:Boolean(c.issuedFile),hasSignedDocument:Boolean(c.signedFile)};
- if(action==='download'){const file=body.kind==='signed'?c.signedFile:c.issuedFile;if(!file)throw new Error('Datei nicht vorhanden.');return file;}
+ if(action==='download'){const file=body.kind==='signed'?c.signedFile:c.issuedFile;if(!file)throw new Error('Datei nicht vorhanden.');return {...file,filename:trainerContractFilename(c,body.kind)};}
  if(body.version!==c.version)throw new Error('Der Vertrag wurde inzwischen geändert. Bitte neu laden.');
  if(action==='preview'||action==='issue'){
   if(action==='issue'){if(c.status!=='draft')throw new Error('Nur Entwürfe können freigegeben werden.');const issues=trainerContractIssues(c.snapshot);if(issues.length)throw new Error(issues.join(' · '));if(contractSourceChanged(c.snapshot,await context(c.season)))throw new Error('Die Quelldaten wurden geändert.');}
-  const response=await fetch('/preview-contract-pdf',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pages:action==='issue'?trainerContractDocument(c.snapshot).slice(0,6):trainerContractDocument(c.snapshot),options:{number:'TV-'+c.number,templateVersion:c.snapshot.templateVersion,draft:action==='preview'}})});if(!response.ok)throw new Error('PDF konnte nicht erstellt werden.');const file=await response.json();if(action==='preview')return file;c.issuedFile=file;c.status='issued';
+  const response=await fetch('/preview-contract-pdf',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pages:action==='issue'?trainerContractDocument(c.snapshot).slice(0,6):trainerContractDocument(c.snapshot),options:{number:'TV-'+c.number,templateVersion:c.snapshot.templateVersion,draft:action==='preview'}})});if(!response.ok)throw new Error('PDF konnte nicht erstellt werden.');const file=await response.json();if(action==='preview')return {...file,filename:trainerContractFilename(c,'preview')};c.issuedFile=file;c.status='issued';
  }else if(action==='save'){if(c.status!=='draft')throw new Error('Freigegebene Verträge sind unveränderlich.');c.snapshot=validateTrainerContract(body.details);}
  else if(action==='refresh'){if(c.status!=='draft')throw new Error('Freigegebene Verträge sind unveränderlich.');c.snapshot={...createTrainerContractDraft(await context(c.season),c.season,c.person_id,c.team_id,c.slot)};}
  else if(action==='upload_signed'){if(c.status!=='issued'||!body.confirmed||!body.file?.startsWith('data:application/pdf;base64,JVBERi0'))throw new Error('Bitte ein unterzeichnetes PDF bestätigen.');c.signedFile={mime:'application/pdf',filename:'BSV-Vertrag-unterzeichnet.pdf',base64:body.file.split(',')[1]};c.status='signed';}

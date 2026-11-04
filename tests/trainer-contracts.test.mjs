@@ -4,12 +4,25 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {PDFDocument,rgb} from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import {createCompensationPlan} from '../src/trainer-compensation.mjs';
-import {createTrainerContractDraft,validateTrainerContract,trainerContractIssues,trainerContractBatches,contractSourceChanged,contractBankDueDate,trainerContractAnnualIssues} from '../src/trainer-contracts.mjs';
+import {createTrainerContractDraft,validateTrainerContract,trainerContractIssues,trainerContractBatches,contractSourceChanged,contractBankDueDate,trainerContractAnnualIssues,trainerContractFilename} from '../src/trainer-contracts.mjs';
 import {trainerContractDocument} from '../src/trainer-contract-document.mjs';
 import {renderTrainerContractPdf} from '../src/trainer-contract-pdf.mjs';
 const personId='10000000-0000-4000-8000-000000000001',teamId='20000000-0000-4000-8000-000000000001';
 const roster={version:0,teams:[{id:teamId,slug:'u13-d1',name:'D1-Junioren',version:2}],people:[{id:personId,name:'Muster Trainer',active:true,version:3,birth_date:'1990-01-01',street:'Musterstraße 1',postcode:'78315',city:'Radolfzell'}],assignments:[{personId,teamId,slot:'trainer',websiteRole:'Trainer'}]};
 function complete(){const d=createTrainerContractDraft(roster,'2026/2027',personId,teamId,'trainer');return validateTrainerContract({...d,license:'valid',grossMonthlyCents:10500,bank:{holder:'Muster Trainer',iban:'DE89370400440532013000',name:'Testbank'},financialConfirmed:true});}
+test('contract filenames identify the trainer, team, real slot, document type and reference across periods and states',()=>{
+ const c={reference:'TV-2026-2027-00041',season:'2026/2027',slot:'co2',status:'issued',snapshot:{name:'Mila Ernsberger',teamName:'BSV Nordstern Radolfzell · U6 Spielgruppe',teamSlug:'u6-spielgruppe',role:'Trainer'}};
+ assert.equal(trainerContractFilename(c,'guardian'),'Mila-Ernsberger_U6-Spielgruppe_Trainer-3_Elternzustimmung_TV-2026-2027-00041.pdf');
+ assert.match(trainerContractFilename(c,'waiver_november'),/_Auszahlungsabfrage-November-2026_/);assert.match(trainerContractFilename(c,'guardian_waiver_maerz'),/_Elternzustimmung-Verzicht-Maerz-2027_/);
+ assert.match(trainerContractFilename({...c,status:'draft'},'all'),/_Vertragsakte-Entwurf_/);assert.match(trainerContractFilename({...c,status:'cancelled'},'all'),/_Vertragsakte-Storniert_/);
+ assert.match(trainerContractFilename({...c,slot:'co1',snapshot:{...c.snapshot,teamSlug:'herren-1',role:'Co-Trainer'}},'conduct'),/_Herren-1_Co-Trainer-1_Verhaltenskodex_/);
+ assert.notEqual(trainerContractFilename(c,'allowance'),trainerContractFilename(c,'conduct'));
+});
+test('contract filenames normalize umlauts and accents, reject path characters and stay within common filesystem limits',()=>{
+ const c={id:personId,season:'2026/2027',slot:'trainer',snapshot:{name:'Jérôme Müller / ..\\\\?<>: | Test',teamName:'Team'.repeat(100),role:'Trainer',bank:{iban:'DO-NOT-INCLUDE'}}};
+ const filename=trainerContractFilename(c,'all');assert.match(filename,/^Jerome-Mueller-Test_/);assert.match(filename,/\.pdf$/);assert.doesNotMatch(filename,/[\\/<>:"|?*\u0000-\u001f]|DO-NOT-INCLUDE/);assert.ok(filename.length<=244);
+ assert.match(trainerContractFilename({...c,snapshot:{...c.snapshot,name:'../'}},'preview'),/^Trainer_/);
+});
 test('contracts prefill the concept base amount and keep unknown licensing and financial confirmation open',()=>{const d=createTrainerContractDraft(roster,'2026/2027',personId,teamId,'trainer');assert.equal(d.monthlyCents,7000);assert.ok(trainerContractIssues(d).includes('Lizenzstatus ist ungeklärt'));assert.equal(d.financialConfirmed,false);assert.equal(contractSourceChanged(d,roster),false);assert.equal(contractSourceChanged(d,{...roster,version:1}),true);});
 test('ten remuneration months produce three 4/3/3 payments and actual banking dates',()=>{const d=complete(),b=trainerContractBatches(d);assert.deepEqual(b.map(b=>b.months.length),[4,3,3]);assert.deepEqual(b.map(b=>b.amount),[42000,31500,31500]);assert.deepEqual(b.map(b=>b.due),['2026-11-26','2027-03-25','2027-06-28']);assert.equal(contractBankDueDate(2026,3),'2026-03-27');assert.deepEqual(trainerContractIssues(d),[]);});
 test('SG amounts are recalculated server-side; individual periods need intentional month choices',()=>{const d=validateTrainerContract({...complete(),share:33.33,grossMonthlyCents:10501,monthlyCents:999999});assert.equal(d.monthlyCents,3500);d.start='2027-01-01';assert.ok(trainerContractIssues(d).includes('Vergütungsmonat liegt außerhalb der Laufzeit'));assert.throws(()=>validateTrainerContract({...d,paidMonths:[1,1]}));assert.throws(()=>validateTrainerContract({...complete(),bank:{holder:'X',iban:'DE0012345',name:'Bank'}}));});

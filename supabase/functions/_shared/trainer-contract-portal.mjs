@@ -1,3 +1,4 @@
+import {trainerContractFilename} from '../../../src/trainer-contracts.mjs';
 import {validatePortalSubmission,contractEvidencePages,contractPortalStatus,contractPortalBatches,contractGuardianConsentPages} from '../../../src/trainer-contract-portal.mjs';
 import {trainerContractDocument,trainerContractWaiverDocument} from '../../../src/trainer-contract-document.mjs';
 import {receiptHash} from './referee-receipts.mjs';
@@ -43,7 +44,7 @@ export async function handleContractPortal(db,actor,body,{pdf,merge,inspectSigne
   else if(kind==='guardian'||/^guardian_waiver_(november|maerz|juni)$/.test(kind)){bytes=await file(kind);if(!bytes)throw new Error('Diese Zustimmung liegt noch nicht vor.');}
   else if(/^waiver_(november|maerz|juni)$/.test(kind)){const batch=contractPortalBatches(c.snapshot).find(b=>'waiver_'+b.key===kind);if(!batch)throw new Error('Für diesen Zeitraum besteht kein Vergütungsanspruch.');const s=c.signatures.find(s=>s.part===kind);if(s)bytes=await waiverDocument(s);else{const section=trainerContractDocument(c.snapshot).find(p=>p.title.startsWith('Auszahlungsabfrage')&&p.blocks.some(b=>b.label==='Fälligkeit'&&b.text===batch.due.split('-').reverse().join('.')));bytes=await pdf(section?[section]:[{title:'Auszahlungsabfrage',blocks:[{kind:'p',text:'Noch nicht unterzeichnet. Fälligkeit '+batch.due}]}],{number:c.reference,templateVersion:c.snapshot.templateVersion,draft:true});}}
   else throw new Error('Bitte ein Vertragsdokument auswählen.');
-  return {mime:'application/pdf',filename:c.reference+'-'+kind+'.pdf',base64:encoded(bytes)};
+  return {mime:'application/pdf',filename:trainerContractFilename(c,kind),base64:encoded(bytes)};
  }
  throw new Error('Unbekannte Aktion für Mein Vertrag.');
 }

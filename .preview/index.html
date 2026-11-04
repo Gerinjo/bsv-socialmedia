@@ -6881,6 +6881,22 @@ export const TRAINER_CONTRACT_MONTHS=[7,8,9,10,11,12,1,2,3,4,5,6];
 export const TRAINER_CONTRACT_DEFAULT_MONTHS=[7,9,10,11,1,2,3,4,5,6];
 export const contractMoney=cents=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(cents/100);
 export const contractDate=iso=>iso?iso.split('-').reverse().join('.'):'Noch offen';
+export function trainerContractFilename(record,kind='contract'){
+ const snapshot=record.snapshot||record,season=record.season||snapshot.season||'',slot=record.slot||snapshot.slot||'trainer',role=snapshot.role||'Trainer';
+ const clean=(value,max,fallback)=>String(value||'').replace(/[äöüÄÖÜßẞ]/g,c=>({ä:'ae',ö:'oe',ü:'ue',Ä:'Ae',Ö:'Oe',Ü:'Ue',ß:'ss',ẞ:'SS'}[c])).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,max).replace(/-+$/,'')||fallback;
+ const teamLabels={'herren-1':'Herren-1','herren-2':'Herren-2','frauen-1':'Frauen-1','frauen-2':'Frauen-2','alte-herren':'Alte-Herren'};
+ const team=Object.hasOwn(teamLabels,snapshot.teamSlug)?teamLabels[snapshot.teamSlug]:(snapshot.teamName||snapshot.teamSlug||'Mannschaft').replace(/^BSV Nordstern Radolfzell\s*·\s*/i,'');
+ const position=slot==='co1'?(role==='Trainer'?'Trainer-2':'Co-Trainer-1'):slot==='co2'?(role==='Trainer'?'Trainer-3':'Co-Trainer-2'):slot.startsWith('extra-')?role+'-Zusatzposition-'+slot.slice(6):role;
+ const types={all:'Vertragsakte',contract:'Trainervertrag',agreement:'Trainervertrag-Zustimmung',allowance:'Freibetragserklaerung',conduct:'Verhaltenskodex',club:'Vereinsgegenzeichnung',guardian:'Elternzustimmung',guardian_template:'Elternzustimmung-Vorlage',original:'Trainervertrag-Original',issued:'Trainervertrag-Original',signed:'Trainervertrag-Unterzeichnet',preview:'Trainervertrag-Entwurf'};
+ const block=String(kind).match(/^(guardian_)?waiver_(november|maerz|juni)$/);
+ let documentType=Object.hasOwn(types,kind)?types[kind]:'Dokument';
+ if(block){const year=/^20\d{2}\/20\d{2}$/.test(season)?season.slice(block[2]==='november'?0:5,block[2]==='november'?4:9):'',month={november:'November',maerz:'Maerz',juni:'Juni'}[block[2]];documentType=(block[1]?'Elternzustimmung-Verzicht':'Auszahlungsabfrage')+'-'+month+(year?'-'+year:'');}
+ if(record.status==='cancelled')documentType+='-Storniert';
+ else if(['all','contract','agreement'].includes(kind)&&record.status==='draft')documentType+='-Entwurf';
+ else if(['all','contract','agreement'].includes(kind)&&record.status==='signed')documentType+='-Unterzeichnet';
+ const reference=record.reference||(Number.isSafeInteger(record.number)?'TV-'+season.replace('/','-')+'-'+String(record.number).padStart(5,'0'):record.id);
+ return [clean(snapshot.name,48,'Trainer'),clean(team,64,'Mannschaft'),clean(position,32,'Position'),clean(documentType,48,'Dokument'),clean(reference,44,'Ohne-ID')].join('_')+'.pdf';
+}
 export function contractPlan(context,season){const defaults=createCompensationPlan(context,season);return context.plan?validateCompensationPlan({...context.plan,teams:{...defaults.teams,...context.plan.teams}}):defaults;}
 export function contractCandidates(context,season){return compensationReport(context,contractPlan(context,season)).teams.flatMap(t=>t.rows.filter(r=>!r.vacant).map(r=>({...r,teamName:t.label,teamSlug:t.slug,person:context.people.find(p=>p.id===r.personId)})));}
 export function createTrainerContractDraft(context,season,personId,teamId,slot){
