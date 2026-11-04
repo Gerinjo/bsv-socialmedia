@@ -66,3 +66,8 @@ test('payment CSV includes only ready requests in the selected scope and protect
  assert.equal(trainerFinancePaymentCsv(trainerFinanceReport(context,{month:'2027-03'})).split('\r\n').length,1);
  const hidden={...report,canViewDecisions:false};assert.deepEqual(trainerFinancePaymentQueue(hidden),{entries:[],ready:[],amount:0});assert.equal(trainerFinancePaymentCsv(hidden).split('\r\n').length,1);
 });
+
+test('prepared drafts remain open and never enter the payment queue or donation totals',()=>{
+ const context=paymentFixture();context.contracts[0].waiverDrafts={waiver_november:{choice:'payout',payoutCents:40004,waivedCents:0,due:'2026-11-26',plannedFor:'2026-11-26'}};
+ const report=trainerFinanceReport(context);assert.equal(report.totals.payout,0);assert.equal(report.totals.donation,0);assert.equal(report.totals.pending,100010);assert.equal(trainerFinancePaymentQueue(report).ready.length,0);
+});

@@ -26,3 +26,13 @@ test('guardian template generation remains behind the same ownership check as th
  let generated=false;const db={rpc:async()=>({data:{error:'Kein Zugriff auf diesen Vertrag.',status:403}})};
  await assert.rejects(()=>handleContractPortal(db,'other-account',{action:'my_contract_download',id:'10000000-0000-4000-8000-000000000001',kind:'guardian_template'},{pdf:async()=>{generated=true;}}),/Kein Zugriff/);assert.equal(generated,false);
 });
+
+
+test('saved choices download as filled unsigned drafts with planned date and actual save time',async()=>{
+ const calls=[],captured=[],draft={choice:'partial',payoutCents:10000,waivedCents:30000,amount:40000,due:'2026-11-26',plannedFor:'2026-11-26',updatedAt:'2026-11-04T10:00:00Z',version:2};
+ const c={id:'10000000-0000-4000-8000-000000000001',status:'signed',reference:'TV-TEST',season:'2026/2027',snapshot:fixtureSnapshot,signatures:[],waiverDrafts:{waiver_november:draft}};
+ const db={rpc:async(_,{payload})=>{calls.push(payload);assert.equal(payload.action,'get');return {data:c};},storage:{from:()=>({upload:()=>{throw Error('Must not write');}})}};
+ const file=await handleContractPortal(db,'actor',{action:'my_contract_download',id:c.id,kind:'waiver_november'},{pdf:async(pages,options)=>{captured.push({pages,options});return new TextEncoder().encode('%PDF-draft');}});
+ assert.match(file.filename,/November-2026.*-Entwurf\.pdf$/);assert.equal(captured[0].options.draft,true);assert.equal(captured[0].options.signatures,undefined);
+ const blocks=captured[0].pages[0].blocks;assert.match(JSON.stringify(blocks),/26.11.2026/);assert.match(JSON.stringify(blocks),/04?.11.2026|4.11.2026/);assert.match(JSON.stringify(blocks),/noch nicht unterschrieben/);assert.deepEqual(blocks.filter(b=>b.kind==='check').map(b=>Boolean(b.checked)),[false,false,true]);assert.equal(blocks.some(b=>b.kind==='ink'),false);assert.equal(calls.length,1);
+});

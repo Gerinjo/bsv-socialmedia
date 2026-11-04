@@ -10,3 +10,15 @@ Deno.test('fresh ownership denial prevents cross-person contract access',async()
 Deno.test('admins cannot sign for a trainer and no document is uploaded on denial',async()=>{const calls=setup(p=>p.action==='get'?c:{error:'Nur der zugeordnete Trainer',status:403});const r=await post({action:'my_contract_sign',id,part:'agreement',version:0,documentHash:c.documentHash,requestId,place:'Radolfzell',strokes,confirmed:true});assert.equal(r.status,403);assert.equal(calls.at(-1).action,'sign');});
 Deno.test('guardian upload checks live authorization before accepting files or touching storage',async()=>{const calls=setup(p=>p.action==='get'?c:{error:'Vertragsberechtigung erforderlich',status:403});const r=await post({action:'my_contract_guardian_upload',id,version:0,file:'data:application/pdf;base64,JVBERi0=',confirmed:true});assert.equal(r.status,403);assert.equal(calls.at(-1).action,'authorize_guardian');});
 Deno.test('invalid or inherited signature steps fail before persisting any evidence',async()=>{const calls=setup();for(const part of ['constructor','toString','agreement']){const r=await post({action:'my_contract_sign',id,part,version:0,documentHash:c.documentHash,requestId,place:'Radolfzell',strokes:[],confirmed:true});assert.equal(r.status,400);}assert.equal(calls.filter(p=>p.action==='sign').length,0);});
+
+Deno.test('preparing a payout is a canonical draft RPC without signature or storage writes',async()=>{
+ const record={...c,status:'signed',hasSignedDocument:true,snapshot:{...c.snapshot,season:'2080/2081',start:'2080-07-01',end:'2081-06-30'}},calls=setup(p=>p.action==='get'?record:{...record,portalVersion:1});
+ const r=await post({action:'my_contract_save_waiver_draft',id,version:0,documentHash:c.documentHash,part:'waiver_november',values:{choice:'payout'},signedAt:'2080-11-26',actor:'forged',strokes});
+ assert.equal(r.status,200);assert.equal(calls.length,2);assert.equal(calls[1].action,'save_waiver_draft');assert.equal(calls[1].values.payoutCents,40000);assert.equal(calls[1].signedAt,undefined);assert.equal(calls[1].strokes,undefined);assert.equal(calls[1].actor,undefined);
+});
+Deno.test('draft writes honor fresh ownership denial and reject invalid choices before mutation',async()=>{
+ const record={...c,status:'signed',hasSignedDocument:true,snapshot:{...c.snapshot,season:'2080/2081',start:'2080-07-01',end:'2081-06-30'}};
+ let calls=setup(p=>p.action==='get'?record:{error:'Nur der zugeordnete Trainer',status:403});
+ let r=await post({action:'my_contract_save_waiver_draft',id,version:0,documentHash:c.documentHash,part:'waiver_november',values:{choice:'donate'}});assert.equal(r.status,403);assert.equal(calls.at(-1).action,'save_waiver_draft');
+ calls=setup(p=>record);r=await post({action:'my_contract_save_waiver_draft',id,version:0,documentHash:c.documentHash,part:'waiver_november',values:{choice:'partial',payoutCents:40001}});assert.equal(r.status,400);assert.equal(calls.length,1);
+});

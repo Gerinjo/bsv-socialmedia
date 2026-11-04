@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {contractPortalBatches,contractPortalStatus,contractProgressState,validatePortalSubmission,validateContractInk,contractEvidencePages,contractGuardianConsentPages} from '../src/trainer-contract-portal.mjs';
+import {contractPortalBatches,contractPortalStatus,validateWaiverDraft,contractProgressState,validatePortalSubmission,validateContractInk,contractEvidencePages,contractGuardianConsentPages} from '../src/trainer-contract-portal.mjs';
 const strokes=[[[.1,.5],[.2,.3],[.3,.6],[.4,.2],[.5,.5]]];
 const snapshot={name:'Example Coach',teamName:'C1',season:'2026/2027',start:'2026-07-01',end:'2027-06-30',paidMonths:[7,9,10,11,1,2,3,4,5,6],monthlyCents:10000,birthDate:'1990-01-01'};
 const c={id:'test',status:'issued',snapshot,season:snapshot.season,signatures:[]};
@@ -59,11 +59,34 @@ test('four signatures do not imply a completed minor contract or sealed PDF',()=
 });
 test('payout progress distinguishes future dates, personal tasks and completed decisions',()=>{
  const record={...c,status:'signed',hasSignedDocument:true};
- for(const administrator of [false,true])assert.equal(contractProgressState(record,{administrator,today:'2026-11-25'}).batches[0].state,'inactive');
+ for(const administrator of [false,true])assert.equal(contractProgressState(record,{administrator,today:'2026-11-25'}).batches[0].state,administrator?'waiting':'action');
  assert.equal(contractProgressState(record,{today:'2026-11-26'}).batches[0].state,'action');
  assert.equal(contractProgressState(record,{administrator:true,today:'2026-11-26'}).batches[0].state,'waiting');
  assert.equal(contractProgressState(c,{today:'2026-12-01'}).batches[0].state,'inactive');
  assert.equal(contractProgressState({...record,signatures:[{part:'waiver_november',values:{choice:'donate'}}]},{administrator:true,today:'2026-12-01'}).batches[0].state,'complete');
  const partYear={...record,snapshot:{...snapshot,start:'2027-01-01'}};
  assert.equal(contractProgressState(partYear).batches[0].notRequired,true);assert.equal(contractProgressState(partYear).batches[0].state,'complete');
+});
+
+test('an early editable choice is an unsigned draft, never a future-dated signature',()=>{
+ const record={...c,status:'signed',hasSignedDocument:true};
+ const body={part:'waiver_november',values:{choice:'partial',payoutCents:10000},signedAt:'2026-11-26',plannedFor:'2099-01-01',strokes};
+ const draft=validateWaiverDraft(body,record,{today:'2026-11-04'});
+ assert.equal(draft.values.payoutCents,10000);assert.equal(draft.values.waivedCents,30000);assert.equal(draft.values.due,'2026-11-26');assert.equal(draft.signedAt,undefined);assert.equal(draft.strokes,undefined);assert.equal(draft.plannedFor,undefined);
+ for(const today of ['2026-11-26','2026-11-27'])assert.throws(()=>validateWaiverDraft(body,record,{today}),/Stichtag/);
+ for(const choice of ['constructor','wrong',null])assert.throws(()=>validateWaiverDraft({...body,values:{choice}},record,{today:'2026-11-04'}));
+ assert.throws(()=>validateWaiverDraft(body,c,{today:'2026-11-04'}),/Vertrag/);
+ assert.throws(()=>validateWaiverDraft(body,{...record,signatures:[{part:'waiver_november'}]},{today:'2026-11-04'}),/unterschrieben/);
+ assert.throws(()=>validatePortalSubmission({...body,confirmed:true,place:'Radolfzell'},record,{today:'2026-11-04'}),/Fälligkeit/);
+});
+test('the final personal signature confirms the frozen choice and retains normal minor consent checks',()=>{
+ const body={part:'waiver_november',values:{choice:'partial',payoutCents:10000},confirmed:true,place:'Radolfzell',strokes},record={...c,status:'signed',hasSignedDocument:true};
+ const values=validateWaiverDraft(body,record,{today:'2026-11-25'}).values,withDraft={...record,waiverDrafts:{waiver_november:{...values,plannedFor:'2026-11-26'}}};
+ assert.equal(validatePortalSubmission(body,withDraft,{today:'2026-11-26'}).values.waivedCents,30000);
+ assert.throws(()=>validatePortalSubmission({...body,values:{choice:'payout'}},withDraft,{today:'2026-11-26'}),/gesperrt/);
+ assert.equal(contractProgressState(withDraft,{today:'2026-11-25'}).batches[0].state,'inactive');
+ assert.equal(contractProgressState(withDraft,{today:'2026-11-26'}).batches[0].state,'action');
+ const minor={...withDraft,snapshot:{...snapshot,birthDate:'2010-01-01'}};
+ assert.equal(validateWaiverDraft(body,minor,{today:'2026-11-25'}).values.payoutCents,10000);
+ assert.throws(()=>validatePortalSubmission(body,minor,{today:'2026-11-26'}),/gesonderte Zustimmung/);
 });

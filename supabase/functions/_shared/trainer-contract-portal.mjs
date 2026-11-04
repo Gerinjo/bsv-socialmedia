@@ -1,6 +1,6 @@
 import {trainerContractFilename} from '../../../src/trainer-contracts.mjs';
-import {validatePortalSubmission,contractEvidencePages,contractPortalStatus,contractPortalBatches,contractGuardianConsentPages} from '../../../src/trainer-contract-portal.mjs';
-import {trainerContractDocument,trainerContractWaiverDocument} from '../../../src/trainer-contract-document.mjs';
+import {validatePortalSubmission,validateWaiverDraft,contractEvidencePages,contractPortalStatus,contractPortalBatches,contractGuardianConsentPages} from '../../../src/trainer-contract-portal.mjs';
+import {trainerContractDocument,trainerContractWaiverDocument,trainerContractWaiverDraftDocument} from '../../../src/trainer-contract-document.mjs';
 import {receiptHash} from './referee-receipts.mjs';
 const bucket='trainer-contracts';
 const encoded=bytes=>{let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s);};
@@ -10,6 +10,12 @@ export async function handleContractPortal(db,actor,body,{pdf,merge,inspectSigne
  if(!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(body.id||''))throw new Error('Bitte einen gültigen Vertrag auswählen.');
  let c=await rpc({action:'get',id:body.id});
  if(action==='get')return c;
+ if(action==='save_waiver_draft'){
+  if(!Number.isSafeInteger(body.version)||body.version<0)throw new Error('Bitte die Unterlagen neu öffnen.');
+  const draft=validateWaiverDraft(body,c);
+  return rpc({action,id:c.id,version:body.version,documentHash:body.documentHash,...draft});
+ }
+
  const origins=new Map(),storage=db.storage.from(bucket),file=async kind=>{const info=await rpc({action:'file',id:c.id,kind});origins.set(kind,info);if(!info.path)return null;const {data,error}=await storage.download(info.path);if(error||!data)throw new Error('Die private Vertragsdatei konnte nicht geladen werden.');const bytes=new Uint8Array(await data.arrayBuffer());if(await receiptHash(bytes)!==info.hash)throw new Error('Die Integritätsprüfung der Vertragsdatei ist fehlgeschlagen.');return bytes;};
  async function store(bytes,path,commit){const hash=await receiptHash(bytes),upload=await storage.upload(path,bytes,{contentType:'application/pdf',upsert:false,cacheControl:'0'});if(upload.error)throw new Error('Die Vertragsdatei konnte nicht sicher abgelegt werden.');try{return await rpc({...commit,id:c.id,path,hash});}catch(error){/* Preserve private files on an unknown database outcome. */throw error;}}
  async function artifact(s){const existing=await file(s.part);if(existing)return existing;const pages=contractEvidencePages(c,[s]),bytes=await pdf(pages,{number:c.reference,templateVersion:c.snapshot.templateVersion});if(c.status==='cancelled')return bytes;await store(bytes,c.id+'/signatures/'+s.part+'-'+s.evidence_hash+'-'+crypto.randomUUID()+'.pdf',{action:'artifact',part:s.part,evidenceHash:s.evidence_hash});return await file(s.part)||bytes;}
@@ -42,9 +48,9 @@ export async function handleContractPortal(db,actor,body,{pdf,merge,inspectSigne
   else if(kind==='original'){bytes=await file('base');if(!bytes)throw new Error('Der Vertrag wurde noch nicht freigegeben.');}
   else if(kind==='guardian_template')bytes=await pdf(contractGuardianConsentPages(c),{number:c.reference,templateVersion:c.snapshot.templateVersion});
   else if(kind==='guardian'||/^guardian_waiver_(november|maerz|juni)$/.test(kind)){bytes=await file(kind);if(!bytes)throw new Error('Diese Zustimmung liegt noch nicht vor.');}
-  else if(/^waiver_(november|maerz|juni)$/.test(kind)){const batch=contractPortalBatches(c.snapshot).find(b=>'waiver_'+b.key===kind);if(!batch)throw new Error('Für diesen Zeitraum besteht kein Vergütungsanspruch.');const s=c.signatures.find(s=>s.part===kind);if(s)bytes=await waiverDocument(s);else{const section=trainerContractDocument(c.snapshot).find(p=>p.title.startsWith('Auszahlungsabfrage')&&p.blocks.some(b=>b.label==='Fälligkeit'&&b.text===batch.due.split('-').reverse().join('.')));bytes=await pdf(section?[section]:[{title:'Auszahlungsabfrage',blocks:[{kind:'p',text:'Noch nicht unterzeichnet. Fälligkeit '+batch.due}]}],{number:c.reference,templateVersion:c.snapshot.templateVersion,draft:true});}}
+  else if(/^waiver_(november|maerz|juni)$/.test(kind)){const batch=contractPortalBatches(c.snapshot).find(b=>'waiver_'+b.key===kind);if(!batch)throw new Error('Für diesen Zeitraum besteht kein Vergütungsanspruch.');const s=c.signatures.find(s=>s.part===kind),draft=c.waiverDrafts?.[kind];if(s)bytes=await waiverDocument(s);else if(draft)bytes=await pdf(trainerContractWaiverDraftDocument(c.snapshot,batch.key,draft),{number:c.reference,templateVersion:c.snapshot.templateVersion,draft:true});else{const section=trainerContractDocument(c.snapshot).find(p=>p.title.startsWith('Auszahlungsabfrage')&&p.blocks.some(b=>b.label==='Fälligkeit'&&b.text===batch.due.split('-').reverse().join('.')));bytes=await pdf(section?[section]:[{title:'Auszahlungsabfrage',blocks:[{kind:'p',text:'Noch nicht unterzeichnet. Fälligkeit '+batch.due}]}],{number:c.reference,templateVersion:c.snapshot.templateVersion,draft:true});}}
   else throw new Error('Bitte ein Vertragsdokument auswählen.');
-  return {mime:'application/pdf',filename:trainerContractFilename(c,kind),base64:encoded(bytes)};
+  return {mime:'application/pdf',filename:trainerContractFilename(c,kind).replace(/\.pdf$/,c.waiverDrafts?.[kind]&&!c.signatures.some(s=>s.part===kind)?'-Entwurf.pdf':'.pdf'),base64:encoded(bytes)};
  }
  throw new Error('Unbekannte Aktion für Mein Vertrag.');
 }

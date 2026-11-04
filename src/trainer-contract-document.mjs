@@ -34,3 +34,9 @@ export function trainerContractWaiverDocument(snapshot,key,signature){
  }
  return [page];
 }
+
+export function trainerContractWaiverDraftDocument(snapshot,key,draft){
+ const pages=trainerContractWaiverDocument(snapshot,key,{part:'waiver_'+key,values:draft});
+ pages[0].blocks.unshift({kind:'p',text:'Änderbarer Entwurf · noch nicht unterschrieben und noch kein verbindlicher Verzicht.'},{kind:'field',label:'Vorgesehen für / früheste abschließende Unterschrift',text:contractDate(draft.plannedFor)},{kind:'field',label:'Entwurf tatsächlich gespeichert am',text:new Date(draft.updatedAt).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})+' · Europe/Berlin'},{kind:'field',label:'Entwurfsfassung',text:String(draft.version)});
+ return pages;
+}
