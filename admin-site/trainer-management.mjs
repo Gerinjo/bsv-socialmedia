@@ -21,7 +21,8 @@ function createTrainerWorkspace(root,{request,initialView='people',showTabs=true
    const isYouth=t=>/^u[0-9]+(?:-|$)/i.test(t.slug||'')||/^jugend\//.test(t.website_path||'');
    const activeOrder=['herren-1','herren-2','frauen-1','frauen-2','alte-herren'],rank=t=>{const i=activeOrder.indexOf(t.slug);return i<0?activeOrder.length:i;};
    const activeTeams=teams.filter(t=>!isYouth(t)&&!trainerOnlyTeam(t)).sort((a,b)=>rank(a)-rank(b));
-   target.innerHTML='<p class="muted">'+teams.length+' Mannschaften · Zuordnungen für Suite und Homepage</p>'+teamTable(activeTeams,'Aktive und Alte Herren')+teamTable(teams.filter(t=>isYouth(t)&&!trainerOnlyTeam(t)),'Junioren und Juniorinnen')+teamTable(teams.filter(t=>trainerOnlyTeam(t)),'G- bis E-Jugend · Trainerteams')+(teams.length?'':'<p class="empty">Keine Mannschaft passt zum Suchbegriff.</p>');
+   const youthTeams=teams.filter(t=>isYouth(t)&&!trainerOnlyTeam(t)),isGirls=t=>/juniorinnen|mädchen|maedchen/i.test([t.slug,t.name,t.website_path].join(' '));
+   target.innerHTML='<p class="muted">'+teams.length+' Mannschaften · Zuordnungen für Suite und Homepage</p>'+teamTable(activeTeams,'Aktive und Alte Herren · Trainerteams')+teamTable(youthTeams.filter(t=>!isGirls(t)),'Junioren · Trainerteams')+teamTable(youthTeams.filter(isGirls),'Juniorinnen · Trainerteams')+teamTable(teams.filter(t=>trainerOnlyTeam(t)),'G- bis E-Jugend · Trainerteams')+(teams.length?'':'<p class="empty">Keine Mannschaft passt zum Suchbegriff.</p>');
   }
   root.querySelectorAll('[data-private-person]').forEach(b=>b.onclick=()=>openPersonal(b.dataset.privatePerson));
   root.querySelectorAll('[data-edit-person],[data-photo-person]').forEach(b=>b.onclick=()=>editPerson(b.dataset.editPerson||b.dataset.photoPerson,Boolean(b.dataset.photoPerson)));
