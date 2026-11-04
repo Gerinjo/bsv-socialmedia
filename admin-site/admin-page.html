@@ -592,7 +592,7 @@ __RESOURCES_SCRIPT__
     __RECEIPT_OCR__
     __EXPENSE_SCRIPT__
     const contractsWorkspace=createTrainerContractsWorkspace(document.querySelector('#contractsWorkspace'),{request:body=>api('POST',{...body,action:'contract_'+body.action}),portalRequest:body=>api('POST',{...body,action:'my_contract_'+body.action})});
-    const myContractWorkspace=createContractPortalWorkspace(document.querySelector('#myContractWorkspace'),{request:body=>api('POST',{...body,action:'my_contract_'+body.action})});
+    const myContractWorkspace=createContractPortalWorkspace(document.querySelector('#myContractWorkspace'),{request:body=>api('POST',{...body,action:'my_contract_'+body.action}),onManageContract:async(id,season)=>{await switchSuiteArea('trainer_contracts');if(activeSuiteArea==='trainer_contracts')await contractsWorkspace.openById(id,season);}});
     createFootballPortraitFallback(document);
     let trainerWorkflowTab='assignments';
     const assignmentPlanWorkspace=createTrainerCompensationWorkspace(document.querySelector('#assignmentPlanWorkspace'),{mode:'assignments',readOnly:()=>!hasSuiteArea('trainer_compensation'),request:body=>hasSuiteArea('trainer_compensation')?api('POST',{...body,action:'salary_'+body.action}):api('POST',{...body,action:'finance_'+body.action}),onAssignTeam:async teamId=>{if(!hasSuiteArea('trainer_management'))return show('Zum Zuweisen ist das Recht Ehrenamtliche erforderlich.',true);await switchSuiteArea('football_management',{employeeGroup:'teams'});if(activeSuiteArea==='football_management')trainerWorkspace.editTeam(teamId);}});

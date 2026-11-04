@@ -50,5 +50,5 @@ export function createTrainerContractsWorkspace(root,{request:rawRequest,portalR
  async function open(){if(busy)return;root.innerHTML=shell()+'<p role="status">Trainerverträge werden geladen …</p>';return run(async()=>{data=await request({action:'list',season});render();});}
  function canLeave(){if(busy)return false;if(dirty()&&!window.confirm('Ungespeicherte Änderungen am Vertrag verwerfen?'))return false;closeEditor(true);return true;}
  window.addEventListener('beforeunload',ev=>{if(dirty()){ev.preventDefault();ev.returnValue='';}});
- return {openById:id=>run(()=>openRecord(id),'Vertrag wird geladen …'),open,canLeave,clear(){generation++;busy=false;closeEditor(true);data=null;for(const url of urls)URL.revokeObjectURL(url);urls.clear();root.querySelectorAll('dialog').forEach(d=>{d.close();d.remove();});root.innerHTML='';}};
+ return {openById:(id,requestedSeason)=>run(async()=>{if(requestedSeason&&requestedSeason!==season){season=compensationSeason(requestedSeason);data=await request({action:'list',season});render();}await openRecord(id);},'Vertrag wird geladen …'),open,canLeave,clear(){generation++;busy=false;closeEditor(true);data=null;for(const url of urls)URL.revokeObjectURL(url);urls.clear();root.querySelectorAll('dialog').forEach(d=>{d.close();d.remove();});root.innerHTML='';}};
 }
