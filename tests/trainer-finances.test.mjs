@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {trainerFinanceReport,trainerFinanceCsv} from '../src/trainer-finances.mjs';
+import {trainerFinanceReport,trainerFinanceCsv,trainerFinancePaymentQueue,trainerFinancePaymentCsv} from '../src/trainer-finances.mjs';
 import {createCompensationPlan,compensationKey} from '../src/trainer-compensation.mjs';
 const pid='10000000-0000-4000-8000-000000000001',tid='20000000-0000-4000-8000-000000000001',cid='30000000-0000-4000-8000-000000000001';
 function fixture(){const c={season:'2026/2027',asOf:'2027-07-01',canViewDecisions:true,teams:[{id:tid,slug:'u15-c1',name:'C1-Junioren'}],people:[{id:pid,name:'Example Coach',active:true}],assignments:[{teamId:tid,personId:pid,slot:'trainer',websiteRole:'Trainer'}],contracts:[]};c.plan=createCompensationPlan(c,c.season);return c;}
@@ -15,3 +15,54 @@ test('invalid or duplicate declarations remain open rather than changing confirm
 test('confirmed individual draft amounts can price an active position without a standard rate',()=>{const c=fixture();c.teams[0].slug='herren-1';c.plan=createCompensationPlan(c,c.season);c.contracts=[contract({status:'draft',snapshot:{...contract().snapshot,financialConfirmed:true,monthlyCents:35000,license:'none'}})];const r=trainerFinanceReport(c);assert.equal(r.quality.unpriced,0);assert.equal(r.totals.planned,350000);assert.equal(r.totals.contractTotal,0);});
 test('explicit empty or out-of-term draft months do not silently restore ten payments',()=>{const c=fixture();c.contracts=[contract({status:'draft',snapshot:{...contract().snapshot,financialConfirmed:true,paidMonths:[]}})];assert.equal(trainerFinanceReport(c).totals.totalMax,0);c.contracts[0].snapshot.paidMonths=[7];c.contracts[0].snapshot.start='2026-09-01';assert.equal(trainerFinanceReport(c).totals.totalMax,0);});
 test('open future decisions and already due decisions are separate parts of the same liability',()=>{const c=fixture();c.asOf='2026-12-01';c.contracts=[contract()];const t=trainerFinanceReport(c).totals;assert.equal(t.pendingDue,40004);assert.equal(t.pendingFuture,60006);assert.equal(t.pendingDue+t.pendingFuture,t.pending);});
+
+function paymentFixture(choice,extra={}){
+ const context=fixture();context.asOf='2026-11-26';
+ const declaration={part:'waiver_november',choice,payoutCents:choice==='donate'?0:choice==='partial'?10000:40004,waivedCents:choice==='donate'?40004:choice==='partial'?30004:0,due:'2026-11-26',signedAt:'2026-11-26T12:00:00Z',...extra};
+ context.contracts=[contract({declarations:choice?[declaration]:[]})];return context;
+}
+test('payment preparation is blocked without the mandatory declaration even after maturity',()=>{
+ const context=paymentFixture();context.asOf='2026-12-01';const queue=trainerFinancePaymentQueue(trainerFinanceReport(context));
+ assert.equal(queue.ready.length,0);assert.equal(queue.amount,0);assert.equal(queue.entries[0].state,'awaiting_declaration');assert.equal(queue.entries[0].payout,0);assert.equal(queue.entries[1].state,'awaiting_date');
+ assert.equal(trainerFinancePaymentCsv(trainerFinanceReport(context)).split('\r\n').length,1);
+});
+test('full payout, partial waiver and full waiver prepare exactly the signed payout amount',()=>{
+ for(const [choice,payout,donation,state] of [['payout',40004,0,'ready'],['partial',10000,30004,'ready'],['donate',0,40004,'donated']]){
+  const queue=trainerFinancePaymentQueue(trainerFinanceReport(paymentFixture(choice)));
+  assert.equal(queue.entries[0].state,state);assert.equal(queue.amount,payout);assert.equal(queue.entries[0].payout,payout);assert.equal(queue.entries[0].donation,donation);assert.equal(queue.ready.length,choice==='donate'?0:1);
+ }
+});
+test('payment preparation rejects future, absent and prematurely dated signature evidence',()=>{
+ for(const signedAt of [null,'bad','2026-11-25T12:00:00Z','2026-11-27T12:00:00Z']){
+  const queue=trainerFinancePaymentQueue(trainerFinanceReport(paymentFixture('payout',{signedAt})));
+  assert.equal(queue.ready.length,0);assert.equal(queue.entries[0].state,'awaiting_declaration');
+ }
+ const context=paymentFixture('payout');context.asOf='2026-11-25';assert.equal(trainerFinancePaymentQueue(trainerFinanceReport(context)).entries[0].state,'awaiting_date');
+});
+test('payment preparation respects Berlin signature date and a contract beginning after maturity',()=>{
+ let context=paymentFixture('payout',{signedAt:'2026-11-25T23:00:00Z'});
+ assert.equal(trainerFinancePaymentQueue(trainerFinanceReport(context)).ready.length,1);
+ context.contracts[0].snapshot.start='2026-11-30';
+ context.contracts[0].declarations[0]={...context.contracts[0].declarations[0],payoutCents:10001};
+ context.asOf='2026-11-30';assert.equal(trainerFinancePaymentQueue(trainerFinanceReport(context)).ready.length,0);
+ context.contracts[0].declarations[0].signedAt='2026-11-30T12:00:00Z';assert.equal(trainerFinancePaymentQueue(trainerFinanceReport(context)).amount,10001);
+});
+test('an unfinished or cancelled contract and invalid declarations never enter payment preparation',()=>{
+ for(const status of ['issued','draft','cancelled']){const context=paymentFixture('payout');context.contracts[0].status=status;assert.equal(trainerFinancePaymentQueue(trainerFinanceReport(context)).ready.length,0);}
+ for(const mutation of [d=>({...d,payoutCents:40005}),d=>({...d,choice:'donate'}),d=>({...d,due:'2026-11-25'})]){
+  const context=paymentFixture('payout');context.contracts[0].declarations[0]=mutation(context.contracts[0].declarations[0]);assert.equal(trainerFinancePaymentQueue(trainerFinanceReport(context)).ready.length,0);
+ }
+ const context=paymentFixture('payout');context.contracts[0].declarations.push({...context.contracts[0].declarations[0]});assert.equal(trainerFinancePaymentQueue(trainerFinanceReport(context)).ready.length,0);
+});
+test('tax and late review flags hold signed payout requests for club review',()=>{
+ for(const type of ['tax','late']){
+  const context=paymentFixture('partial',type==='late'?{lateReviewRequired:true}:{});if(type==='tax')context.contracts[0].taxReviewRequired=true;
+  const queue=trainerFinancePaymentQueue(trainerFinanceReport(context));assert.equal(queue.ready.length,0);assert.equal(queue.entries[0].state,'review');assert.equal(queue.entries[0].payout,10000);
+ }
+});
+test('payment CSV includes only ready requests in the selected scope and protects spreadsheet text',()=>{
+ const context=paymentFixture('partial');context.people[0].name='=unsafe';const report=trainerFinanceReport(context,{month:'2026-11'}),csv=trainerFinancePaymentCsv(report);
+ assert.equal(csv.split('\r\n').length,2);assert.match(csv,/"100,00"/);assert.match(csv,/"300,04"/);assert.match(csv,/"'=unsafe"/);assert.ok(!csv.includes('maerz'));assert.ok(csv.includes(cid));
+ assert.equal(trainerFinancePaymentCsv(trainerFinanceReport(context,{month:'2027-03'})).split('\r\n').length,1);
+ const hidden={...report,canViewDecisions:false};assert.deepEqual(trainerFinancePaymentQueue(hidden),{entries:[],ready:[],amount:0});assert.equal(trainerFinancePaymentCsv(hidden).split('\r\n').length,1);
+});
