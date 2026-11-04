@@ -26,6 +26,28 @@ test('vacancies are explicit reserves, inactive people and excluded teams do not
  const report=compensationReport(roster,p);assert.equal(report.teams[1].rows.find(r=>r.vacant).seasonMax,250000);
  p.teams[id(2)].included=false;const passive={...roster,people:roster.people.map(p=>({...p,active:false}))};assert.equal(compensationReport(passive,p).totals.seasonMax,0);
 });
+test('senior license columns preserve legacy rates and calculate distinct rates, open amounts and overrides',()=>{
+ const legacy=createCompensationPlan(roster);legacy.teams[id(2)].head=20000;legacy.teams[id(2)].share=50;
+ const p=validateCompensationPlan(legacy),key=compensationKey(roster.assignments[2]);
+ assert.equal(p.teams[id(2)].licensed,20000);assert.equal(compensationReport(roster,p).teams[1].rows[0].uncertain,false);
+ p.teams[id(2)].licensed=30000;
+ const row=()=>compensationReport(roster,p).teams[1].rows.find(r=>r.key===key);
+ assert.equal(row().rateMin,20000);assert.equal(row().rateMax,30000);assert.equal(row().seasonMin,100000);assert.equal(row().seasonMax,150000);assert.equal(row().uncertain,true);
+ p.assignments[key]={license:'valid',monthly:null,payments:null};assert.equal(row().rateMin,30000);assert.equal(row().rateMax,30000);
+ p.assignments[key].license='none';assert.equal(row().rateMin,20000);assert.equal(row().rateMax,20000);
+ p.assignments[key].license='unknown';p.teams[id(2)].licensed=null;assert.ok(row().issues.includes('Monatsbetrag fehlt'));assert.equal(row().rateMax,null);
+ p.assignments[key].monthly=25000;assert.equal(row().rateMin,25000);assert.equal(row().rateMax,25000);assert.deepEqual(row().issues,[]);
+ p.teams[id(2)].licensed=0;assert.throws(()=>validateCompensationPlan(p),/Lizenz/);
+ p.teams[id(2)].head=0;assert.equal(validateCompensationPlan(p).teams[id(2)].licensed,0);
+ for(const invalid of [-1,100.5,NaN,10000001]){p.teams[id(2)].licensed=invalid;assert.throws(()=>validateCompensationPlan(p));}
+});
+test('API round-trips independent senior license rates without dropping existing season fields',async()=>{
+ const p=createCompensationPlan(roster);p.teams[id(2)].head=20000;p.teams[id(2)].licensed=30000;p.teams[id(2)].co=10000;
+ let stored;const db={rpc:async(_name,{payload})=>{if(payload.action==='save'){stored=structuredClone(payload.plan);return {data:{ok:true,version:1}};}return {data:{...roster,version:1,plan:structuredClone(stored)}};}};
+ await handleTrainerCompensation(db,'admin',{action:'salary_save',season:p.season,version:0,plan:p});
+ const loaded=await handleTrainerCompensation(db,'admin',{action:'salary_list',season:p.season});
+ assert.equal(loaded.plan.teams[id(2)].head,20000);assert.equal(loaded.plan.teams[id(2)].licensed,30000);assert.equal(loaded.plan.teams[id(2)].co,10000);assert.deepEqual(loaded.plan.youthRates,p.youthRates);
+});
 test('invalid money, payment counts, fractional cents, dates, percentages and injected roles are rejected',()=>{
  for(const edit of [p=>p.youthRates.d.base=-1,p=>p.youthRates.d.base=70.5,p=>p.teams[id(1)].share=101,p=>p.teams[id(1)].payments=13,p=>p.season='2026/2028',p=>p.youthRates.d.licensed=500,p=>p.assignments['<script>']={license:'valid',monthly:0,payments:1}]){const p=createCompensationPlan(roster);edit(p);assert.throws(()=>validateCompensationPlan(p));}
 });
