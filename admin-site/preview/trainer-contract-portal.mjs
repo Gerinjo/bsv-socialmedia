@@ -8,14 +8,14 @@ const hash=async v=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new 
 export function contractPreviewOwnPerson(){const r=trainerPreviewRaw(),team=r.teams.find(t=>/^u15/.test(t.slug)),a=r.assignments.find(a=>a.teamId===team?.id&&a.slot==='trainer');return a?.personId||r.people[0]?.id;}
 export async function contractPortalPreviewApi(body,persona,administrator=false){
  const all=JSON.parse(localStorage.getItem(key)||'[]'),own=persona==='mustm'?contractPreviewOwnPerson():null,save=()=>localStorage.setItem(key,JSON.stringify(all));
- const decorate=c=>({...c,portalVersion:c.portalVersion||0,signatures:c.signatures||[],reference:'TV-'+c.season.replace('/','-')+'-'+String(c.number).padStart(5,'0'),documentHash:c.documentHash||'a'.repeat(64),hasDocument:!!c.issuedFile,hasSignedDocument:!!c.signedFile,guardianConfirmed:!!c.guardianFile,canAdminister:administrator,canCountersign:administrator});
+ const decorate=c=>({...c,portalVersion:c.portalVersion||0,signatures:c.signatures||[],reference:'TV-'+c.season.replace('/','-')+'-'+String(c.number).padStart(5,'0'),documentHash:c.documentHash||'a'.repeat(64),hasDocument:!!c.issuedFile,hasSignedDocument:!!c.signedFile,guardianConfirmed:!!c.guardianFile,canAdminister:administrator,canCountersign:administrator&&c.person_id!==own&&!(c.signatures||[]).some(s=>s.part==='agreement'&&s.actor===persona)});
  const render=async(pages,options,extra={})=>{const r=await fetch('/preview-contract-pdf',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pages,options,...extra})});if(!r.ok)throw new Error('PDF konnte nicht erzeugt werden.');return r.json();};
  const merge=async files=>{const r=await fetch('/preview-contract-merge',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(files)});if(!r.ok)throw new Error('PDF konnte nicht verbunden werden.');return r.json();};
  const action=body.action.replace(/^my_contract_/,'');if(action==='list')return {contracts:all.filter(c=>c.person_id===own).map(decorate),linked:!!own};
  const raw=all.find(c=>c.id===body.id);if(!raw||!administrator&&raw.person_id!==own)throw new Error('Kein Zugriff auf diesen Vertrag.');let c=decorate(raw);
  if(action==='get')return c;
  if(action==='sign'){
-  const v=validatePortalSubmission(body,c);if(v.part==='club'?!administrator:raw.person_id!==own)throw new Error('Nur persönlich zugeordnete Unterlagen dürfen unterschrieben werden.');
+  const v=validatePortalSubmission(body,c);if(v.part==='club'?!c.canCountersign:raw.person_id!==own)throw new Error('Nur persönlich zugeordnete Unterlagen dürfen unterschrieben werden.');
   if(raw.status==='cancelled'||!['issued','signed'].includes(raw.status)||!v.part.startsWith('waiver_')&&raw.status!=='issued')throw new Error('Vertrag ist nicht zur Unterschrift freigegeben.');
   if(v.part==='club'&&!contractPortalStatus(c).trainerComplete)throw new Error('Zuerst die drei Trainer-Unterschriften.');
   if(v.part.startsWith('waiver_')&&!contractPortalStatus(c).contractComplete)throw new Error('Zuerst den Vertrag vollständig abschließen.');

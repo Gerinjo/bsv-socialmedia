@@ -3,6 +3,30 @@ export const CONTRACT_SIGNATURE_PARTS={agreement:{label:'Trainervertrag',reason:
 export const CONTRACT_WAIVER_CHOICES={payout:{label:'Vollständig auszahlen',icon:'banknote'},donate:{label:'Vollständig verzichten',icon:'gift'},partial:{label:'Teilweise verzichten',icon:'coins'}};
 export function portalToday(now=new Date()){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 
+// Both directory summaries and full portal records describe the same four signatures.
+export function contractProgressState(c,{administrator=false,today=portalToday()}={}){
+ const parts=new Set((c.signatures||[]).map(s=>s.part)),complete=c.status==='signed',trainerCount=complete?3:c.signatures?['agreement','allowance','conduct'].filter(p=>parts.has(p)).length:Math.max(0,Math.min(3,Number(c.signatureCount)||0)),clubComplete=complete||parts.has('club')||c.clubComplete===true,count=trainerCount+Number(clubComplete),guardianRequired=c.guardianRequired??(c.snapshot?contractIsMinor(c.snapshot):false);
+ let state='inactive',message='Entwurf · Unterschriften nach der Freigabe möglich';
+ if(c.status==='cancelled')message='Storniert · Archiv';
+ else if(complete){state='complete';message='Vertrag vollständig unterzeichnet';}
+ else if(c.status==='issued'){
+  if(trainerCount<3){state=administrator?'waiting':'action';message=administrator?'Wartet auf Trainer · '+trainerCount+' von 3 Unterschriften':'Du bist dran · '+(3-trainerCount)+' Trainerunterschrift'+(trainerCount===2?'':'en')+' offen';}
+  else if(!clubComplete){state=administrator&&c.canCountersign===true?'action':'waiting';message=state==='action'?'Du bist dran · für den Verein gegenzeichnen':administrator?'Anderes berechtigtes Vereinskonto muss gegenzeichnen':'Trainer fertig · Verein muss gegenzeichnen';}
+  else if(guardianRequired&&!c.guardianConfirmed){state=administrator?'action':'waiting';message=administrator?'Elternzustimmung prüfen und hinterlegen':'Wartet auf geprüfte Elternzustimmung';}
+  else{state=administrator?'action':'waiting';message=administrator?'Alle 4 Unterschriften liegen vor · Dokumente aktualisieren':'Alle 4 Unterschriften liegen vor · Abschluss durch den Verein';}
+ }
+ const snapshot=c.snapshot||(c.periodMonths?{season:c.season,start:c.periodStart,end:c.periodEnd,paidMonths:c.periodMonths,monthlyCents:c.periodMonthly}:null),batches=snapshot?contractPortalBatches(snapshot):[],declarations=c.declarations||(c.signatures||[]).filter(s=>s.part.startsWith('waiver_')).map(s=>({part:s.part,choice:s.values?.choice}));
+ return {count,trainerCount,clubComplete,state,message,batches:['november','maerz','juni'].map(key=>{
+  const batch=batches.find(b=>b.key===key),declaration=declarations.find(d=>d.part==='waiver_'+key),notRequired=Boolean(snapshot&&!batch);
+  let state='inactive',message=notRequired?'Kein Vergütungsanspruch; keine Erklärung erforderlich':!complete?'Zuerst den Vertrag abschließen':batch&&today<batch.availableFrom?'Noch nicht fällig · ab '+contractDate(batch.availableFrom):'Noch nicht freigeschaltet';
+  if(c.status!=='cancelled'){
+   if(declaration||notRequired&&complete){state='complete';message=notRequired?message:CONTRACT_WAIVER_CHOICES[declaration.choice]?.label||'Unterzeichnet';}
+   else if(complete&&batch&&today>=batch.availableFrom){state=administrator?'waiting':'action';message=administrator?'Wartet auf die persönliche Erklärung des Trainers':'Du bist dran · Auszahlung oder Verzicht erklären';}
+  }
+  return {key,state,message,notRequired,choice:declaration?.choice};
+ })};
+}
+
 export function portalSignerIsMinor(snapshot,today=portalToday()){return Boolean(snapshot.birthDate&&today<(Number(snapshot.birthDate.slice(0,4))+18)+snapshot.birthDate.slice(4));}
 export function contractPortalBatches(snapshot){return trainerContractBatches({...snapshot,paidMonths:snapshot.paidMonths.filter(m=>{const y=m>=7?snapshot.season.slice(0,4):snapshot.season.slice(5),start=y+'-'+String(m).padStart(2,'0')+'-01',end=new Date(Date.UTC(+y,m,0)).toISOString().slice(0,10);return start<=snapshot.end&&end>=snapshot.start;})}).filter(b=>b.amount===null||b.amount>0).map(b=>({...b,availableFrom:[b.due,snapshot.start].sort().at(-1),timelyUntil:(Number(b.due.slice(0,4))+1)+b.due.slice(4)}));}
 
