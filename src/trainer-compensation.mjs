@@ -51,6 +51,20 @@ export function compensationReport(roster,plan){
  }
  return {teams,totals};
 }
+export function compensationInvestmentBreakdown(report){
+ const senior=new Map(),youth=new Map(),ages=Object.keys(COMPENSATION_AGES).reverse();
+ for(const team of report.teams){
+  const age=team.config.age,isSenior=age==='senior',female=compensationCategories({...team,compensationAge:age},'trainer').gender==='Frauen / Mädchen',key=isSenior?team.id:age+':'+(female?'female':'male'),groups=isSenior?senior:youth;
+  if(!groups.has(key))groups.set(key,{key,age,gender:female?'female':'male',slug:team.slug,label:isSenior?({'herren-1':'Herren 1','herren-2':'Herren 2','frauen-1':'Frauen 1','frauen-2':'Frauen 2'}[team.slug]||team.label):((age==='bambini'?'Bambini':age.toUpperCase())+' · '+(female?'Juniorinnen':'Junioren')),amount:0,minimum:0,incomplete:0,uncertain:0,positions:0});
+  const item=groups.get(key);
+  for(const row of team.rows.filter(row=>row.enabled)){
+   item.positions++;item.amount+=row.seasonMax??row.seasonMin??0;item.minimum+=row.seasonMin??row.seasonMax??0;
+   if(row.issues.length)item.incomplete++;if(row.uncertain)item.uncertain++;
+  }
+ }
+ const rank=item=>{const i=COMPENSATION_SENIORS.indexOf(item.slug);return i<0?4:i;};
+ return {senior:[...senior.values()].sort((a,b)=>rank(a)-rank(b)),youth:[...youth.values()].sort((a,b)=>ages.indexOf(a.age)-ages.indexOf(b.age)||Number(a.gender==='female')-Number(b.gender==='female'))};
+}
 export function compensationCsv(report){
  const amount=n=>n===null?'':(n/100).toFixed(2).replace('.',',');
  const cell=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replaceAll('"','""')+'"';

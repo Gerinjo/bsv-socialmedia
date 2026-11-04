@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {COMPENSATION_RATES,compensationAge,createCompensationPlan,validateCompensationPlan,compensationReport,compensationCsv,compensationKey,compensationCurrentSeason,compensationSeasonChoices} from '../src/trainer-compensation.mjs';
+import {COMPENSATION_RATES,compensationAge,createCompensationPlan,validateCompensationPlan,compensationReport,compensationInvestmentBreakdown,compensationCsv,compensationKey,compensationCurrentSeason,compensationSeasonChoices} from '../src/trainer-compensation.mjs';
 import {handleTrainerCompensation} from '../supabase/functions/_shared/trainer-compensation.mjs';
 import {SUITE_AREAS,SUITE_ROLE_SEEDS,suiteNavigationAreas} from '../src/suite-access.mjs';
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -64,6 +64,27 @@ test('API keeps financial permission errors and conflicts, validates before writ
 });
 test('CSV includes open fields and neutralizes spreadsheet formulas in names',()=>{
  const data={...roster,people:roster.people.map(p=>({...p,name:'=1+1'}))};const csv=compensationCsv(compensationReport(data,createCompensationPlan(data)));assert.match(csv,/"'=1\+1"/);assert.match(csv,/BSV Saison max EUR/);assert.match(csv,/Monatsbetrag fehlt/);assert.ok(csv.startsWith('\ufeff'));
+});
+test('investment pies group boys across D teams, separate girls, and use actual seasonal BSV costs',()=>{
+ const data={...roster,teams:[...roster.teams,{id:id(3),slug:'u13-d2-junioren',name:'D2'},{id:id(4),slug:'u13-juniorinnen',name:'D-Mädchen'}],assignments:[...roster.assignments,{teamId:id(3),personId:id(10),slot:'trainer'},{teamId:id(4),personId:id(12),slot:'trainer'}]};
+ const plan=createCompensationPlan(data);
+ plan.assignments[compensationKey(data.assignments[0])]={license:'none',monthly:null,payments:null};
+ plan.teams[id(3)].share=50;plan.teams[id(3)].payments=8;
+ plan.teams[id(4)].share=25;plan.assignments[compensationKey(data.assignments[4])]={license:'valid',monthly:null,payments:null};
+ plan.teams[id(2)].head=100000;plan.teams[id(2)].share=33.33;
+ const pies=compensationInvestmentBreakdown(compensationReport(data,plan));
+ assert.equal(pies.senior.length,1);assert.equal(pies.senior[0].label,'Frauen 2');assert.equal(pies.senior[0].amount,333300);
+ assert.deepEqual(pies.youth.map(x=>[x.label,x.minimum,x.amount,x.positions,x.uncertain,x.incomplete]),[['D · Junioren',133000,147000,3,1,0],['D · Juniorinnen',26250,26250,1,0,0]]);
+ plan.teams[id(3)].included=false;assert.equal(compensationInvestmentBreakdown(compensationReport(data,plan)).youth[0].amount,105000);
+ plan.teams[id(4)].share=null;const girls=compensationInvestmentBreakdown(compensationReport(data,plan)).youth[1];assert.equal(girls.amount,0);assert.equal(girls.incomplete,1);
+ assert.deepEqual(compensationInvestmentBreakdown({teams:[]}),{senior:[],youth:[]});
+});
+test('investment pies include only enabled reserves and retain partial known costs without inventing zero prices',()=>{
+ const p=createCompensationPlan(roster);p.teams[id(2)].head=20000;p.teams[id(2)].licensed=null;p.teams[id(2)].share=50;
+ let senior=compensationInvestmentBreakdown(compensationReport(roster,p)).senior[0];assert.equal(senior.amount,100000);assert.equal(senior.incomplete,1);assert.equal(senior.positions,1);
+ p.teams[id(2)].co=9000;p.teams[id(2)].reserveVacancies=true;senior=compensationInvestmentBreakdown(compensationReport(roster,p)).senior[0];assert.equal(senior.amount,145000);assert.equal(senior.positions,2);
+ p.assignments[compensationKey(roster.assignments[2])]={license:'valid',monthly:0,payments:null};senior=compensationInvestmentBreakdown(compensationReport(roster,p)).senior[0];assert.equal(senior.amount,45000);assert.equal(senior.incomplete,0);
+ p.teams[id(2)].payments=null;senior=compensationInvestmentBreakdown(compensationReport(roster,p)).senior[0];assert.equal(senior.amount,0);assert.equal(senior.incomplete,2);
 });
 
 test('saved season rates and individual overrides survive switching and new-team defaults without leaking into new seasons',async()=>{
