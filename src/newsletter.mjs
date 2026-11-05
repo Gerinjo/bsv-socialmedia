@@ -151,9 +151,9 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
         const cells = sponsors.map(sponsor => {
           const website = /^https?:\/\//i.test(sponsor.website || '') ? sponsor.website : 'https://bsvnordstern.de/werbepartner';
           const logo = /^https:\/\//i.test(sponsor.logo || '') ? `<img src="${escape(sponsor.logo)}" alt="${escape(sponsor.name)}" width="128" style="display:block;width:100%;max-width:128px;height:auto;max-height:80px;object-fit:contain;margin:0 auto 10px;border:0;" />` : '';
-          return `<td width="50%" align="center" style="padding:16px;background:#ffffff;vertical-align:middle;"><a href="${escape(website)}" style="color:#17613a;font-size:13px;text-decoration:none;">${logo}${escape(sponsor.name)}</a></td>`;
+          return `<td width="25%" align="center" bgcolor="#ffffff" style="padding:12px 8px;background:#ffffff;vertical-align:middle;"><a href="${escape(website)}" title="${escape(sponsor.name)}" aria-label="${escape(sponsor.name)}" style="display:block;color:#17613a;font-size:13px;text-decoration:none;">${logo}<span style="display:block;max-width:128px;margin:0 auto;font-size:11px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escape(sponsor.name)}</span></a></td>`;
         });
-        rows.push(`<tr><td class="section" data-newsletter-sponsors="${slot}" style="padding:24px 40px;background:#edf0e9;"><h3 style="margin:0 0 16px;color:#17613a;font-size:18px;">${heading}</h3><table role="presentation" width="100%" cellpadding="0" cellspacing="4" style="table-layout:fixed;"><tr>${cells.slice(0,2).join('')}</tr>${cells.length > 2 ? '<tr>'+cells.slice(2).join('')+'</tr>' : ''}</table></td></tr>`);
+        rows.push(`<tr><td data-newsletter-sponsors="${slot}" bgcolor="#ffffff" style="padding:24px 0;background:#ffffff;"><h3 style="margin:0 24px 16px;color:#17613a;font-size:18px;text-align:center;">${heading}</h3><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="table-layout:fixed;border-collapse:collapse;background:#ffffff;"><tr>${cells.join('')}</tr></table></td></tr>`);
         text.push('\n' + heading.toUpperCase() + '\n' + sponsors.map(sponsor => `${sponsor.name}: ${sponsor.website || 'https://bsvnordstern.de/werbepartner'}`).join('\n'));
       } else if (preview && sponsorPools) {
         rows.push(`<tr><td class="section" style="padding:24px 40px;color:#865700;">Keine freigegebenen ${youthInBlock ? 'Jugendsponsoren' : 'Sponsoren'} für diesen Block verfügbar.</td></tr>`);
@@ -181,7 +181,7 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const ribbon = suiteBrandRibbon(snapshot.brand?.color_scheme || SUITE_BRAND_DEFAULT);
   const colors = snapshot.brand?.color_scheme ? suiteBrandColors(snapshot.brand.color_scheme) : SUITE_BRAND_DEFAULT;
   const hero=suiteBrandBackgroundText(colors);
-  if(!rows.some(row=>row.includes('data-newsletter-sponsors'))){const partners=newsletterSponsorSelection(sponsorPools?.general,`${snapshot.id}:footer:general`);if(partners.length){const footer=buildClubSponsorFooter(partners.map(p=>({...p,width:112,height:64,website:p.website||'https://bsvnordstern.de/werbepartner'})));rows.push(footer.html);text.push(footer.text);}}
+  if(!rows.some(row=>row.includes('data-newsletter-sponsors'))){const partners=newsletterSponsorSelection(sponsorPools?.general,`${snapshot.id}:footer:general`);if(partners.length){const footer=buildClubSponsorFooter(partners.map(p=>({...p,width:112,height:64,website:p.website||'https://bsvnordstern.de/werbepartner'})),{whiteBackground:true});rows.push(footer.html);text.push(footer.text);}}
   const values = {
     BRAND_RIBBON:ribbon.length ? `<tr data-brand-ribbon><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${ribbon.map(color=>`<td bgcolor="${color}" width="16.666%" height="8" style="height:8px;font-size:0;line-height:0;background-color:${color};">&nbsp;</td>`).join('')}</tr></table></td></tr>` : '',
     TITLE:escape(title), PREHEADER:escape(preheader), EDITION:escape(['BSV Nordstern Radolfzell',edition].filter(Boolean).join(' · ')),

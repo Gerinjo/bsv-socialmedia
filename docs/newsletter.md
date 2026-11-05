@@ -87,6 +87,8 @@ Die drei HTML-Kommentarmarker und Textüberschriften der Vorlage müssen erhalte
 
 Suite-Ausgaben laden bei ihrer ersten Vorschau die aktuell freigegebenen, aktiven und zum Erscheinungstag vertraglich gültigen Partner aus der Sponsorenverwaltung. Nach jeweils zwei Artikeln – eigene und importierte zusammengezählt – erscheint ein Block mit vier unterschiedlichen Partnern. Enthält das Artikelpaar einen Jugendbeitrag (Jugendrubrik, Jugendabteilung oder Jugendmannschaft), werden vier Jugendpartner verwendet. Ein einzelner Jugendartikel am Ende erhält ebenfalls einen Jugendblock. Sonst kommt der allgemeine Pool ohne reine Stadionheftpartner zum Einsatz.
 
+Die vier Partner eines Blocks stehen nebeneinander in einer Zeile. Der weiße Hintergrund reicht ohne farbigen Seitenstreifen über die gesamte Newsletterbreite; das gilt auch für den Sponsorenfußbereich. Vorschau, Versand-HTML und vollständige Lesefassung verwenden dieselbe Darstellung.
+
 Die Partnerpools und dauerhaft öffentlichen Kopien ihrer freigegebenen Logos werden mit der Ausgabe gespeichert. Die zufällige Reihenfolge je Block wird aus Ausgaben-ID, Blockposition und Partner-ID bestimmt und bleibt zwischen Vorschau, HTML, Text und Lesefassung gleich. Weniger als vier passende Partner verhindern den Versandexport. Eine geänderte Erscheinungsplanung lädt den Pool erneut. Das historische dateibasierte Verfahren bleibt unverändert.
 
 Für die vollständigen Lesefassungen und Jugendzuordnung wird zusätzlich die Migration `20261030120411_newsletter_reading.sql` benötigt; danach `social-media-admin-api`, `editorial-publications` und den UI-Build bereitstellen.
