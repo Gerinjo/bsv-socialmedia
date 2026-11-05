@@ -27,7 +27,7 @@ export function createSuiteMobileNavigation({window: win, document: doc}) {
   });
   // Close before the action runs, so profile/install dialogs receive focus normally.
   dialog.addEventListener('click', event => {
-    const button = event.target.closest('button');
+    const button = event.target.closest('button, a[href]');
     if (!button || !sidebar.contains(button)) return;
     if (button.matches('[data-suite-area][aria-controls]')) return;
     close();
