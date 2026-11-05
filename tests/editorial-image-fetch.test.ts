@@ -25,3 +25,19 @@ Deno.test('broken redirects and loops fail with a bounded number of requests', a
  calls=0;
  await assert.rejects(()=>fetchEditorialImage(source,async()=>{calls++;return new Response(null,{status:307,headers:{location:'https://bsvnordstern.de/images/'+calls+'.jpg'}})}),/zu viele/);assert.equal(calls,4);
 });
+
+Deno.test('Club Suite portraits use the same restricted inventory on every redirect',async()=>{
+ const portrait='/portraits/jerome-ernsberger-f1f88b508c8a.png';
+ for(const host of ['suite.bsvnordstern.de','bsv-story-automatik.jerome-ernsberger.chatgpt.site']){
+  const url=new URL('https://'+host+portrait);let calls=0;
+  const result=await fetchEditorialImage(url,async current=>{calls++;assert.equal(String(current),url.href);return new Response('portrait');});
+  assert.equal(await result.text(),'portrait');assert.equal(calls,1);
+ }
+ let requests:string[]=[];
+ const result=await fetchEditorialImage(source,async url=>{requests.push(String(url));return requests.length===1?new Response(null,{status:302,headers:{location:'https://suite.bsvnordstern.de'+portrait}}):new Response('portrait');});
+ assert.equal(await result.text(),'portrait');assert.equal(requests.length,2);
+ for(const invalid of ['https://suite.bsvnordstern.de/private/photo.png','https://suite.bsvnordstern.de/portraits/../private/photo.png','https://suite.bsvnordstern.de/portraits/photo.svg','https://suite.bsvnordstern.de/portraits/nested/photo.png','https://suite.bsvnordstern.de.evil.example'+portrait,'https://other.chatgpt.site'+portrait,'https://suite.bsvnordstern.de:8443'+portrait,'https://user:password@suite.bsvnordstern.de'+portrait,'http://suite.bsvnordstern.de'+portrait]){
+  let calls=0;await assert.rejects(()=>fetchEditorialImage(new URL(invalid),async()=>{calls++;return new Response('must not fetch');}),/Vereins-Bildbestand/);assert.equal(calls,0);
+ }
+ await assert.rejects(()=>fetchEditorialImage(new URL('https://suite.bsvnordstern.de'+portrait),async()=>new Response(null,{status:302,headers:{location:'https://evil.example/photo.png'}})),/Vereins-Bildbestand/);
+});

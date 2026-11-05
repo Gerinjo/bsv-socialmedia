@@ -1,6 +1,6 @@
 import { selectEditorialPeople } from '../../../src/editorial-people.mjs';
 import { decodeEditorialCover } from '../../../src/editorial-publication.mjs';
-import { fetchEditorialImage } from './editorial-image-fetch.ts';
+import { fetchEditorialImage, isEditorialImageSource } from './editorial-image-fetch.ts';
 const bucket = 'editorial-portraits';
 const mailBucket = 'editorial-public-images';
 export async function loadEditorialPeople(db: any) {
@@ -37,7 +37,7 @@ export async function prepareEditorialPeople(db: any, issueId: string, article: 
           data = new Uint8Array(await photo.arrayBuffer()); type = photo.type;
         } else {
           const url = new URL(reference);
-          if (url.protocol !== 'https:' || !(url.hostname === 'gerinjo.github.io' && url.pathname.startsWith('/bsv-website/images/') || ['bsvnordstern.de', 'www.bsvnordstern.de'].includes(url.hostname) && url.pathname.startsWith('/images/'))) throw new Error('Das Personenbild muss aus dem Vereins-Bildbestand stammen.');
+          if (!isEditorialImageSource(url)) throw new Error('Das Personenbild muss aus dem Vereins-Bildbestand stammen.');
           const response = await fetchEditorialImage(url, fetchImpl);
           if (!response.ok) throw new Error(`Das Bild von ${person.display_name} konnte nicht geladen werden.`);
           if (Number(response.headers.get('content-length')) > 5 * 1024 * 1024) throw new Error('Personenbild ist zu groß.');

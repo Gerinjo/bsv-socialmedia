@@ -61,3 +61,12 @@ Deno.test('draft portrait refresh guards article versions, bumps the issue versi
  await assert.rejects(()=>refreshEditorialPeople(db,{id:'issue',version:8},'actor'),/während der Bildaktualisierung/);
  assert.equal(state.removed.length,1);assert.equal(state.removed[0],state.uploads.at(-1));
 });
+
+Deno.test('newsletter previews refresh a current Club Suite portrait and preserve the archived source',async()=>{
+ const state=portraitDb(),source='https://suite.bsvnordstern.de/portraits/jerome-ernsberger-f1f88b508c8a.png',old={person_id:id,name:'Anna Beispiel',role:'Jugendleiter',source_photo_url:'trainer-portraits/'+trainerPath,photo_path:'issue/archived.jpg'},person={id,display_name:'Anna Beispiel',active:true,roles:['Jugendleiter'],photo_source:{url:source}},requests:string[]=[];
+ const fetchImage=async(url:URL,options:any)=>{requests.push(String(url));assert.equal(options.redirect,'manual');return new Response(png,{headers:{'content-type':'image/png'}});};
+ const prepared=await prepareEditorialPeople(state.db,'issue',{kind:'free',people_snapshot:[old]},[id],fetchImage,[person]);
+ assert.deepEqual(requests,[source]);assert.equal(prepared.people[0].source_photo_url,source);assert.notEqual(prepared.people[0].photo_path,old.photo_path);assert.equal(old.photo_path,'issue/archived.jpg');assert.equal(state.removed.length,0);assert.equal(state.uploads.length,1);
+ const preview=await withEditorialPeople(state.db,{articles:[{people:prepared.people}]});assert.match(preview.articles[0].people[0].photo_url,/\/object\/sign\/editorial-portraits\//);
+ await prepareEditorialPeople(state.db,'issue',{kind:'free',people_snapshot:prepared.people},[id],fetchImage,[person]);assert.equal(requests.length,1);assert.equal(state.uploads.length,1);
+});
