@@ -153,7 +153,7 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
           const logo = /^https:\/\//i.test(sponsor.logo || '') ? `<img src="${escape(sponsor.logo)}" alt="${escape(sponsor.name)}" width="128" style="display:block;width:100%;max-width:128px;height:auto;max-height:80px;object-fit:contain;margin:0 auto 10px;border:0;" />` : '';
           return `<td width="25%" align="center" bgcolor="#ffffff" style="padding:12px 8px;background:#ffffff;vertical-align:middle;"><a href="${escape(website)}" title="${escape(sponsor.name)}" aria-label="${escape(sponsor.name)}" style="display:block;color:#17613a;font-size:13px;text-decoration:none;">${logo}<span style="display:block;max-width:128px;margin:0 auto;font-size:11px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escape(sponsor.name)}</span></a></td>`;
         });
-        rows.push(`<tr><td data-newsletter-sponsors="${slot}" bgcolor="#ffffff" style="padding:24px 0;background:#ffffff;"><h3 style="margin:0 24px 16px;color:#17613a;font-size:18px;text-align:center;">${heading}</h3><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="table-layout:fixed;border-collapse:collapse;background:#ffffff;"><tr>${cells.join('')}</tr></table></td></tr>`);
+        rows.push(`<tr><td data-newsletter-sponsors="${slot}" bgcolor="#ffffff" style="padding:24px 0;background:#ffffff;border-bottom:1px solid #dce4d9;"><h3 style="margin:0 24px 16px;color:#17613a;font-size:18px;text-align:center;">${heading}</h3><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="table-layout:fixed;border-collapse:collapse;background:#ffffff;"><tr>${cells.join('')}</tr></table></td></tr>`);
         text.push('\n' + heading.toUpperCase() + '\n' + sponsors.map(sponsor => `${sponsor.name}: ${sponsor.website || 'https://bsvnordstern.de/werbepartner'}`).join('\n'));
       } else if (preview && sponsorPools) {
         rows.push(`<tr><td class="section" style="padding:24px 40px;color:#865700;">Keine freigegebenen ${youthInBlock ? 'Jugendsponsoren' : 'Sponsoren'} für diesen Block verfügbar.</td></tr>`);
@@ -181,16 +181,18 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const ribbon = suiteBrandRibbon(snapshot.brand?.color_scheme || SUITE_BRAND_DEFAULT);
   const colors = snapshot.brand?.color_scheme ? suiteBrandColors(snapshot.brand.color_scheme) : SUITE_BRAND_DEFAULT;
   const hero=suiteBrandBackgroundText(colors);
+  // The newsletter shares the fixed organic header of other system emails.
+  const headerColors={ink:'#ffffff',muted:'#d7e5dc',accent:'#f4d638'};
   if(!rows.some(row=>row.includes('data-newsletter-sponsors'))){const partners=newsletterSponsorSelection(sponsorPools?.general,`${snapshot.id}:footer:general`);if(partners.length){const footer=buildClubSponsorFooter(partners.map(p=>({...p,width:112,height:64,website:p.website||'https://bsvnordstern.de/werbepartner'})),{whiteBackground:true});rows.push(footer.html);text.push(footer.text);}}
   const values = {
     BRAND_RIBBON:ribbon.length ? `<tr data-brand-ribbon><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${ribbon.map(color=>`<td bgcolor="${color}" width="16.666%" height="8" style="height:8px;font-size:0;line-height:0;background-color:${color};">&nbsp;</td>`).join('')}</tr></table></td></tr>` : '',
     TITLE:escape(title), PREHEADER:escape(preheader), EDITION:escape(['BSV Nordstern Radolfzell',edition].filter(Boolean).join(' · ')),
-    BRAND:settings.showName && settings.name ? `<p class="newsletter-brand" style="margin:0 0 8px;color:${hero.accent};font-size:22px;line-height:28px;font-weight:bold;letter-spacing:1px;">✦ ${escape(settings.name)}</p>` : '',
-    KICKER:settings.showKicker && settings.kicker ? `<p style="margin:0 0 18px;color:${hero.accent};font-size:12px;line-height:18px;font-weight:bold;letter-spacing:2px;">${escape(settings.kicker)}</p>` : '',
-    HEADLINE:settings.showHeadline && settings.headline ? `<h1 class="event-header-title headline" style="margin:0 0 14px;color:${hero.ink};font-size:34px;line-height:1.15;letter-spacing:-1px;overflow-wrap:anywhere;">${escape(settings.headline)}</h1>` : '',
-    INTRO:settings.showIntro && settings.intro ? `<p style="margin:0;color:${hero.ink};font-size:17px;line-height:27px;">${escape(settings.intro).replaceAll('\n','<br />')}</p>` : '',
+    BRAND:settings.showName && settings.name ? `<p class="newsletter-brand" style="margin:0 0 8px;color:${headerColors.accent};font-size:22px;line-height:28px;font-weight:bold;letter-spacing:1px;">✦ ${escape(settings.name)}</p>` : '',
+    KICKER:settings.showKicker && settings.kicker ? `<p style="margin:0 0 18px;color:${headerColors.accent};font-size:12px;line-height:18px;font-weight:bold;letter-spacing:2px;">${escape(settings.kicker)}</p>` : '',
+    HEADLINE:settings.showHeadline && settings.headline ? `<h1 class="event-header-title headline" style="margin:0 0 14px;color:${headerColors.ink};font-size:34px;line-height:1.15;letter-spacing:-1px;overflow-wrap:anywhere;">${escape(settings.headline)}</h1>` : '',
+    INTRO:settings.showIntro && settings.intro ? `<p style="margin:0;color:${headerColors.ink};font-size:17px;line-height:27px;">${escape(settings.intro).replaceAll('\n','<br />')}</p>` : '',
     THEME_IMAGE:suiteBrandTheme(snapshot.brand?.theme_key||'football')==='football'?'':`<tr><td align="center" style="padding:20px;background:#edf0e9;"><img src="https://suite.bsvnordstern.de/brand/themes/${suiteBrandTheme(snapshot.brand.theme_key)}-v${BRAND_THEME_VERSIONS[suiteBrandTheme(snapshot.brand.theme_key)]}.png" alt="Saisonale BSV-Illustration" height="220" style="display:block;height:220px;max-width:100%;object-fit:contain;"></td></tr>`,
-    THEME_CAPTION:snapshot.brand?.theme_key==='girls_day'?`<p style="margin:24px 0 4px;color:${hero.ink};font:italic bold 28px Georgia,serif;">Girls’ Day</p><p style="margin:0;color:${hero.muted};font-size:11px;line-height:16px;">KI-generierte Illustration · fiktive Fußballerinnen</p>`:'',
+    THEME_CAPTION:snapshot.brand?.theme_key==='girls_day'?`<p style="margin:24px 0 4px;color:${headerColors.ink};font:italic bold 28px Georgia,serif;">Girls’ Day</p><p style="margin:0;color:${headerColors.muted};font-size:11px;line-height:16px;">KI-generierte Illustration · fiktive Fußballerinnen</p>`:'',
     UNSUBSCRIBE_URL:escape(unsubscribeUrl),
     CONTENT:rows.join('\n'),
   };
@@ -202,9 +204,13 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const generated = readableShell.replace(/\{\{(TITLE|PREHEADER|EDITION|BRAND|KICKER|HEADLINE|INTRO|CONTENT|UNSUBSCRIBE_URL|BRAND_RIBBON|THEME_CAPTION|THEME_IMAGE)\}\}/g, (_, key) => values[key]);
   const html = snapshot.brand?.color_scheme ? generated
     .replace(/(style=")(.*?)(")/g,(_,open,style,close)=>open+style.replace(/#[0-9a-f]{6}/gi,hex=>palette[hex.toLowerCase()]||hex).replaceAll('rgba(9,47,32,',`rgba(${rgba},`)+close)
-    .replaceAll("background-image:url('https://bsvnordstern.de/images/onboarding/email-header-organic.png');",`background-image:linear-gradient(rgba(${rgba},.9),rgba(${rgba},.9)),url('https://bsvnordstern.de/images/onboarding/email-header-organic.png');`).replace(/bgcolor="#092f20"/g,`bgcolor="${colors.background}"`) : generated;
+    .replace(/bgcolor="#092f20"/g,`bgcolor="${colors.background}"`) : generated;
 
-  const emailHtml=snapshot.brand?.color_scheme&&hero.ink.toLowerCase()!=='#ffffff'?html.replace(/<v:fill\b[^>]*\/>/g,`<v:fill type="solid" color="${colors.background}"/>`):html;
+  // Preserve the shared header image, VML fallback and readable foregrounds;
+  // palette remapping still applies to the newsletter body and footer.
+  const headerPattern=/<!--newsletter-header:start-->[\s\S]*?<!--newsletter-header:end-->/;
+  const standardHeader=template.match(headerPattern)?.[0];
+  const emailHtml=standardHeader?html.replace(headerPattern,()=>standardHeader.replace(/\{\{(BRAND|EDITION|KICKER|HEADLINE|INTRO|THEME_CAPTION)\}\}/g,(_,key)=>values[key])):html;
   return { html:emailHtml, text: text.join('\n\n'), subject: title, preheader };
 }
 
