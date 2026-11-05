@@ -94,3 +94,15 @@ export function validateResourceBooking(body){
  const planning=bookingKind==='match'&&body.timing?resourceTimePlan({...body.timing,kickoffAt:body.expectedKickoff}):null;
  return {bookingKind,event,resourceId:body.resourceId,teamId:bookingKind==='event'?null:body.teamId,matchId:bookingKind==='event'?null:body.matchId,expectedKickoff:bookingKind==='event'?null:body.expectedKickoff,startsAt:startsAt.toISOString(),endsAt:endsAt.toISOString(),destination:String(body.destination||'').slice(0,400),routeKey:bookingKind==='match'?body.routeKey||null:null,planning,timing:planning?.timing||null,note};
 }
+
+// A trip remains current until the bus has been returned, including overnight trips.
+export function resourceBookingArchived(booking,now=Date.now()){
+ return Date.parse(booking.endsAt)<=now;
+}
+export function resourceReservationGroups(bookings,now=Date.now()){
+ const active=bookings.filter(booking=>!booking.cancelled&&!booking.cancelledAt);
+ return {
+  upcoming:active.filter(booking=>!resourceBookingArchived(booking,now)).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt)),
+  archive:active.filter(booking=>resourceBookingArchived(booking,now)).sort((a,b)=>Date.parse(b.endsAt)-Date.parse(a.endsAt)),
+ };
+}

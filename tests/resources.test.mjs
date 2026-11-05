@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {load} from 'cheerio';
-import {resourceTeamGroup,resourceMatchMinutes,resourceTimeSuggestion,resourceTimePlan,resourceTimeRounding,resourceCanBookMatch,resourceBookingLabel,resourceBookingConflicts,resourceCalendarMatches,resourceCalendarBookings,resourceDayOccupancy,validateResourceTimeChange,resourceOverlap,resourceMonthDays,resourceLocalTime,resourceUtcTime,validateResourceBooking} from '../src/resources.mjs';
+import {resourceBookingArchived,resourceReservationGroups,resourceTeamGroup,resourceMatchMinutes,resourceTimeSuggestion,resourceTimePlan,resourceTimeRounding,resourceCanBookMatch,resourceBookingLabel,resourceBookingConflicts,resourceCalendarMatches,resourceCalendarBookings,resourceDayOccupancy,validateResourceTimeChange,resourceOverlap,resourceMonthDays,resourceLocalTime,resourceUtcTime,validateResourceBooking} from '../src/resources.mjs';
 import {parseResourceVenue,resourceRoute,handleResources} from '../supabase/functions/_shared/resources.mjs';
 test('D through active teams use match durations and the detailed arrival and return buffers across midnight and DST',()=>{
  for(const [slug,group,minutes] of [['u13-d1-junioren','D',70],['u15-c1-junioren','C',85],['u17-juniorinnen','B',95],['u19-junioren','A',105],['herren-2','senior',105],['frauen-1','senior',105]]){assert.equal(resourceTeamGroup({slug}),group);assert.equal(resourceMatchMinutes({slug}),minutes);}
@@ -113,4 +113,19 @@ test('routes calculate both road legs, never trust browser durations, cache resu
  const denied={rpc:async()=>({data:{error:'Keine Berechtigung',status:403}})};
  await assert.rejects(()=>handleResources(denied,'other',{action:'resource_route',teamId:'foreign'},{fetcher:()=>{throw Error('must not fetch');}}),/Keine Berechtigung/);
  await assert.rejects(()=>handleResources(db,'actor',{action:'resource__route_put'}),/Unbekannte/);
+});
+
+test('reservation archive uses return time, retains ongoing trips and separates all months without mutating bookings',()=>{
+ const now=Date.parse('2026-11-05T12:00:00Z');
+ const booking=(id,startsAt,endsAt,extra={})=>({id,startsAt,endsAt,...extra});
+ const past=booking('old','2026-02-01T10:00Z','2026-02-01T12:00Z');
+ const boundary=booking('returned','2026-11-05T09:00Z','2026-11-05T12:00Z');
+ const ongoing=booking('ongoing','2026-11-04T22:00Z','2026-11-05T12:01Z');
+ const future=booking('future','2027-02-01T10:00Z','2027-02-01T12:00Z');
+ const bookings=[future,past,ongoing,boundary,{...past,id:'cancelled',cancelled:true},{...past,id:'released',cancelledAt:'2026-02-01T13:00Z'}],original=structuredClone(bookings);
+ assert.equal(resourceBookingArchived(boundary,now-1),false);assert.equal(resourceBookingArchived(boundary,now),true);
+ assert.equal(resourceBookingArchived(ongoing,now),false);
+ const groups=resourceReservationGroups(bookings,now);
+ assert.deepEqual(groups.upcoming.map(b=>b.id),['ongoing','future']);assert.deepEqual(groups.archive.map(b=>b.id),['returned','old']);
+ assert.deepEqual(bookings,original);assert.deepEqual(resourceReservationGroups([],now),{upcoming:[],archive:[]});
 });
