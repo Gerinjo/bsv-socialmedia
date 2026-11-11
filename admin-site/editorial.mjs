@@ -73,7 +73,7 @@ export function createEditorialWorkspace(
     <dialog id="edArticleDialog" aria-labelledby="edArticleHeading"><div class="dialog-header"><div><span class="editorial-eyebrow">TEXTREDAKTION</span><h2 id="edArticleHeading">Beitrag bearbeiten</h2></div><button type="button" class="ghost" id="edArticleClose" aria-label="Editor schließen">✕</button></div><form id="edArticleForm"><div class="fields"><label class="wide">Titel<input name="title" required maxlength="180"></label><label>Abteilung<select name="department_id"></select></label><label>Autor / Verantwortlich<input name="author" maxlength="180" placeholder="Name"></label><div><span class="small">Freigabestatus</span><p id="edApprovalStatus"></p><input type="hidden" name="status" value="draft"></div><div class="small" id="edSource"></div><fieldset class="wide ed-person-selection" id="edPersonSelection"><legend>Personen zum Beitrag auswählen</legend><p class="small">Bis zu vier Personen auswählen. Die passenden Bilder aus der Verwaltung der Ehrenamtlichen erscheinen beim Beitrag.</p><div id="edPersonCandidates"></div></fieldset><div class="wide ed-dictation" id="edDictation"><button type="button" class="ghost" id="edDictate" aria-pressed="false" aria-controls="edBody" aria-describedby="edDictationHint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg><span>Diktieren</span></button><p class="small" id="edDictationHint"></p><p class="small" id="edDictationStatus" role="status" aria-live="polite"></p></div><label class="wide">Beitrag<textarea id="edBody" name="body" maxlength="30000" rows="15" spellcheck="true" lang="de" placeholder="Hier ist Platz für euren Beitrag …"></textarea></label><fieldset class="wide ed-gallery-editor" id="edGalleryEditor"><legend>Bildgruppen zum Beitrag</legend><p class="small">Jeder Upload bildet eine eigene Gruppe. Wähle je Gruppe ein Titelbild für die Heftseite. Ein Klick darauf öffnet alle Bilder der Gruppe.</p><div class="ed-team-photo-picker"><label>Mannschaftsbild auswählen<select id="edTeamPhotoSelect"><option value="">Mannschaftsbilder werden geladen …</option></select></label><p id="edTeamPhotoStatus" class="small" role="status"></p><img id="edTeamPhotoPreview" alt="" hidden style="max-width:100%;max-height:220px;object-fit:contain"><button id="edAddTeamPhoto" type="button" class="ghost">Mannschaftsbild zum Beitrag hinzufügen</button></div><div id="edGalleryGroups"></div><label>Neue Bildgruppe hinzufügen (bis 20 Bilder)<input id="edGalleryFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="small">Bis zu 6 Gruppen. JPG, PNG oder WebP, bis 5 MB je Original. Fotos werden auf höchstens 1600 Pixel verkleinert.</p></fieldset></div><p class="small" id="edRewriteHint"></p><div class="toolbar"><button type="submit" id="edSaveArticle">Speichern & überarbeiten</button><button type="submit" class="ghost" id="edRetryRewrite" data-rewrite="true">Erneut überarbeiten</button><button type="button" class="ghost" id="edHistory">Original & Verlauf</button><button type="button" class="ghost hidden" id="edDeleteArticle">Beitrag löschen</button><button type="button" class="ghost hidden" id="edWaiveArticle">Verzicht</button><button type="button" class="primary-action" id="edApproveArticle">Beitrag freigeben</button><span class="small" id="edWordCount"></span></div><p id="edArticleMessage" role="status" aria-live="polite"></p><div id="edRevisionList"></div></form></dialog>
     <dialog id="edEventDialog" aria-labelledby="edEventHeading"><div class="dialog-header"><h2 id="edEventHeading">Veranstaltung ins Heft aufnehmen</h2><button class="ghost" id="edEventClose" type="button" aria-label="Schließen">✕</button></div><form id="edEventForm" class="fields"><label class="wide">Termin auswählen<select id="edEventSource"><option value="">Eigene Veranstaltung</option></select></label><label class="wide">Titel<input name="title" maxlength="180" required></label><label>Datum<input type="date" name="date" required></label><label>Uhrzeit<input type="time" name="time"></label><label class="wide">Ort<input name="location" maxlength="200"></label><label class="wide">Beschreibung im Heft<textarea name="description" required maxlength="30000" rows="6"></textarea></label><p class="small wide">Der Termin erscheint als eigener Beitrag im Heft und lässt sich in der Titelblatt-Karte für das Cover auswählen. Bitte bei wiederkehrenden Stories das gewünschte Veranstaltungsdatum prüfen. Der Beitrag muss anschließend freigegeben werden.</p><div class="toolbar wide"><button type="submit">Veranstaltung aufnehmen</button><span id="edEventMessage" role="status"></span></div></form></dialog>
     <dialog id="edNewsletterSourceDialog" aria-labelledby="edNewsletterSourceHeading"><div class="dialog-header"><h2 id="edNewsletterSourceHeading">Aus dem Stadionheft übernehmen</h2><button type="button" class="ghost" id="edNewsletterSourceClose" aria-label="Schließen">✕</button></div><form id="edNewsletterSourceForm"><label>Veröffentlichtes Stadionheft<select id="edNewsletterSourceIssue"></select></label><p class="small">Wähle die Artikel für deinen Newsletter. Die Vorschau unten zeigt die gekürzten Texte. Jeder Auszug erhält einen Link zur vollständigen Newsletter-Ausgabe.</p><p id="edNewsletterSourceInfo" class="small"></p><button type="button" class="ghost" id="edNewsletterSourceLatest" hidden>Aktuelle Heftfassung laden</button><div id="edNewsletterSourceArticles" class="ed-newsletter-source-list"></div><p id="edNewsletterSourceCount" class="small" aria-live="polite"></p><p id="edNewsletterSourceMessage" role="status"></p><div class="toolbar"><button id="edNewsletterSourceSave" type="submit">Artikelauswahl speichern</button></div></form></dialog>
-    <dialog id="edPreviewDialog" aria-labelledby="edPreviewHeading"><div class="dialog-header"><h2 id="edPreviewHeading">Heftvorschau · Entwurf</h2><button class="ghost" id="edPreviewClose" type="button" aria-label="Vorschau schließen">✕</button></div><iframe id="edMagazineFrame" title="Stadionheft vor Veröffentlichung ansehen" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe></dialog>`;
+    <dialog id="edPreviewDialog" aria-labelledby="edPreviewHeading"><div class="dialog-header"><h2 id="edPreviewHeading">Heftvorschau · Entwurf</h2><button class="ghost" id="edPreviewClose" type="button" aria-label="Vorschau schließen">✕</button></div><div class="ed-preview-stage"><iframe id="edMagazineFrame" title="Stadionheft vor Veröffentlichung ansehen" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe><div id="edPreviewLoading" class="ed-preview-loading" role="status" aria-live="polite" aria-atomic="true" hidden><div class="ed-preview-loading-card"><span class="spinner" aria-hidden="true"></span><strong id="edPreviewProgress"></strong><p>Bitte warten. Die Vorschau wird vorbereitet.</p></div></div></div></dialog>`;
 
   // The email frame intentionally disallows scripts. Mount the viewer from the
   // parent; magazine frames keep their isolated, script-enabled sandbox.
@@ -1055,7 +1055,8 @@ export function createEditorialWorkspace(
     }
   };
   let eventChoices = [],
-    previewUrl = null;
+    previewUrl = null,
+    previewLoading = false;
   $("#edEventForm").oninput = () => (dirty = true);
   $("#edEventClose").onclick = canLeave;
   $("#edEventDialog").addEventListener("cancel", (event) => {
@@ -1093,7 +1094,43 @@ export function createEditorialWorkspace(
       lock(form, false);
     }
   };
+  function setPreviewProgress(message) {
+    const wasLoading = previewLoading;
+    previewLoading = Boolean(message);
+    $('#edPreviewLoading').hidden = !previewLoading;
+    $('#edPreviewProgress').textContent = message;
+    $('#edPreviewClose').disabled = previewLoading;
+    const frame = $('#edMagazineFrame');
+    frame.style.visibility = previewLoading ? 'hidden' : '';
+    frame.inert = previewLoading;
+    frame.setAttribute('aria-busy', String(previewLoading));
+    if (wasLoading && !previewLoading && $('#edPreviewDialog').open)
+      $('#edPreviewClose').focus({preventScroll:true});
+  }
+  async function previewProgress(message) {
+    setPreviewProgress(message);
+    // Give the browser time to paint the status before building the reader.
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  function loadPreviewFrame(url) {
+    const frame = $('#edMagazineFrame');
+    return new Promise((resolve, reject) => {
+      const finish = error => {
+        clearTimeout(timeout);
+        frame.removeEventListener('load', onLoad);
+        frame.removeEventListener('error', onError);
+        if (error) reject(error); else resolve();
+      };
+      const onLoad = () => finish();
+      const onError = () => finish(new Error('Die Vorschau konnte nicht geöffnet werden. Bitte erneut versuchen.'));
+      const timeout = setTimeout(() => finish(new Error('Das Laden der Vorschau dauert zu lange. Bitte erneut versuchen.')), 30000);
+      frame.addEventListener('load', onLoad);
+      frame.addEventListener('error', onError);
+      frame.src = url;
+    });
+  }
   function closePreview() {
+    if (previewLoading) return;
     $("#edPreviewDialog").close();
     $("#edMagazineFrame").removeAttribute("src");
     if (previewUrl) {
@@ -1177,24 +1214,31 @@ export function createEditorialWorkspace(
       if (busy || !canLeaveCover()) return;
       busy = true;
       $("#edPreviewIssue").disabled = true;
+      const newsletter = selected.kind === 'newsletter';
       try {
+        $('#edPreviewHeading').textContent = newsletter ? 'Newsletter · E-Mail-Entwurf' : 'Heftvorschau · Entwurf';
+        setPreviewProgress(newsletter ? 'Newsletterdaten und Beiträge werden geladen …' : 'Heftdaten und Beiträge werden geladen …');
+        $('#edPreviewDialog').showModal();
         const result = await call("preview_issue", {
           issueId: selected.id,
           version: selected.version,
         });
-        const newsletter = selected.kind === 'newsletter';
+        await previewProgress(newsletter ? 'E-Mail-Vorschau wird aufgebaut …' : 'Heftseiten werden aufgebaut …');
         const html = newsletter ? (await newsletterMail(result.snapshot)).html : suitePhotoPreviewHtml(renderEditorialMagazine(result.snapshot, true));
-        $('#edPreviewHeading').textContent = newsletter ? 'Newsletter · E-Mail-Entwurf' : 'Heftvorschau · Entwurf';
         $('#edMagazineFrame').title = newsletter ? 'Newsletter als E-Mail ansehen' : 'Stadionheft vor Veröffentlichung ansehen';
         $('#edMagazineFrame').setAttribute('sandbox', newsletter ? 'allow-same-origin allow-popups allow-popups-to-escape-sandbox' : 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         previewUrl = URL.createObjectURL(
           new Blob([html], { type: "text/html" }),
         );
-        $("#edMagazineFrame").src = previewUrl;
-        $("#edPreviewDialog").showModal();
+        await previewProgress('Vorschau und Bilder werden geladen …');
+        await loadPreviewFrame(previewUrl);
+        await previewProgress('Freigabestatus wird aktualisiert …');
         await refresh();
+        setPreviewProgress('');
       } catch (error) {
+        setPreviewProgress('');
+        closePreview();
         show(error.message, true);
       } finally {
         busy = false;

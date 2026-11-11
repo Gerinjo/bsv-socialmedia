@@ -383,13 +383,47 @@
   max-height: 96vh;
   padding: 14px;
 }
+.ed-preview-stage {
+  position: relative;
+  height: 79vh;
+  height: 79dvh;
+}
 #edMagazineFrame {
   width: 100%;
-  height: 79vh;
+  height: 100%;
   border: 0;
   background: #e8ece7;
   border-radius: 10px;
 }
+.ed-preview-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  border-radius: 10px;
+  background: rgba(244,247,245,.95);
+  cursor: progress;
+}
+.ed-preview-loading[hidden] { display: none; }
+.ed-preview-loading-card {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  box-sizing: border-box;
+  width: min(420px,100%);
+  padding: 32px 24px;
+  border: 1px solid var(--outline);
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  text-align: center;
+  box-shadow: 0 16px 48px rgba(20,58,41,.18);
+}
+.ed-preview-loading-card strong { font-size: 18px; }
+.ed-preview-loading-card p { margin: 0; color: var(--mint); font-size: 14px; }
+.ed-preview-loading .spinner { width: 52px; height: 52px; border-width: 5px; color: var(--accent); }
+@media(prefers-reduced-motion:reduce) { .ed-preview-loading .spinner { animation: none; } }
 #edApprovalStatus {
   margin: 8px 0;
   font-weight: 700;
