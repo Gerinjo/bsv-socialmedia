@@ -10,6 +10,14 @@ function uiFunction(name, globals = {}) {
   return vm.runInNewContext(`${source.slice(start, end)}; ${name}`, globals);
 }
 
+test('direct assignment navigation retains the selected inactive sponsor alongside active partners',()=>{
+  const partners=[{id:'active',name:'Aktiver Partner',active:true},{id:'selected',name:'Inaktiv ausgewählt',active:false},{id:'other',name:'Andere inaktive Firma',active:false}];
+  let selected='selected';
+  const sponsors=uiFunction('activeAssignmentSponsors',{appData:{sponsors:partners},document:{querySelector:()=>({value:selected})}});
+  assert.deepEqual(Array.from(sponsors(),item=>item.id),['active','selected']);
+  selected='';assert.deepEqual(Array.from(sponsors(),item=>item.id),['active']);
+});
+
 test('occupied slots display the escaped partner name and remain checked and disabled', () => {
   const render = uiFunction('sponsorSlotHtml', {
     esc: value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;'),

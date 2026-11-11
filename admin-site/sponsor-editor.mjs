@@ -1,18 +1,14 @@
 import {createSponsorEditState,sponsorEditIsDirty,sponsorEditHasImage,persistSponsorEdits,sponsorToday} from '../src/sponsor-editor.mjs';
+import {sponsorImageAssets} from '../src/sponsor-images.mjs';
+import {createSponsorImageTools} from './sponsor-images.mjs';
 
 export function sponsorLogoVariantImages(state) {
-  const prepared=state.digital.prepared||state.digital.variants;
-  const discarded=state.digital.discard;
-  const processing=prepared?.processing||state.sponsor.processing_metadata||{};
-  return [
-    {key:'original',label:'Original',url:discarded?null:prepared?.originalDataUrl||state.sponsor.logo_original_url},
-    {key:'transparent',label:'Transparent / Einsatzvariante',url:discarded?null:prepared?.transparentDataUrl||state.sponsor.logo_transparent_url},
-    {key:'dark',label:processing.whiteVariantMode==='original-colors'?'Dunkle Flächen · Originalfarben':'Dunkle Flächen · Weiß',url:discarded?null:prepared?.whiteDataUrl||state.sponsor.logo_white_url},
-  ];
+  return sponsorImageAssets(state).filter(asset=>asset.channel==='digital');
 }
 
-export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponsorLogo,prepareMagazineArtwork,prepareWhite,contractStatus,reload}) {
+export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponsorLogo,prepareMagazineArtwork,prepareWhite,contractStatus,reload,openAssignments=()=>{},onImageSaved}) {
   const states = new Map();
+  const imageTools=createSponsorImageTools({document,api,esc,onSaved:onImageSaved});
   const statusLabels = {missing:'Kein Bild',needs_review:'Freigabe ausstehend',approved:'Freigegeben',rejected:'Nicht freigegeben'};
   const stateFor = sponsor => {
     if (!states.has(sponsor.id)) states.set(sponsor.id,createSponsorEditState(sponsor));
@@ -23,9 +19,9 @@ export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponso
     const title = digital ? 'Firmenlogo' : 'Heftanzeige';
     return `<section class="sponsor-upload-panel" data-channel="${channel}" aria-label="${title}">
       <div class="sponsor-upload-heading"><div><h4>${title}</h4><p>${digital?'Für Homepage und Social Media':'Fertige Anzeige für das Stadionheft'}</p></div><span class="sponsor-image-status"></span></div>
-      <div class="sponsor-upload-image"><img alt="${title} von ${esc(state.values.name)}"><span class="sponsor-image-empty">Kein Bild ausgewählt</span></div>
+      <div class="sponsor-upload-image" data-main-sponsor-image>${imageTools.controls(digital?'original':'magazine',state.values.name)}<img alt="${title} von ${esc(state.values.name)}"><span class="sponsor-image-empty">Kein Bild ausgewählt</span></div>
       <div class="sponsor-image-tools"><span class="sponsor-image-filename"></span><button type="button" class="ghost sponsorDiscard" aria-label="${title} verwerfen">Verwerfen</button></div>
-      ${digital?`<details class="sponsor-logo-variants" ${state.showLogoVariants?'open':''}><summary>Logovarianten</summary><div class="sponsor-variant-grid">${sponsorLogoVariantImages(state).map(variant=>`<figure data-variant="${variant.key}"><div class="sponsor-variant-image ${variant.key}"><img alt="${esc(variant.label)}" hidden><span>Noch nicht vorhanden</span></div><figcaption>${esc(variant.label)}</figcaption></figure>`).join('')}</div><p class="small">Bei „Farben und Hintergrund beibehalten“ bleibt auch die Einsatzvariante unverändert.</p></details>`:''}
+      ${digital?`<details class="sponsor-logo-variants" ${state.showLogoVariants?'open':''}><summary>Logovarianten</summary><div class="sponsor-variant-grid">${sponsorLogoVariantImages(state).map(variant=>`<figure data-variant="${variant.key}"><div class="sponsor-variant-image ${variant.key}">${imageTools.controls(variant.key,state.values.name)}<img alt="${esc(variant.label)}" hidden><span>Noch nicht vorhanden</span></div><figcaption>${esc(variant.label)}</figcaption></figure>`).join('')}</div><p class="small">Bei „Farben und Hintergrund beibehalten“ bleibt auch die Einsatzvariante unverändert.</p></details>`:'<div class="sponsor-magazine-original-tools"><button type="button" class="ghost" data-sponsor-image="magazineOriginal" aria-haspopup="dialog">Originaldatei ansehen</button><button type="button" class="ghost" data-sponsor-download="magazineOriginal">Original herunterladen</button></div>'}
       <label class="sponsor-upload-label">${title} hochladen<input type="file" class="${digital?'sponsorFile':'sponsorMagazineFile'}" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"></label>
       <span class="small">PNG, JPG, WebP oder SVG · maximal 5 MB</span>
       ${digital?`<label class="sponsor-processing-label">Verarbeitung für neue Dateien<select class="sponsorLogoMode"><option value="preserve" ${state.mode==='preserve'?'selected':''}>Farben und Hintergrund beibehalten</option><option value="auto" ${state.mode==='auto'?'selected':''}>Neutralen Hintergrund entfernen</option></select></label>`:'<p class="small">Die Anzeige bleibt mit Text, Farben und Hintergrund erhalten.</p>'}
@@ -46,7 +42,7 @@ export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponso
           ${input('sourceUrl','Quelle des Firmenlogos (optional)','url')}
         </div><div class="sponsor-upload-grid">${imagePanel(state,'digital')}${imagePanel(state,'magazine')}</div></fieldset>
         <div class="sponsor-editor-actions"><p class="sponsor-save-notice" role="status" aria-live="polite"></p>
-          <div class="sponsor-secondary-actions"><button type="button" class="secondary toggleSponsorActive"></button><button type="button" class="danger deleteSponsor">Löschen</button></div>
+          <div class="sponsor-secondary-actions"><button type="button" class="secondary sponsorAssignments">Zu den Zuweisungen</button><button type="button" class="secondary toggleSponsorActive"></button><button type="button" class="danger deleteSponsor">Löschen</button></div>
           <div class="sponsor-primary-actions"><button type="submit" class="secondary sponsorSave">Speichern</button><button type="button" class="sponsorApprove">Freigeben</button></div>
         </div></form></div></details>`;
   }
@@ -58,7 +54,10 @@ export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponso
     function syncImage(channel) {
       const draft=state[channel],digital=channel==='digital',panel=form.querySelector(`[data-channel="${channel}"]`);
       const image=panel.querySelector('img');
-      const url=draft.discard?'':draft.prepared?(digital?draft.prepared.transparentDataUrl:draft.prepared.imageDataUrl):draft.preview||(digital?(state.sponsor.logo_original_url||state.sponsor.logo_transparent_url||state.sponsor.logo_white_url):state.sponsor.magazine_ad_url)||'';
+      const asset=sponsorImageAssets(state).find(asset=>asset.channel===channel&&asset.url);
+      const url=asset?.url||'';
+      const main=panel.querySelector('[data-main-sponsor-image]');
+      if(asset){main.querySelector('[data-sponsor-image]').dataset.sponsorImage=asset.key;main.querySelector('[data-sponsor-download]').dataset.sponsorDownload=asset.key;}
       image.hidden=!url;panel.querySelector('.sponsor-image-empty').hidden=Boolean(url);
       if(url&&image.getAttribute('src')!==url)image.src=url;
       if(!url)image.removeAttribute('src');
@@ -92,8 +91,12 @@ export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponso
       toggle.textContent=state.values.active?'Deaktivieren':'Aktivieren';
       form.querySelector('.sponsor-save-notice').textContent=state.busy?'Änderungen werden übernommen …':hasPending()?'Bitte die Bildvorbereitung abschließen.':dirty?'Ungespeicherte Änderungen':'';
       for(const channel of ['digital','magazine'])syncImage(channel);
+      imageTools.sync(form,state);
+      form.querySelector('.sponsorAssignments').disabled=state.busy;
     }
     state.notify=sync;
+    imageTools.wire(form,state);
+    form.querySelector('.sponsorAssignments').onclick=()=>openAssignments(state.sponsor.id);
     form.querySelector('.sponsor-logo-variants').ontoggle=event=>{state.showLogoVariants=event.currentTarget.open;};
     function readMetadata() {
       const values={...state.values};

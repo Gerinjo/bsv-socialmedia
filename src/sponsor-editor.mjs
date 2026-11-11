@@ -61,7 +61,7 @@ export async function persistSponsorEdits(state, {api,approve=false,prepareWhite
       const prepared = draft.prepared;
       await request(channel === 'digital' ? 'save_sponsor_logo' : 'save_sponsor_magazine_ad', prepared, () => {
         draft.preview = channel === 'digital' ? prepared.transparentDataUrl : prepared.imageDataUrl;
-        if (channel === 'digital') draft.variants = prepared;
+        draft.variants = prepared;
         state.sponsor[channel === 'digital' ? 'logo_status' : 'magazine_ad_status'] = 'needs_review';
         Object.assign(draft,{prepared:null,file:null});
       });

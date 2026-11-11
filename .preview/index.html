@@ -927,6 +927,9 @@ body>header{border-image:var(--brand-ribbon) 1;border-top-width:var(--brand-ribb
 @media(max-width:850px){.sponsor-secondary-actions,.sponsor-primary-actions{flex:1 1 100%;width:100%;margin-left:0}.sponsor-editor-actions button{white-space:nowrap;flex:1 1 auto}}
 .sponsor-logo-variants{margin:0 0 18px;padding:0;border:1px solid var(--outline);border-radius:12px;overflow:hidden}.sponsor-logo-variants>summary{padding:11px 12px;color:var(--ink);font-size:13px}.sponsor-logo-variants>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}.sponsor-variant-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px}.sponsor-variant-grid figure{min-width:0;margin:0}.sponsor-variant-image{display:flex;align-items:center;justify-content:center;height:120px;padding:8px;border:1px solid var(--outline);border-radius:8px;background:#fff}.sponsor-variant-image.transparent{background-color:#fff;background-image:conic-gradient(#e4e8e5 25%,transparent 0 50%,#e4e8e5 0 75%,transparent 0);background-size:16px 16px}.sponsor-variant-image.dark{background:#173d2c;color:#fff}.sponsor-variant-image img{display:block;max-width:100%;max-height:100%;object-fit:contain}.sponsor-variant-image img[hidden],.sponsor-variant-image span[hidden]{display:none}.sponsor-variant-image span{font-size:11px;text-align:center;color:inherit}.sponsor-variant-grid figcaption{margin-top:6px;font-size:11px;line-height:1.4;color:var(--mint);overflow-wrap:anywhere}.sponsor-logo-variants>p{margin:0;padding:0 12px 12px}@media(max-width:520px){.sponsor-variant-grid{grid-template-columns:1fr}.sponsor-variant-image{height:150px}}
 
+.sponsor-upload-image,.sponsor-variant-image{position:relative}.sponsor-image-open{position:absolute;inset:0;z-index:1;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:transparent;box-shadow:none;cursor:zoom-in}.sponsor-image-open:hover{background:#173d2c08}.sponsor-image-open:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.sponsor-image-download{position:absolute;top:8px;right:8px;z-index:2}.sponsor-variant-image .sponsor-image-download{width:32px;height:32px;padding:6px}.sponsor-upload-panel button[hidden]{display:none}.sponsor-magazine-original-tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.sponsor-magazine-original-tools button{font-size:12px;padding:7px 10px}
+.sponsor-image-dialog{box-sizing:border-box;width:min(1200px,96vw);max-width:96vw;max-height:94vh;max-height:94dvh;padding:0;border:1px solid var(--outline);border-radius:18px;background:#fff;color:var(--ink);box-shadow:0 24px 90px #071b2c50;overflow:auto}.sponsor-image-dialog::backdrop{background:#0c1c16c7;backdrop-filter:blur(5px)}.sponsor-image-dialog header,.sponsor-image-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;flex-wrap:wrap;background:#fff}.sponsor-image-dialog header{border-bottom:1px solid var(--outline)}.sponsor-image-dialog header p{margin:0 0 4px;color:var(--mint);font-size:12px}.sponsor-image-dialog h2{margin:0;font-size:22px;overflow-wrap:anywhere}.sponsor-image-dialog footer{position:sticky;bottom:0;border-top:1px solid var(--outline)}.sponsor-image-view-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 22px;font-size:13px}.sponsor-image-view-tools label{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;letter-spacing:0;text-transform:none}.sponsor-image-view-tools input{width:auto}.sponsor-image-stage{display:flex;align-items:center;justify-content:center;min-height:180px;height:55vh;height:55dvh;overflow:auto;margin:0 16px;border-radius:10px;background-color:#fff;background-image:conic-gradient(#e4e8e5 25%,transparent 0 50%,#e4e8e5 0 75%,transparent 0);background-size:16px 16px}.sponsor-image-stage.dark{background:#173d2c}.sponsor-image-stage img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain}.sponsor-image-stage.actual-size{display:block}.sponsor-image-stage.actual-size img{max-width:none;max-height:none;margin:auto}.sponsor-image-dialog-status{min-height:1.5em;margin:12px 22px;font-size:13px}.sponsor-image-dialog button:disabled{opacity:.5;cursor:default}@media(max-width:600px){.sponsor-image-dialog header,.sponsor-image-dialog footer{padding:14px}.sponsor-image-dialog h2{font-size:18px}.sponsor-image-dialog footer button{flex:1 1 40%}.sponsor-image-stage{height:48dvh;margin:0 8px}.sponsor-image-view-tools{padding:12px 14px}}@media print{.sponsor-image-dialog{display:none!important}}
+
     .suite-install-browser-switch{margin:16px 0;padding:16px;border:1px solid #dce8de;border-radius:12px;background:#f1f6f2}.suite-install-browser-switch p{font-size:13px;line-height:1.6;color:#42584a}.suite-install-browser-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.suite-install-browser-actions a{display:inline-flex;align-items:center;justify-content:center;padding:11px 16px;background:#165c3d;border-radius:8px;color:#fff;font-size:13px;font-weight:700;text-decoration:none}.suite-install-browser-actions a:focus-visible{outline:3px solid #91c82f;outline-offset:2px}.suite-install-browser-switch label{font-size:11px}.suite-install-browser-switch input{font-size:12px}@media(max-width:520px){.suite-install-browser-actions>*{flex:1 1 100%}}
     a.suite-welcome-link{text-decoration:none;color:inherit;border-radius:8px}a.suite-nav-item{display:flex;align-items:center;gap:9px;text-decoration:none;font-size:13px;line-height:1.2;position:relative}
     .suite-nav-external-mark{width:14px;height:14px;flex:0 0 14px;margin-left:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -3583,7 +3586,7 @@ export async function persistSponsorEdits(state, {api,approve=false,prepareWhite
       const prepared = draft.prepared;
       await request(channel === 'digital' ? 'save_sponsor_logo' : 'save_sponsor_magazine_ad', prepared, () => {
         draft.preview = channel === 'digital' ? prepared.transparentDataUrl : prepared.imageDataUrl;
-        if (channel === 'digital') draft.variants = prepared;
+        draft.variants = prepared;
         state.sponsor[channel === 'digital' ? 'logo_status' : 'magazine_ad_status'] = 'needs_review';
         Object.assign(draft,{prepared:null,file:null});
       });
@@ -3604,20 +3607,184 @@ export async function persistSponsorEdits(state, {api,approve=false,prepareWhite
   return state.sponsor;
 }
 
-
-export function sponsorLogoVariantImages(state) {
-  const prepared=state.digital.prepared||state.digital.variants;
-  const discarded=state.digital.discard;
-  const processing=prepared?.processing||state.sponsor.processing_metadata||{};
-  return [
-    {key:'original',label:'Original',url:discarded?null:prepared?.originalDataUrl||state.sponsor.logo_original_url},
-    {key:'transparent',label:'Transparent / Einsatzvariante',url:discarded?null:prepared?.transparentDataUrl||state.sponsor.logo_transparent_url},
-    {key:'dark',label:processing.whiteVariantMode==='original-colors'?'Dunkle Flächen · Originalfarben':'Dunkle Flächen · Weiß',url:discarded?null:prepared?.whiteDataUrl||state.sponsor.logo_white_url},
-  ];
+// Work in premultiplied alpha so transparent pixels cannot leave dark halos.
+// Only corners receive strong antialiasing; straight edges stay crisp.
+export async function smoothSponsorPixels({data,width,height},yieldWork=async()=>{}) {
+  if(!width||!height||data.length!==width*height*4)throw new Error('Ungültige Bilddaten.');
+  const output=new Uint8ClampedArray(data.length);
+  for(let y=0;y<height;y++) {
+    if(y%64===0)await yieldWork();
+    for(let x=0;x<width;x++) {
+      const index=(y*width+x)*4;
+      const left=(y*width+Math.max(0,x-1))*4,right=(y*width+Math.min(width-1,x+1))*4;
+      const top=(Math.max(0,y-1)*width+x)*4,bottom=(Math.min(height-1,y+1)*width+x)*4;
+      let horizontal=0,vertical=0;
+      for(let c=0;c<4;c++) {
+        horizontal=Math.max(horizontal,Math.abs(c===3?data[left+3]-data[right+3]:(data[left+c]*data[left+3]-data[right+c]*data[right+3])/255));
+        vertical=Math.max(vertical,Math.abs(c===3?data[top+3]-data[bottom+3]:(data[top+c]*data[top+3]-data[bottom+c]*data[bottom+3])/255));
+      }
+      const blend=Math.min(horizontal,vertical)>20?.6:.12;
+      let alpha=0,red=0,green=0,blue=0;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++) {
+        const i=(Math.max(0,Math.min(height-1,y+dy))*width+Math.max(0,Math.min(width-1,x+dx)))*4;
+        const weight=(dx===0?2:1)*(dy===0?2:1)/16;
+        const a=data[i+3]*weight;
+        alpha+=a;red+=data[i]*a;green+=data[i+1]*a;blue+=data[i+2]*a;
+      }
+      const a=data[index+3]*(1-blend)+alpha*blend;
+      output[index+3]=a;
+      if(a>0){output[index]=(data[index]*data[index+3]*(1-blend)+red*blend)/a;output[index+1]=(data[index+1]*data[index+3]*(1-blend)+green*blend)/a;output[index+2]=(data[index+2]*data[index+3]*(1-blend)+blue*blend)/a;}
+    }
+  }
+  return {data:output,width,height};
 }
 
-export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponsorLogo,prepareMagazineArtwork,prepareWhite,contractStatus,reload}) {
+export function sponsorImageAssets(state) {
+  const digital=state.digital.prepared||state.digital.variants;
+  const magazine=state.magazine.prepared||state.magazine.variants;
+  const processing=digital?.processing||state.sponsor.processing_metadata||{};
+  return [
+    {key:'original',channel:'digital',label:'Original',url:digital?.originalDataUrl||state.sponsor.logo_original_url},
+    {key:'transparent',channel:'digital',label:'Transparent / Einsatzvariante',url:digital?.transparentDataUrl||state.sponsor.logo_transparent_url},
+    {key:'dark',channel:'digital',label:processing.whiteVariantMode==='original-colors'?'Dunkle Flächen · Originalfarben':'Dunkle Flächen · Weiß',url:digital?.whiteDataUrl||state.sponsor.logo_white_url},
+    {key:'magazine',channel:'magazine',label:'Heftanzeige',url:magazine?.imageDataUrl||state.sponsor.magazine_ad_url},
+    {key:'magazineOriginal',channel:'magazine',label:'Original der Heftanzeige',url:magazine?.originalDataUrl||state.sponsor.magazine_ad_original_url||state.sponsor.magazine_ad_url},
+  ].map(asset=>({...asset,url:state[asset.channel].discard?null:asset.url}));
+}
+
+// Image dialog saves are independent of unsaved metadata and the other image.
+export async function persistSponsorImage(state,channel,prepared,api) {
+  const result=await api('POST',{action:channel==='digital'?'save_sponsor_logo':'save_sponsor_magazine_ad',sponsorId:state.sponsor.id,...prepared});
+  if(result.sponsor)state.sponsor={...state.sponsor,...result.sponsor};
+  state.sponsor[channel==='digital'?'logo_status':'magazine_ad_status']='needs_review';
+  if(channel==='digital')Object.assign(state.sponsor,{logo_original_url:prepared.originalDataUrl,logo_transparent_url:prepared.transparentDataUrl,logo_white_url:prepared.whiteDataUrl});
+  else Object.assign(state.sponsor,{magazine_ad_original_url:prepared.originalDataUrl,magazine_ad_url:prepared.imageDataUrl});
+  Object.assign(state[channel],{prepared:null,file:null,pending:false,error:'',discard:false,variants:prepared,preview:channel==='digital'?prepared.transparentDataUrl:prepared.imageDataUrl});
+  state[channel].revision++;
+  return state.sponsor;
+}
+
+
+export function createSponsorImageTools({document:doc,api,esc,onSaved=()=>{}}) {
+  const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>';
+  const label=key=>({original:'Original',transparent:'Einsatzvariante',dark:'Variante für dunkle Flächen',magazine:'Heftanzeige',magazineOriginal:'Original der Heftanzeige'})[key];
+  function controls(key,name) {
+    return `<button type="button" class="sponsor-image-open" data-sponsor-image="${key}" aria-haspopup="dialog" aria-label="${label(key)} von ${esc(name)} in Originalgröße ansehen" title="In Originalgröße ansehen"></button><button type="button" class="ghost crest-icon-button sponsor-image-download" data-sponsor-download="${key}" title="In voller Auflösung herunterladen" aria-label="${label(key)} von ${esc(name)} herunterladen">${icon}</button>`;
+  }
+  async function blobFor(url) {
+    if(url.startsWith('data:')) {
+      const match=/^data:(image\/(?:png|jpeg|webp|svg\+xml));base64,([A-Za-z0-9+/=]+)$/.exec(url);
+      if(!match)throw new Error('Die Bilddatei hat kein unterstütztes Format.');
+      const binary=atob(match[2]),bytes=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+      return new Blob([bytes],{type:match[1]});
+    }
+    const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(15000)});
+    if(!response.ok)throw new Error('Die Bilddatei konnte nicht geladen werden.');
+    return response.blob();
+  }
+  function dataUrl(blob) {
+    return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Die Bilddatei konnte nicht gelesen werden.'));reader.readAsDataURL(blob);});
+  }
+  async function download(url,name,key) {
+    const blob=await blobFor(url),objectUrl=URL.createObjectURL(blob),link=doc.createElement('a');
+    const extension=({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/svg+xml':'svg'})[blob.type.split(';')[0]]||'png';
+    link.href=objectUrl;link.download=(name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'sponsor')+'-'+key+'.'+extension;
+    doc.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);
+  }
+  async function smooth(url) {
+    const blob=await blobFor(url),source=await dataUrl(blob),image=doc.createElement('img');
+    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('Das Bild konnte nicht geöffnet werden.'));image.src=source;});
+    const width=image.naturalWidth,height=image.naturalHeight;
+    if(!width||!height||width>8192||height>8192||width*height>20000000)throw new Error('Glätten unterstützt bis zu 20 Megapixel und 8192 Pixel pro Seite.');
+    const canvas=doc.createElement('canvas');canvas.width=width;canvas.height=height;
+    const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0);
+    const result=await smoothSponsorPixels(context.getImageData(0,0,width,height),()=>new Promise(resolve=>setTimeout(resolve,0)));
+    const pixels=context.createImageData(width,height);pixels.data.set(result.data);context.putImageData(pixels,0,0);
+    const output=canvas.toDataURL('image/png');
+    if(output.length>Math.ceil(5*1024*1024/3)*4+64)throw new Error('Die geglättete PNG-Datei überschreitet 5 MB.');
+    return {url:output,width,height};
+  }
+  function open(state,key,opener) {
+    const asset=sponsorImageAssets(state).find(item=>item.key===key);
+    if(!asset?.url||state.busy||state[asset.channel].pending)return;
+    const dialog=doc.createElement('dialog');dialog.className='sponsor-image-dialog';dialog.setAttribute('aria-labelledby','sponsorImageTitle');
+    dialog.innerHTML=`<header><div><p>Bild in Originalgröße</p><h2 id="sponsorImageTitle">${esc(state.values.name)} · ${esc(asset.label)}</h2></div><button type="button" class="secondary sponsor-image-close" autofocus>Schließen</button></header><div class="sponsor-image-view-tools"><label><input type="checkbox" class="sponsor-image-fit" checked> An Fenster anpassen</label><span class="sponsor-image-dimensions"></span></div><div class="sponsor-image-stage ${key==='dark'?'dark':'checkerboard'}"><img alt="${esc(asset.label+' von '+state.values.name)}"></div><p class="sponsor-image-dialog-status" role="status" aria-live="polite">Bild wird geladen …</p><footer><button type="button" class="secondary sponsor-image-smooth" disabled>Kanten glätten</button><button type="button" class="ghost sponsor-image-reset" disabled>Zurücksetzen</button><button type="button" class="secondary sponsor-dialog-download">Herunterladen</button><button type="button" class="sponsor-image-save" disabled>Speichern</button></footer>`;
+    const image=dialog.querySelector('img'),status=dialog.querySelector('[role=status]');
+    const close=dialog.querySelector('.sponsor-image-close'),smoothButton=dialog.querySelector('.sponsor-image-smooth'),reset=dialog.querySelector('.sponsor-image-reset'),save=dialog.querySelector('.sponsor-image-save'),downloadButton=dialog.querySelector('.sponsor-dialog-download');
+    let working=false,prepared=null,currentUrl=asset.url,loaded=false;
+    const previousOverflow=doc.documentElement.style.overflow;
+    const sync=()=>{close.disabled=working;smoothButton.disabled=working||!loaded||Boolean(prepared);reset.disabled=working||!prepared;save.disabled=working||!prepared;downloadButton.disabled=working;dialog.setAttribute('aria-busy',String(working));};
+    image.onload=()=>{loaded=true;dialog.querySelector('.sponsor-image-dimensions').textContent=`${image.naturalWidth} × ${image.naturalHeight} Pixel`;status.textContent=prepared?'Glättung als Vorschau. Speichern übernimmt das Bild; anschließend ist eine Freigabe nötig.':'Volle vorhandene Auflösung · Kanten glätten und Vorschau prüfen.';sync();};
+    image.onerror=()=>{loaded=false;status.textContent='Das Bild konnte nicht geladen werden.';sync();};
+    dialog.querySelector('.sponsor-image-fit').onchange=event=>dialog.querySelector('.sponsor-image-stage').classList.toggle('actual-size',!event.target.checked);
+    close.onclick=()=>dialog.close();dialog.addEventListener('cancel',event=>{if(working)event.preventDefault();});
+    dialog.addEventListener('close',()=>{
+      image.onload=image.onerror=null;image.removeAttribute('src');doc.documentElement.style.overflow=previousOverflow;dialog.remove();
+      const form=[...doc.querySelectorAll('.sponsor-editor-form')].find(form=>form.dataset.id===state.sponsor.id);
+      const target=opener?.isConnected?opener:form?.querySelector(`[data-sponsor-image="${key}"]`);
+      target?.focus({preventScroll:true});
+    });
+    reset.onclick=()=>{prepared=null;currentUrl=asset.url;image.src=currentUrl;sync();};
+    downloadButton.onclick=async()=>{working=true;sync();try{await download(currentUrl,state.values.name,key);}catch(error){status.textContent='Download fehlgeschlagen: '+error.message;}finally{working=false;sync();}};
+    smoothButton.onclick=async()=>{
+      working=true;sync();status.textContent='Kanten werden geglättet …';
+      try {
+        const assets=sponsorImageAssets(state),get=async assetKey=>{const url=assets.find(item=>item.key===assetKey)?.url;return url?dataUrl(await blobFor(url)):null;};
+        const result=await smooth(asset.url);
+        if(asset.channel==='digital') {
+          const draft=state.digital.prepared||state.digital.variants;
+          const originalDataUrl=await get('original')||await get('transparent')||await get('dark');
+          const transparentDataUrl=await get('transparent')||result.url,whiteDataUrl=await get('dark')||transparentDataUrl;
+          prepared={originalDataUrl,transparentDataUrl,whiteDataUrl,processing:{...(draft?.processing||state.sponsor.processing_metadata||{}),width:result.width,height:result.height}};
+          if(key==='original') {
+            prepared.originalDataUrl=result.url;
+            prepared.transparentDataUrl=assets.find(item=>item.key==='transparent')?.url?(await smooth(prepared.transparentDataUrl)).url:result.url;
+            prepared.whiteDataUrl=assets.find(item=>item.key==='dark')?.url?(await smooth(prepared.whiteDataUrl)).url:prepared.transparentDataUrl;
+          } else if(key==='transparent') {
+            prepared.transparentDataUrl=result.url;
+            prepared.whiteDataUrl=assets.find(item=>item.key==='dark')?.url?(await smooth(prepared.whiteDataUrl)).url:result.url;
+          } else prepared.whiteDataUrl=result.url;
+        } else {
+          prepared={originalDataUrl:key==='magazineOriginal'?result.url:await get('magazineOriginal')||result.url,imageDataUrl:result.url,width:result.width,height:result.height,fileName:state.magazine.file?.name||'Heftanzeige.png'};
+        }
+        currentUrl=result.url;image.src=currentUrl;
+      } catch(error) {prepared=null;status.textContent='Glätten fehlgeschlagen: '+error.message;}
+      finally {working=false;sync();}
+    };
+    save.onclick=async()=>{
+      if(!prepared||working)return;
+      working=true;state.busy=true;state.notify?.();sync();status.textContent='Bild wird gespeichert …';
+      try {const sponsor=await persistSponsorImage(state,asset.channel,prepared,api);onSaved(sponsor);dialog.close();}
+      catch(error) {status.textContent='Speichern fehlgeschlagen: '+error.message;}
+      finally {working=false;state.busy=false;state.notify?.();if(dialog.isConnected)sync();}
+    };
+    doc.body.append(dialog);doc.documentElement.style.overflow='hidden';dialog.showModal();image.src=currentUrl;
+  }
+  function wire(form,state) {
+    for(const button of form.querySelectorAll('[data-sponsor-image]'))button.onclick=()=>open(state,button.dataset.sponsorImage,button);
+    for(const button of form.querySelectorAll('[data-sponsor-download]'))button.onclick=async()=>{
+      const asset=sponsorImageAssets(state).find(item=>item.key===button.dataset.sponsorDownload);if(!asset?.url)return;
+      button.disabled=true;
+      try {await download(asset.url,state.values.name,asset.key);}
+      catch(error) {const message=button.closest('[data-channel]').querySelector('.sponsor-image-message');message.textContent='Download fehlgeschlagen: '+error.message;message.classList.add('error');}
+      finally {button.disabled=state.busy||state[asset.channel].pending;}
+    };
+  }
+  function sync(form,state) {
+    for(const asset of sponsorImageAssets(state))for(const button of form.querySelectorAll(`[data-sponsor-image="${asset.key}"],[data-sponsor-download="${asset.key}"]`)){button.hidden=!asset.url;button.disabled=!asset.url||state.busy||state[asset.channel].pending;}
+  }
+  return {controls,wire,sync};
+}
+
+
+export function sponsorLogoVariantImages(state) {
+  return sponsorImageAssets(state).filter(asset=>asset.channel==='digital');
+}
+
+export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponsorLogo,prepareMagazineArtwork,prepareWhite,contractStatus,reload,openAssignments=()=>{},onImageSaved}) {
   const states = new Map();
+  const imageTools=createSponsorImageTools({document,api,esc,onSaved:onImageSaved});
   const statusLabels = {missing:'Kein Bild',needs_review:'Freigabe ausstehend',approved:'Freigegeben',rejected:'Nicht freigegeben'};
   const stateFor = sponsor => {
     if (!states.has(sponsor.id)) states.set(sponsor.id,createSponsorEditState(sponsor));
@@ -3628,9 +3795,9 @@ export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponso
     const title = digital ? 'Firmenlogo' : 'Heftanzeige';
     return `<section class="sponsor-upload-panel" data-channel="${channel}" aria-label="${title}">
       <div class="sponsor-upload-heading"><div><h4>${title}</h4><p>${digital?'Für Homepage und Social Media':'Fertige Anzeige für das Stadionheft'}</p></div><span class="sponsor-image-status"></span></div>
-      <div class="sponsor-upload-image"><img alt="${title} von ${esc(state.values.name)}"><span class="sponsor-image-empty">Kein Bild ausgewählt</span></div>
+      <div class="sponsor-upload-image" data-main-sponsor-image>${imageTools.controls(digital?'original':'magazine',state.values.name)}<img alt="${title} von ${esc(state.values.name)}"><span class="sponsor-image-empty">Kein Bild ausgewählt</span></div>
       <div class="sponsor-image-tools"><span class="sponsor-image-filename"></span><button type="button" class="ghost sponsorDiscard" aria-label="${title} verwerfen">Verwerfen</button></div>
-      ${digital?`<details class="sponsor-logo-variants" ${state.showLogoVariants?'open':''}><summary>Logovarianten</summary><div class="sponsor-variant-grid">${sponsorLogoVariantImages(state).map(variant=>`<figure data-variant="${variant.key}"><div class="sponsor-variant-image ${variant.key}"><img alt="${esc(variant.label)}" hidden><span>Noch nicht vorhanden</span></div><figcaption>${esc(variant.label)}</figcaption></figure>`).join('')}</div><p class="small">Bei „Farben und Hintergrund beibehalten“ bleibt auch die Einsatzvariante unverändert.</p></details>`:''}
+      ${digital?`<details class="sponsor-logo-variants" ${state.showLogoVariants?'open':''}><summary>Logovarianten</summary><div class="sponsor-variant-grid">${sponsorLogoVariantImages(state).map(variant=>`<figure data-variant="${variant.key}"><div class="sponsor-variant-image ${variant.key}">${imageTools.controls(variant.key,state.values.name)}<img alt="${esc(variant.label)}" hidden><span>Noch nicht vorhanden</span></div><figcaption>${esc(variant.label)}</figcaption></figure>`).join('')}</div><p class="small">Bei „Farben und Hintergrund beibehalten“ bleibt auch die Einsatzvariante unverändert.</p></details>`:'<div class="sponsor-magazine-original-tools"><button type="button" class="ghost" data-sponsor-image="magazineOriginal" aria-haspopup="dialog">Originaldatei ansehen</button><button type="button" class="ghost" data-sponsor-download="magazineOriginal">Original herunterladen</button></div>'}
       <label class="sponsor-upload-label">${title} hochladen<input type="file" class="${digital?'sponsorFile':'sponsorMagazineFile'}" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"></label>
       <span class="small">PNG, JPG, WebP oder SVG · maximal 5 MB</span>
       ${digital?`<label class="sponsor-processing-label">Verarbeitung für neue Dateien<select class="sponsorLogoMode"><option value="preserve" ${state.mode==='preserve'?'selected':''}>Farben und Hintergrund beibehalten</option><option value="auto" ${state.mode==='auto'?'selected':''}>Neutralen Hintergrund entfernen</option></select></label>`:'<p class="small">Die Anzeige bleibt mit Text, Farben und Hintergrund erhalten.</p>'}
@@ -3651,7 +3818,7 @@ export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponso
           ${input('sourceUrl','Quelle des Firmenlogos (optional)','url')}
         </div><div class="sponsor-upload-grid">${imagePanel(state,'digital')}${imagePanel(state,'magazine')}</div></fieldset>
         <div class="sponsor-editor-actions"><p class="sponsor-save-notice" role="status" aria-live="polite"></p>
-          <div class="sponsor-secondary-actions"><button type="button" class="secondary toggleSponsorActive"></button><button type="button" class="danger deleteSponsor">Löschen</button></div>
+          <div class="sponsor-secondary-actions"><button type="button" class="secondary sponsorAssignments">Zu den Zuweisungen</button><button type="button" class="secondary toggleSponsorActive"></button><button type="button" class="danger deleteSponsor">Löschen</button></div>
           <div class="sponsor-primary-actions"><button type="submit" class="secondary sponsorSave">Speichern</button><button type="button" class="sponsorApprove">Freigeben</button></div>
         </div></form></div></details>`;
   }
@@ -3663,7 +3830,10 @@ export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponso
     function syncImage(channel) {
       const draft=state[channel],digital=channel==='digital',panel=form.querySelector(`[data-channel="${channel}"]`);
       const image=panel.querySelector('img');
-      const url=draft.discard?'':draft.prepared?(digital?draft.prepared.transparentDataUrl:draft.prepared.imageDataUrl):draft.preview||(digital?(state.sponsor.logo_original_url||state.sponsor.logo_transparent_url||state.sponsor.logo_white_url):state.sponsor.magazine_ad_url)||'';
+      const asset=sponsorImageAssets(state).find(asset=>asset.channel===channel&&asset.url);
+      const url=asset?.url||'';
+      const main=panel.querySelector('[data-main-sponsor-image]');
+      if(asset){main.querySelector('[data-sponsor-image]').dataset.sponsorImage=asset.key;main.querySelector('[data-sponsor-download]').dataset.sponsorDownload=asset.key;}
       image.hidden=!url;panel.querySelector('.sponsor-image-empty').hidden=Boolean(url);
       if(url&&image.getAttribute('src')!==url)image.src=url;
       if(!url)image.removeAttribute('src');
@@ -3697,8 +3867,12 @@ export function createSponsorEditor({document,api,esc,show,runBusy,prepareSponso
       toggle.textContent=state.values.active?'Deaktivieren':'Aktivieren';
       form.querySelector('.sponsor-save-notice').textContent=state.busy?'Änderungen werden übernommen …':hasPending()?'Bitte die Bildvorbereitung abschließen.':dirty?'Ungespeicherte Änderungen':'';
       for(const channel of ['digital','magazine'])syncImage(channel);
+      imageTools.sync(form,state);
+      form.querySelector('.sponsorAssignments').disabled=state.busy;
     }
     state.notify=sync;
+    imageTools.wire(form,state);
+    form.querySelector('.sponsorAssignments').onclick=()=>openAssignments(state.sponsor.id);
     form.querySelector('.sponsor-logo-variants').ontoggle=event=>{state.showLogoVariants=event.currentTarget.open;};
     function readMetadata() {
       const values={...state.values};
@@ -7652,6 +7826,8 @@ export function validateExpenseSubmission(body) {
     function sponsorContractStatus(sponsor){const today=sponsorToday();if(sponsor.automatic_renewal)return {label:(sponsor.contract_start_date?'Seit '+new Date(sponsor.contract_start_date+'T00:00:00').toLocaleDateString('de-DE')+' · ':'')+'Verlängert sich automatisch',expired:false};if(sponsor.contract_end_date){const expired=sponsor.contract_end_date<today;const period=[sponsor.contract_start_date&&new Date(sponsor.contract_start_date+'T00:00:00').toLocaleDateString('de-DE'),new Date(sponsor.contract_end_date+'T00:00:00').toLocaleDateString('de-DE')].filter(Boolean).join(' bis ');return {label:(expired?'Abgelaufen: ':'Vertrag: ')+period,expired}}return {label:sponsor.contract_start_date?'Vertragsbeginn '+new Date(sponsor.contract_start_date+'T00:00:00').toLocaleDateString('de-DE')+' · Ende fehlt':'Vertragsdaten fehlen',expired:false}}
     function sponsorNeedsAttention(sponsor){return sponsor.logo_status!=='approved'||['needs_review','rejected'].includes(sponsor.magazine_ad_status)}
     const sponsorEditor=createSponsorEditor({document,api,esc,show,runBusy,prepareSponsorLogo,prepareMagazineArtwork,contractStatus:sponsorContractStatus,
+      openAssignments:id=>{document.querySelector('#assignmentSponsor').value=id;switchAdminSection('assignments');},
+      onImageSaved:sponsor=>{const current=(appData.sponsors||[]).find(item=>item.id===sponsor.id);if(current)Object.assign(current,sponsor);renderSponsors();},
       prepareWhite:sponsor=>whiteLogoDataUrl(sponsor.logo_transparent_url,sponsor.processing_metadata||{}),
       reload:async(id,name)=>{await load({throwOnError:true});switchSuiteArea('sponsoring');switchAdminSection('sponsors');if(id){let card=[...document.querySelectorAll('[data-sponsor-id]')].find(item=>item.dataset.sponsorId===id);if(!card){document.querySelector('#sponsorSearch').value=name||'';renderSponsors();card=[...document.querySelectorAll('[data-sponsor-id]')].find(item=>item.dataset.sponsorId===id)}if(card)card.open=true;}}
     });
@@ -7670,7 +7846,7 @@ export function validateExpenseSubmission(body) {
     function renderSponsorTypes(){const target=document.querySelector('#sponsorTypeList');if(!target)return;const types=[...(appData.sponsorTypes||[])].sort((a,b)=>(a.sort_order??100)-(b.sort_order??100)||a.label.localeCompare(b.label,'de'));target.innerHTML=types.length?types.map(sponsorTypeHtml).join(''):'<div class="empty">Noch keine Sponsorarten angelegt.</div>';wireSponsorTypeForms()}
     function wireSponsorTypeForms(){document.querySelectorAll('.sponsorTypeForm').forEach(form=>form.onsubmit=async event=>{event.preventDefault();const data=formObject(form);const button=event.submitter||form.querySelector('button');await runBusy(button,{busyText:'Speichert …',pendingText:'Sponsorart wird gespeichert …',successText:'Sponsorart gespeichert.',errorText:'Sponsorart konnte nicht gespeichert werden: '},async()=>{await api('POST',{action:'save_sponsor_type',sponsorTypeId:form.dataset.id,...data,active:data.active==='on'});await load();renderSponsorTypes();renderAssignmentGrid()})})}
     let sponsorSearchResults=[],sponsorSearchIndex=-1;
-    function activeAssignmentSponsors(){return (appData.sponsors||[]).filter(item=>item.active).sort((a,b)=>a.name.localeCompare(b.name,'de',{sensitivity:'base'}))}
+    function activeAssignmentSponsors(){const selected=document.querySelector('#assignmentSponsor')?.value;return (appData.sponsors||[]).filter(item=>item.active||item.id===selected).sort((a,b)=>a.name.localeCompare(b.name,'de',{sensitivity:'base'}))}
     function selectedAssignmentSponsor(){return (appData.sponsors||[]).find(item=>item.id===document.querySelector('#assignmentSponsor').value)}
     function closeAssignmentSponsorSearch(){const input=document.querySelector('#assignmentSponsorSearch');input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');input.value=selectedAssignmentSponsor()?.name||'';document.querySelector('#assignmentSponsorOptions').classList.add('hidden');document.querySelector('#saveSponsorAssignments').disabled=!selectedAssignmentSponsor();sponsorSearchIndex=-1}
     function highlightAssignmentSponsor(index){sponsorSearchIndex=index;const input=document.querySelector('#assignmentSponsorSearch');const options=[...document.querySelectorAll('#assignmentSponsorOptions [role="option"]')];options.forEach((node,i)=>node.classList.toggle('highlighted',i===index));if(options[index]){input.setAttribute('aria-activedescendant',options[index].id);options[index].scrollIntoView({block:'nearest'})}else input.removeAttribute('aria-activedescendant')}
