@@ -528,3 +528,19 @@ Deno.test('newsletter approval freezes server-rendered mail after versioned prep
   assert.match(mail.text,/abmelden\?vorschau=1/);assert.equal(mail.to,undefined);assert.equal(mail.bcc,undefined);
  }finally{if(previous===undefined)Deno.env.delete('RESEND_API_KEY');else Deno.env.set('RESEND_API_KEY',previous);}
 });
+
+Deno.test('send-now confirmation is required before any work; a scheduled frozen edition is handed off immediately',async()=>{
+ const {handleNewsletterDelivery}=await import('../supabase/functions/social-media-admin-api/newsletter-delivery.ts');
+ const denied=database([]);
+ await assert.rejects(handleEditorial(denied.db,'actor',{action:'editorial_send_newsletter_now',issueId:'newsletter',version:7,confirmation:'FREIGABE'}),/VERSENDEN/);
+ assert.equal(denied.calls.length,0);
+ const old=Deno.env.get('RESEND_API_KEY');Deno.env.set('RESEND_API_KEY','local-test-only');
+ try{
+  const {db,calls}=database([{reuseDelivery:true,recipient:'jerome.ernsberger@gmail.com'}, {delivery:{id:'delivery',status:'scheduled'}}, {delivery:{id:'delivery',status:'sent',provider_id:'test-provider'}}]);
+  let handedOff=false;
+  const result=await handleNewsletterDelivery(db,'actor',{action:'editorial_send_newsletter_now',issueId:'newsletter',version:7,confirmation:'VERSENDEN',to:'wrong@example.com'},{deliver:async(actualDb:any,options:any)=>{assert.equal(actualDb,db);assert.equal(options.deliveryId,'delivery');handedOff=true;return {configured:true,sent:1};}});
+  assert.equal(handedOff,true);assert.equal(result.delivery.status,'sent');
+  assert.deepEqual(calls.map(c=>c.args.payload.action),['prepare_now','send_now','status']);
+  assert.equal(calls[1].args.payload.email,undefined);assert.equal(calls[1].args.actor,'actor');
+ }finally{if(old===undefined)Deno.env.delete('RESEND_API_KEY');else Deno.env.set('RESEND_API_KEY',old);}
+});

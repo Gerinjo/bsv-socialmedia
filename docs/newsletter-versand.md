@@ -29,3 +29,11 @@ npx --yes deno@2.9.6 test --no-check --allow-read --allow-env tests/editorial-ap
 ```
 
 Die Datenbankprüfung verwendet einen isolierten PostgreSQL-Container; die Worker-Tests simulieren Resend. Die lokale Browservorschau speichert Freigaben nur im Browser und besitzt keinen Versand-Worker.
+
+## Sofortversand und Versandprotokoll
+
+Zusätzlich zur Terminfreigabe gibt es **VERSENDEN**. Der Dialog nennt Ausgabe, Betreff und den einzigen Testempfänger. Erst die exakte Eingabe **VERSENDEN** und die erneute Bestätigung starten die unmittelbare Übergabe an Resend. Beiträge und aktuelle Vorschau müssen weiterhin geprüft sein. Das geplante Erscheinungsdatum darf dabei bereits vergangen sein; es wird durch den Sofortversand nicht geändert.
+
+Bei einer bereits eingeplanten Ausgabe zieht die Aktion denselben Versandauftrag vor. Gespeicherte E-Mail und Idempotenzkennung bleiben erhalten. Die API reserviert und übergibt ausschließlich diese bestätigte Ausgabe sofort; sie wartet nicht auf den nächsten Cron-Lauf und verarbeitet dabei keine fremden Newsletter. Bereits laufende oder übergebene Aufträge können nicht ein zweites Mal gestartet werden.
+
+Das **Versandprotokoll** bleibt bei der Ausgabe gespeichert und zeigt Bestätigung, Versandversuche, Fehler und die bestätigte Resend-Annahme mit Datum/Uhrzeit, Fassung, Versandart, Empfänger und Resend-ID. **Protokoll aktualisieren** lädt auch spätere Ergebnisse des Terminversands oder einer Wiederholung. Logeinträge lassen sich weder aus dem Browser noch durch normale Service-Updates verändern oder löschen. „An Resend übergeben“ bestätigt die Annahme durch den Anbieter; eine Zustellbestätigung ist damit nicht verbunden.

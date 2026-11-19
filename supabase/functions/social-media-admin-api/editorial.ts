@@ -63,7 +63,7 @@ async function loadNewsletterSource(db: any, sourceIssueId: unknown, sourceVersi
 
 export async function handleEditorial(db: any, userId: string, body: any) {
   const action = body.action;
-  if(action==='editorial_approve_newsletter'||action==='editorial_cancel_newsletter')return handleNewsletterDelivery(db,userId,body);
+  if(['editorial_approve_newsletter','editorial_cancel_newsletter','editorial_send_newsletter_now'].includes(action))return handleNewsletterDelivery(db,userId,body);
   if(action==='editorial_complete_newsletter')fail('Bitte den Newsletter über „Zum Versand freigeben“ mit FREIGABE bestätigen.');
   if (action === 'editorial_delete_newsletter') {
     if (!Number.isInteger(body.version) || body.version < 1) fail('Bitte die Ausgabe neu laden.');
@@ -91,7 +91,7 @@ export async function handleEditorial(db: any, userId: string, body: any) {
       row(
         db
           .from("editorial_issues")
-          .select("*,newsletter_delivery:editorial_newsletter_deliveries(id,issue_version,status,scheduled_at,recipient,approved_at,sent_at,provider_id,last_error)")
+          .select("*,newsletter_delivery:editorial_newsletter_deliveries(id,issue_version,status,scheduled_at,recipient,approved_at,sent_at,provider_id,last_error,send_mode),newsletter_log:editorial_newsletter_delivery_events(id,delivery_id,issue_version,status,send_mode,recipient,attempts,provider_id,detail,created_at)")
           .order("publishes_on", { ascending: false }),
       ),
       row(

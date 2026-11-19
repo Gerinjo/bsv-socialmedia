@@ -31,6 +31,9 @@ try{
  insert into public.editorial_issues(id,title,kind,publishes_on,previewed_version,created_by) values('${issue}','Newsletter','newsletter',current_date+2,1,'${actor}');
  insert into public.editorial_articles(issue_id,status,body) values('${issue}','ready','Approved');`);
  await sql(await readFile(new URL('supabase/migrations/20261119111901_newsletter_scheduled_delivery.sql',root),'utf8'));
+ await sql('alter default privileges in schema public grant all on tables to service_role');
+ await sql(await readFile(new URL('supabase/migrations/20261119114311_newsletter_send_now_log.sql',root),'utf8'));
+ await sql(await readFile(new URL('supabase/migrations/20261119114745_newsletter_log_append_only.sql',root),'utf8'));
  assert.equal(await sql('select count(*) from public.editorial_newsletter_deliveries'),'0');
  assert.equal(await sql(`select (public.create_editorial_issue('{"title":"New","kind":"newsletter","starts_on":"2030-01-01","closes_on":"2030-01-02","publishes_on":"2030-01-03","newsletter_send_time":"09:30"}','[]','${actor}')).newsletter_send_time`),'09:30:00');
  await assert.rejects(sql(`set role anon;select public.newsletter_delivery_worker('{"action":"claim"}')`),/permission denied/);
@@ -75,5 +78,27 @@ try{
  // An ambiguous provider response is never retried after its idempotency window.
  await sql(`update public.editorial_newsletter_deliveries set status='retry',first_attempt_at=now()-interval '24 hours',next_attempt_at=now()-interval '1 minute'`);
  assert.equal(await sql(`select public.newsletter_delivery_worker('{"action":"claim"}')`),'');assert.equal(await sql('select status from public.editorial_newsletter_deliveries'),'needs_review');
+ // Immediate sending accepts past planning dates but still requires the current approved preview.
+ const instant='00000000-0000-4000-8000-000000000003',other='00000000-0000-4000-8000-000000000004';
+ await sql(`insert into public.editorial_issues(id,title,kind,publishes_on,previewed_version,created_by) values('${instant}','Immediate','newsletter',current_date-1,1,'${actor}'),('${other}','Other','newsletter',current_date+2,1,'${actor}');insert into public.editorial_articles(issue_id,status,body) values('${instant}','ready','Approved'),('${other}','ready','Approved');`);
+ await assert.rejects(request('send_now',{issueId:instant,confirmation:'FREIGABE',email:mail}),/VERSENDEN/);
+ await assert.rejects(request('send_now',{issueId:instant,confirmation:'versenden',email:mail}),/VERSENDEN/);
+ const immediate=await request('send_now',{issueId:instant,confirmation:'VERSENDEN',email:mail});
+ assert.equal(immediate.delivery.send_mode,'immediate');assert.equal(immediate.delivery.status,'scheduled');
+ const unrelated=await request('approve',{issueId:other,confirmation:'FREIGABE',email:mail});
+ const originalId=unrelated.delivery.id;
+ assert.equal((await request('prepare_now',{issueId:other})).reuseDelivery,true);
+ const moved=await request('send_now',{issueId:other,confirmation:'VERSENDEN',email:{...mail,html:'must not replace the frozen edition'}});
+ assert.equal(moved.delivery.id,originalId);assert.equal(moved.delivery.send_mode,'immediate');
+ assert.equal(await sql(`select email->>'html' from public.editorial_newsletter_deliveries where id='${originalId}'`),mail.html);
+ const targetClaim=JSON.parse(await sql(`select public.newsletter_delivery_worker('${JSON.stringify({action:'claim',id:immediate.delivery.id})}')`));
+ assert.equal(targetClaim.id,immediate.delivery.id);assert.equal(await sql(`select status from public.editorial_newsletter_deliveries where id='${originalId}'`),'scheduled');
+ await sql(`select public.newsletter_delivery_worker(${quote(JSON.stringify({action:'sent',id:targetClaim.id,leaseId:targetClaim.lease_id,providerId:'resend-test-id'}))})`);
+ const log=JSON.parse(await sql(`select jsonb_agg(to_jsonb(e) order by created_at) from public.editorial_newsletter_delivery_events e where issue_id='${instant}'`));
+ assert.deepEqual(log.map(e=>e.status),['scheduled','processing','sent']);assert.equal(log.at(-1).recipient,'jerome.ernsberger@gmail.com');assert.equal(log.at(-1).provider_id,'resend-test-id');assert.equal(log.at(-1).send_mode,'immediate');
+ await assert.rejects(request('send_now',{issueId:instant,confirmation:'VERSENDEN',email:mail}),/bereits/);
+ await assert.rejects(sql(`set role service_role;delete from public.editorial_newsletter_delivery_events`),/permission denied/);
+ await assert.rejects(sql(`set role anon;select * from public.editorial_newsletter_delivery_events`),/permission denied/);
+ console.log('Sofortversand: exaktes VERSENDEN, vergangene Planungstermine, eingefrorene Fassung, gezielter Worker und unveränderliches Versandprotokoll geprüft.');
  console.log('Newsletter-DB: Freigabe, Zeiten/Sommerzeit, RLS, Inhaltsversion, Rücknahme, konkurrierende Worker, Wiederholungen und Versandarchiv geprüft. Keine Mail versendet.');
 }finally{await exec('docker',['rm','-f',name]).catch(()=>{});}

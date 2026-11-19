@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {deliverNewsletters} from '../supabase/functions/newsletter-delivery/handler.mjs';
-import {NEWSLETTER_TEST_RECIPIENT,validateNewsletterApproval} from '../src/newsletter-delivery.mjs';
+import {NEWSLETTER_TEST_RECIPIENT,validateNewsletterApproval,validateNewsletterSendNow} from '../src/newsletter-delivery.mjs';
 import {newsletterTemplate} from '../src/newsletter-template.mjs';
 import {normalizeEditorialIssue} from '../src/editorial.mjs';
 const job={id:'delivery',lease_id:'lease',recipient:NEWSLETTER_TEST_RECIPIENT,email:{from:'BSV <info@bsvnordstern.de>',subject:'Nordstern',html:'<p>Freigegeben</p>',text:'Freigegeben'}};
@@ -13,6 +13,15 @@ test('approval requires the exact phrase and a saved version',()=>{
  assert.deepEqual(validateNewsletterApproval({issueId:'issue',version:2,confirmation:'FREIGABE',to:'someone@example.com'}),{issueId:'issue',version:2,confirmation:'FREIGABE'});
 });
 test('server template remains identical to the preview/export template',async()=>assert.equal(newsletterTemplate,await readFile(new URL('../templates/newsletter.html',import.meta.url),'utf8')));
+test('immediate delivery requires exactly VERSENDEN independently of the scheduling phrase',()=>{
+ for(const confirmation of ['',null,'FREIGABE','versenden','VERSENDEN ',' VERSENDEN'])assert.throws(()=>validateNewsletterSendNow({issueId:'issue',version:1,confirmation}));
+ assert.deepEqual(validateNewsletterSendNow({issueId:'issue',version:1,confirmation:'VERSENDEN',to:'wrong@example.com'}),{issueId:'issue',version:1,confirmation:'VERSENDEN'});
+});
+test('immediate worker claims only the confirmed delivery and performs one attempt',async()=>{
+ const db=database([job,{...job,id:'unrelated'}]);let sends=0;
+ const r=await deliverNewsletters(db,{apiKey:'test',deliveryId:job.id,fetcher:async()=>{sends++;return Response.json({id:'provider-id'});}});
+ assert.equal(sends,1);assert.equal(r.sent,1);assert.deepEqual(db.calls[0],{action:'claim',id:job.id});assert.equal(db.calls.filter(c=>c.action==='claim').length,1);
+});
 test('newsletter clock time is validated without changing stadium planning',()=>{
  const issue={title:'Ausgabe',kind:'newsletter',starts_on:'2030-01-01',closes_on:'2030-01-02',publishes_on:'2030-01-03'};
  assert.equal(normalizeEditorialIssue(issue).newsletter_send_time,'18:00');

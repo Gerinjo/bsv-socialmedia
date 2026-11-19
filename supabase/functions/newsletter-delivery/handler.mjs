@@ -1,14 +1,14 @@
 import {NEWSLETTER_TEST_RECIPIENT} from '../../../src/newsletter-delivery.mjs';
 
-export async function deliverNewsletters(db,{apiKey,fetcher=fetch}={}) {
+export async function deliverNewsletters(db,{apiKey,fetcher=fetch,deliveryId}={}) {
  if(!apiKey)return {configured:false,sent:0};
  const rpc=async payload=>{const {data,error}=await db.rpc('newsletter_delivery_worker',{payload});if(error)throw error;return data;};
  let sent=0;
- for(let n=0;n<5;n++){
-  const job=await rpc({action:'claim'});
+ for(let n=0;n<(deliveryId?1:5);n++){
+  const job=await rpc({action:'claim',...(deliveryId?{id:deliveryId}:{})});
   if(!job)break;
   try {
-   if(job.recipient!==NEWSLETTER_TEST_RECIPIENT)throw new Error('Unzulässiger Newsletter-Empfänger.');
+   if(job.recipient!==NEWSLETTER_TEST_RECIPIENT||(deliveryId&&job.id!==deliveryId))throw new Error('Unzulässiger Newsletter-Auftrag.');
    const {from,subject,html,text}=job.email;
    if(!from||!subject||!html||!text)throw new Error('Versandfassung fehlt.');
    const response=await fetcher('https://api.resend.com/emails',{

@@ -13,7 +13,7 @@ import {previewSuiteMembers,previewSuiteProfile,previewSuiteRoles,previewSuiteBr
 import { refereePreviewApi } from '/preview-referees.mjs';
 import { cashbookPreviewApi,cashbookPreviewAdmin,cashbookPreviewMembers } from '/preview-cashbook.mjs';
 import { normalizeNewsletterSettings, newsletterSource, newsletterSelection } from '/newsletter.mjs';
-import {validateNewsletterApproval,NEWSLETTER_TEST_RECIPIENT} from '/newsletter-delivery.mjs';
+import {validateNewsletterApproval,validateNewsletterSendNow,NEWSLETTER_TEST_RECIPIENT} from '/newsletter-delivery.mjs';
 import { newsletterExample } from '/newsletter-example.mjs';
 import { previewTeamPhotos } from '/preview-team-photos.mjs';
 import { previewPeople } from '/preview-people.mjs';
@@ -237,10 +237,14 @@ function load() {
   if (upgraded) localStorage.setItem(storageKey, JSON.stringify(state));
   return state;
 }
+function newsletterPreviewEvent(issue,detail=null){
+ const d=issue.newsletter_delivery;if(!d)return;
+ (issue.newsletter_log||=[]).push({id:crypto.randomUUID(),delivery_id:d.id,issue_version:d.issue_version,status:d.status,send_mode:d.send_mode||'scheduled',recipient:NEWSLETTER_TEST_RECIPIENT,attempts:d.status==='scheduled'?0:1,provider_id:d.provider_id||null,detail,created_at:new Date().toISOString()});
+}
 function touch(state, issueId) {
   const issue = state.issues.find((i) => i.id === issueId);
   issue.version++;
-  if(issue.newsletter_delivery?.status==='scheduled')Object.assign(issue.newsletter_delivery,{status:'cancelled',last_error:'Ausgabe geändert. Vorschau und Freigabe erneut erforderlich.'});
+  if(issue.newsletter_delivery?.status==='scheduled'){Object.assign(issue.newsletter_delivery,{status:'cancelled',last_error:'Ausgabe geändert. Vorschau und Freigabe erneut erforderlich.'});newsletterPreviewEvent(issue,issue.newsletter_delivery.last_error);}
 }
 function revision(state, saved) {
   touch(state, saved.issue_id);
@@ -308,6 +312,26 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
   const state = load();
   let result;
   switch (body.action) {
+    case 'editorial_send_newsletter_now': {
+      validateNewsletterSendNow(body);
+      const issue=state.issues.find(i=>i.id===body.issueId);
+      if(!issue||issue.kind!=='newsletter'||issue.version!==body.version)throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
+      const release=editorialReleaseState(issue,state.articles.filter(a=>a.issue_id===issue.id));
+      if(!release.ready||!release.reviewed)throw new Error('Bitte alle Beiträge freigeben und die aktuelle E-Mail-Vorschau prüfen.');
+      if(issue.newsletter_delivery&&!['scheduled','cancelled'].includes(issue.newsletter_delivery.status))throw new Error('Für diese Ausgabe besteht bereits ein Versandauftrag.');
+      const now=new Date().toISOString();
+      const id=issue.newsletter_delivery?.status==='scheduled'?issue.newsletter_delivery.id:crypto.randomUUID();
+      issue.newsletter_delivery={id,issue_version:issue.version,status:'scheduled',send_mode:'immediate',scheduled_at:now,recipient:NEWSLETTER_TEST_RECIPIENT,approved_at:now};
+      newsletterPreviewEvent(issue,'Lokale Vorschau · keine E-Mail versendet.');
+      issue.newsletter_delivery.status='processing';newsletterPreviewEvent(issue);
+      Object.assign(issue.newsletter_delivery,{status:'sent',sent_at:now,provider_id:'VORSCHAU-'+id});
+      newsletterPreviewEvent(issue,'Lokale Vorschau · keine E-Mail versendet.');
+      issue.published_version=issue.version;issue.published_at=now;
+      const frozen={...editorialPublicSnapshot(issue,state.articles.filter(a=>a.issue_id===issue.id),teams),brand:issue.brand_settings,demo:true,published_at:now};
+      if(frozen.newsletter_selection?.articles?.length){const source=localNewsletterSource(state,frozen.newsletter_selection.issue_id,frozen.newsletter_selection.issue_version,true);frozen.newsletter_selection.articles=frozen.newsletter_selection.articles.map(a=>({...a,body:source.articles.find(full=>full.id===a.id)?.body||a.excerpt}));}
+      if(!(state.publications||[]).some(s=>s.id===issue.id&&s.version===issue.version))(state.publications||=[]).push(frozen);
+      result={delivery:issue.newsletter_delivery};break;
+    }
     case 'editorial_approve_newsletter': {
       validateNewsletterApproval(body);
       const issue=state.issues.find(i=>i.id===body.issueId);
@@ -317,13 +341,14 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       if(issue.newsletter_delivery&&issue.newsletter_delivery.status!=='cancelled')throw new Error('Für diese Ausgabe besteht bereits ein Versandauftrag.');
       const scheduled_at=new Date(`${issue.publishes_on}T${(issue.newsletter_send_time||'18:00').slice(0,5)}:00`).toISOString();
       if(Date.parse(scheduled_at)<=Date.now())throw new Error('Der Versandtermin liegt in der Vergangenheit. Bitte unter Planung & Termine einen zukünftigen Zeitpunkt wählen.');
-      issue.newsletter_delivery={id:crypto.randomUUID(),issue_version:issue.version,status:'scheduled',scheduled_at,recipient:NEWSLETTER_TEST_RECIPIENT,approved_at:new Date().toISOString()};
+      issue.newsletter_delivery={id:crypto.randomUUID(),issue_version:issue.version,status:'scheduled',send_mode:'scheduled',scheduled_at,recipient:NEWSLETTER_TEST_RECIPIENT,approved_at:new Date().toISOString()};
+      newsletterPreviewEvent(issue);
       result={delivery:issue.newsletter_delivery};break;
     }
     case 'editorial_cancel_newsletter': {
       const issue=state.issues.find(i=>i.id===body.issueId);
       if(!issue||issue.version!==body.version||issue.newsletter_delivery?.status!=='scheduled')throw new Error('Dieser Versand kann nicht mehr zurückgenommen werden.');
-      Object.assign(issue.newsletter_delivery,{status:'cancelled',last_error:'Freigabe zurückgenommen.'});
+      Object.assign(issue.newsletter_delivery,{status:'cancelled',last_error:'Freigabe zurückgenommen.'});newsletterPreviewEvent(issue,issue.newsletter_delivery.last_error);
       result={delivery:issue.newsletter_delivery};break;
     }
     case 'editorial_complete_newsletter':
