@@ -1,3 +1,4 @@
+import {handleNewsletterDelivery} from './newsletter-delivery.ts';
 import { prepareEditorialTeamPhoto, resolveEditorialTeamPhoto, loadEditorialTeamPhotos } from '../_shared/editorial-team-photo.ts';
 import { prepareEditorialGalleries, withArticleGalleries, withNewsletterGalleryImages } from '../_shared/editorial-galleries.ts';
 import { loadEditorialPeople, prepareEditorialPeople, publicEditorialPeople, withEditorialPeople } from '../_shared/editorial-people.ts';
@@ -62,11 +63,13 @@ async function loadNewsletterSource(db: any, sourceIssueId: unknown, sourceVersi
 
 export async function handleEditorial(db: any, userId: string, body: any) {
   const action = body.action;
-  if (action === 'editorial_complete_newsletter' || action === 'editorial_delete_newsletter') {
+  if(action==='editorial_approve_newsletter'||action==='editorial_cancel_newsletter')return handleNewsletterDelivery(db,userId,body);
+  if(action==='editorial_complete_newsletter')fail('Bitte den Newsletter über „Zum Versand freigeben“ mit FREIGABE bestätigen.');
+  if (action === 'editorial_delete_newsletter') {
     if (!Number.isInteger(body.version) || body.version < 1) fail('Bitte die Ausgabe neu laden.');
     return await row(db.rpc('manage_editorial_newsletter', {
       target: body.issueId, expected_version: body.version,
-      operation: action === 'editorial_delete_newsletter' ? 'delete' : 'complete',
+      operation: 'delete',
     }));
   }
   if (action === 'editorial_team_photos') return {photos:await loadEditorialTeamPhotos(db)};
@@ -88,7 +91,7 @@ export async function handleEditorial(db: any, userId: string, body: any) {
       row(
         db
           .from("editorial_issues")
-          .select("*")
+          .select("*,newsletter_delivery:editorial_newsletter_deliveries(id,issue_version,status,scheduled_at,recipient,approved_at,sent_at,provider_id,last_error)")
           .order("publishes_on", { ascending: false }),
       ),
       row(

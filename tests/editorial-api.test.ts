@@ -53,8 +53,11 @@ const request = {
   body: "Neu",
   status: "draft",
 };
-Deno.test('newsletter archive mutations use a service-only atomic RPC with the expected version', async () => {
-  for (const [action,operation] of [['editorial_complete_newsletter','complete'],['editorial_delete_newsletter','delete']]) {
+Deno.test('newsletter deletion uses a service-only versioned RPC; legacy completion cannot bypass dispatch approval', async () => {
+  const legacy=database([]);
+  await assert.rejects(handleEditorial(legacy.db,'user',{action:'editorial_complete_newsletter',issueId:'newsletter',version:7}),/FREIGABE/);
+  assert.equal(legacy.calls.length,0);
+  for (const [action,operation] of [['editorial_delete_newsletter','delete']]) {
     const {db,calls}=database([{removed:true}]);
     await handleEditorial(db,'user',{action,issueId:'newsletter',version:7});
     assert.deepEqual(calls,[{rpc:'manage_editorial_newsletter',args:{target:'newsletter',expected_version:7,operation}}]);
@@ -500,4 +503,28 @@ Deno.test('newsletter draft previews stay private and public portrait copies req
  const ready=setup({...draft,articles:[{...draft.articles[0],status:'ready'}]});(ready.db as any).storage=storage;
  const exported=await handleEditorial(ready.db,'actor',request);
  assert.equal(copies,1);assert.equal(exported.snapshot.articles[0].people[0].photo_url,'https://example.org/public/frozen.png');
+});
+
+Deno.test('newsletter dispatch validates the exact confirmation before any database change',async()=>{
+ for(const confirmation of ['', 'freigabe','FREIGABE ']){
+  const {db,calls}=database([]);
+  await assert.rejects(handleEditorial(db,'actor',{action:'editorial_approve_newsletter',issueId:'newsletter',version:7,confirmation}),/FREIGABE/);
+  assert.equal(calls.length,0);
+ }
+ const cancelled=database([{delivery:{status:'cancelled'}}]);
+ await handleEditorial(cancelled.db,'actor',{action:'editorial_cancel_newsletter',issueId:'newsletter',version:7,actor:'spoofed'});
+ assert.deepEqual(cancelled.calls,[{rpc:'newsletter_delivery_request',args:{actor:'actor',payload:{action:'cancel',issueId:'newsletter',version:7}}}]);
+});
+Deno.test('newsletter approval freezes server-rendered mail after versioned preparation and never calls Resend',async()=>{
+ const previous=Deno.env.get('RESEND_API_KEY');Deno.env.set('RESEND_API_KEY','local-test-only');
+ try{
+  const snapshot={id:'newsletter',version:7,kind:'newsletter',title:'Approved edition',publishes_on:'2030-07-01',articles:[{id:'article',title:'News',status:'ready',body:'The approved body'}]};
+  const {db,calls}=database([{snapshot,recipient:'jerome.ernsberger@gmail.com',scheduledAt:'2030-07-01T16:00:00Z'},[],{delivery:{status:'scheduled'}}]);
+  const r=await handleEditorial(db,'actor',{action:'editorial_approve_newsletter',issueId:'newsletter',version:7,confirmation:'FREIGABE',to:['bad@example.com'],html:'INJECTED',actor:'spoofed'});
+  assert.equal(r.delivery.status,'scheduled');assert.equal(calls[0].args.actor,'actor');assert.equal(calls[0].args.payload.action,'prepare');
+  assert.equal(calls[2].args.payload.action,'approve');assert.equal(calls[2].args.payload.version,7);
+  const mail=calls[2].args.payload.email;
+  assert.match(mail.html,/The approved body/);assert.doesNotMatch(mail.html,/INJECTED|\{\{\{RESEND/);
+  assert.match(mail.text,/abmelden\?vorschau=1/);assert.equal(mail.to,undefined);assert.equal(mail.bcc,undefined);
+ }finally{if(previous===undefined)Deno.env.delete('RESEND_API_KEY');else Deno.env.set('RESEND_API_KEY',previous);}
 });

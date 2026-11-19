@@ -19,7 +19,8 @@
     "test:sponsors:db": "node scripts/test-sponsor-db.mjs",
     "test:sponsors:api": "npx --yes deno@2.9.6 test --allow-env --allow-read --no-check --import-map=tests/resources-api-imports.json tests/sponsor-api.test.ts",
     "check": "node scripts/check-project.mjs && npm test",
-    "preview": "npm run build && node scripts/preview-editorial.mjs"
+    "preview": "npm run build && node scripts/preview-editorial.mjs",
+    "test:newsletter:db": "node scripts/test-newsletter-db.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "1.1.1",

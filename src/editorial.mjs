@@ -36,7 +36,9 @@ export function normalizeEditorialIssue(input) {
     throw new Error(
       "Redaktionsstart ≤ Redaktionsschluss ≤ Erscheinungsdatum erforderlich.",
     );
-  return { title, kind: input.kind, starts_on, closes_on, publishes_on };
+  const newsletter_send_time = String(input.newsletter_send_time || '18:00').slice(0,5);
+  if(input.kind==='newsletter'&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(newsletter_send_time))throw new Error('Bitte eine gültige Newsletter-Versandzeit angeben.');
+  return { title, kind: input.kind, starts_on, closes_on, publishes_on, ...(input.kind==='newsletter'?{newsletter_send_time}:{}) };
 }
 export function editorialTeamProfile(team) {
   const identity = [team.slug, team.website_path, team.websitePath, team.name].filter(Boolean).join(' ').toLowerCase();

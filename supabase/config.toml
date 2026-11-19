@@ -38,6 +38,10 @@ verify_jwt = false
 [functions.cashbook-alerts]
 verify_jwt = false
 
+# Dedicated newsletter outbox; validates SOCIAL_WORKER_CRON_SECRET itself.
+[functions.newsletter-delivery]
+verify_jwt = false
+
 # Anonymous read-only feed returns approved public trainer fields only.
 [functions.website-trainers-feed]
 verify_jwt = false

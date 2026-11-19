@@ -13,6 +13,7 @@ import {previewSuiteMembers,previewSuiteProfile,previewSuiteRoles,previewSuiteBr
 import { refereePreviewApi } from '/preview-referees.mjs';
 import { cashbookPreviewApi,cashbookPreviewAdmin,cashbookPreviewMembers } from '/preview-cashbook.mjs';
 import { normalizeNewsletterSettings, newsletterSource, newsletterSelection } from '/newsletter.mjs';
+import {validateNewsletterApproval,NEWSLETTER_TEST_RECIPIENT} from '/newsletter-delivery.mjs';
 import { newsletterExample } from '/newsletter-example.mjs';
 import { previewTeamPhotos } from '/preview-team-photos.mjs';
 import { previewPeople } from '/preview-people.mjs';
@@ -239,6 +240,7 @@ function load() {
 function touch(state, issueId) {
   const issue = state.issues.find((i) => i.id === issueId);
   issue.version++;
+  if(issue.newsletter_delivery?.status==='scheduled')Object.assign(issue.newsletter_delivery,{status:'cancelled',last_error:'Ausgabe geändert. Vorschau und Freigabe erneut erforderlich.'});
 }
 function revision(state, saved) {
   touch(state, saved.issue_id);
@@ -306,6 +308,24 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
   const state = load();
   let result;
   switch (body.action) {
+    case 'editorial_approve_newsletter': {
+      validateNewsletterApproval(body);
+      const issue=state.issues.find(i=>i.id===body.issueId);
+      if(!issue||issue.kind!=='newsletter'||issue.version!==body.version)throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
+      const release=editorialReleaseState(issue,state.articles.filter(a=>a.issue_id===issue.id));
+      if(!release.ready||!release.reviewed)throw new Error('Bitte alle Beiträge freigeben und die aktuelle E-Mail-Vorschau prüfen.');
+      if(issue.newsletter_delivery&&issue.newsletter_delivery.status!=='cancelled')throw new Error('Für diese Ausgabe besteht bereits ein Versandauftrag.');
+      const scheduled_at=new Date(`${issue.publishes_on}T${(issue.newsletter_send_time||'18:00').slice(0,5)}:00`).toISOString();
+      if(Date.parse(scheduled_at)<=Date.now())throw new Error('Der Versandtermin liegt in der Vergangenheit. Bitte unter Planung & Termine einen zukünftigen Zeitpunkt wählen.');
+      issue.newsletter_delivery={id:crypto.randomUUID(),issue_version:issue.version,status:'scheduled',scheduled_at,recipient:NEWSLETTER_TEST_RECIPIENT,approved_at:new Date().toISOString()};
+      result={delivery:issue.newsletter_delivery};break;
+    }
+    case 'editorial_cancel_newsletter': {
+      const issue=state.issues.find(i=>i.id===body.issueId);
+      if(!issue||issue.version!==body.version||issue.newsletter_delivery?.status!=='scheduled')throw new Error('Dieser Versand kann nicht mehr zurückgenommen werden.');
+      Object.assign(issue.newsletter_delivery,{status:'cancelled',last_error:'Freigabe zurückgenommen.'});
+      result={delivery:issue.newsletter_delivery};break;
+    }
     case 'editorial_complete_newsletter':
     case 'editorial_delete_newsletter': {
       const issue = state.issues.find(issue => issue.id === body.issueId);
@@ -319,17 +339,8 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
         state.issues = state.issues.filter(saved => saved.id !== issue.id);
         result = {removed:true};
       } else {
-        const release = editorialReleaseState(issue,state.articles.filter(article => article.issue_id === issue.id));
-        if (!release.ready || !release.reviewed) throw new Error('Bitte alle Beiträge freigeben und die aktuelle E-Mail-Vorschau prüfen.');
-        issue.published_version = issue.version;
-        issue.published_at = new Date().toISOString();
-        const frozen = {...editorialPublicSnapshot(issue,state.articles.filter(article => article.issue_id === issue.id),teams),brand:issue.brand_settings,demo:true,published_at:issue.published_at};
-        if (frozen.newsletter_selection?.articles?.length) {
-          const source = localNewsletterSource(state,frozen.newsletter_selection.issue_id,frozen.newsletter_selection.issue_version,true);
-          frozen.newsletter_selection.articles = frozen.newsletter_selection.articles.map(article => ({...article,body:source.articles.find(full => full.id === article.id)?.body || article.excerpt}));
-        }
-        if (!(state.publications || []).some(snapshot => snapshot.id === frozen.id && snapshot.version === frozen.version)) (state.publications ||= []).push(frozen);
-        result = {issue};
+        throw new Error('Bitte den Newsletter über „Zum Versand freigeben“ mit FREIGABE bestätigen.');
+
       }
       break;
     }
@@ -363,6 +374,7 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
         if (issue.kind !== values.kind)
           throw new Error("Die Ausgabeart kann nicht geändert werden.");
         Object.assign(issue, values, { version: issue.version + 1 });
+        if(issue.newsletter_delivery?.status==='scheduled')Object.assign(issue.newsletter_delivery,{status:'cancelled',last_error:'Ausgabe geändert. Erneute Freigabe erforderlich.'});
       } else {
         issue = { ...values, id: crypto.randomUUID(), version: 1 };
         state.issues.push(issue);

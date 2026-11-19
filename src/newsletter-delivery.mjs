@@ -1,0 +1,14 @@
+export const NEWSLETTER_TEST_RECIPIENT = 'jerome.ernsberger@gmail.com';
+export const NEWSLETTER_DELIVERY_LABELS = {
+ scheduled:'Freigegeben · Versand geplant', processing:'Wird an Resend übergeben',
+ retry:'Übergabe wird erneut versucht', sent:'An Resend übergeben',
+ cancelled:'Erneute Freigabe erforderlich', needs_review:'Versandstatus bitte prüfen',
+};
+export function validateNewsletterApproval(body) {
+ if(body.confirmation !== 'FREIGABE')throw new Error('Bitte zur Bestätigung exakt FREIGABE eingeben.');
+ if(typeof body.issueId!=='string'||!body.issueId||!Number.isSafeInteger(body.version)||body.version<1)throw new Error('Bitte die Ausgabe neu laden.');
+ return {issueId:body.issueId,version:body.version,confirmation:'FREIGABE'};
+}
+export function newsletterDeliveryLabel(issue) {
+ return NEWSLETTER_DELIVERY_LABELS[issue.newsletter_delivery?.status] || (issue.published_at?'Veröffentlicht · kein automatischer Versand':'Noch nicht zum Versand freigegeben');
+}
