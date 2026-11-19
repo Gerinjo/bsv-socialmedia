@@ -124,8 +124,11 @@ const server = createServer(async (request, response) => {
     if (path === '/newsletter/abmelden') {
       response.setHeader('Content-Type','text/html; charset=utf-8');
       response.setHeader('Referrer-Policy','no-referrer');
-      response.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src about:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
-      response.end(renderNewsletterUnsubscribePage());
+      response.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src about:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+      response.end(renderNewsletterUnsubscribePage({
+        background:'data:image/png;base64,'+(await readFile(new URL('admin-site/assets/email-header-organic.png',root))).toString('base64'),
+        crest:'data:image/png;base64,'+(await readFile(new URL('admin-site/assets/bsv-nordstern.png',root))).toString('base64'),
+      }));
       return;
     }
     if (/^\/preview-team-photos\/[a-z0-9-]+\.(png|jpe?g|webp)$/.test(path)) {

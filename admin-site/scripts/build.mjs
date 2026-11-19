@@ -122,7 +122,10 @@ if ((html.match(/<!doctype html>/gi) ?? []).length !== 1 || /__[A-Z0-9_]+__/.tes
   throw new Error('Die Admin-Oberfläche wurde nicht korrekt eingebettet.');
 }
 if (/__[A-Z0-9_]+__/.test(coachHtml)) throw new Error('Die Traineransicht wurde nicht korrekt eingebettet.');
-const unsubscribeHtml = renderNewsletterUnsubscribePage();
+const unsubscribeHtml = renderNewsletterUnsubscribePage({
+  background:'data:image/png;base64,'+(await readFile(resolve(adminDir,'assets/email-header-organic.png'))).toString('base64'),
+  crest:'data:image/png;base64,'+logo.toString('base64'),
+});
 const worker = `const unsubscribeHtml = ${JSON.stringify(unsubscribeHtml)};
 const html = ${JSON.stringify(html)};
 const coachHtml = ${JSON.stringify(coachHtml)};
@@ -147,7 +150,7 @@ export default {
     if (path === '/kassenbuch' || path === '/kassenbuch/') return Response.redirect(new URL('/?area=cashbook',request.url),302);
     const asset = cashbookAssets[path];
     if (asset) return new Response(asset.base64 ? Uint8Array.from(atob(asset.body),char=>char.charCodeAt(0)) : asset.body,{headers:{'content-type':asset.type,'cache-control':path.endsWith('.png')?'public, max-age=86400':'no-cache','x-content-type-options':'nosniff',...(asset.cors?{'access-control-allow-origin':'*'}:{})}});
-    if (new URL(request.url).pathname === '/newsletter/abmelden') return new Response(unsubscribeHtml,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src about:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
+    if (new URL(request.url).pathname === '/newsletter/abmelden') return new Response(unsubscribeHtml,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src about:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
     const newsletterMatch = path.match(/^\\/newsletter\\/([0-9a-f-]{36})$/i);
     if (newsletterMatch) {
       try {

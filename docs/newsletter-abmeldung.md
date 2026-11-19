@@ -14,6 +14,8 @@ Unter **Redaktion → Newsletter → Abmeldung & Bestätigungsmail ansehen** ist
 
 Der in Mailprogrammen separat angebotene Abmeldeknopf (List-Unsubscribe) bleibt bei Resend. Eine dort erfolgte globale Abmeldung löst dieselbe Bestätigungsmail aus. Der hier ergänzte Bestätigungsschritt gilt für den Link im Newsletter-Inhalt. Bereits versendete Newsletter und die historischen Archivdateien werden nicht verändert.
 
+Die Abmeldeseite verwendet denselben organischen BSV-Hintergrund und das Vereinswappen wie die Systemmails. Beide Grafiken sind direkt eingebettet; beim Öffnen der Seite werden keine externen Bildanfragen ausgelöst. Anmeldung und Willkommen werden im Website-Projekt direkt mit der gemeinsamen Vereinsmail-Vorlage erzeugt.
+
 ## Bereitstellung
 
 Am 24.09.2026 wurden die Migration und die Edge Function im Suite-Projekt bereitgestellt, die benötigten Secrets gesetzt und der Resend-Webhook `d63c213c-221f-4502-90c7-c028396c40c1` für `contact.updated` aktiviert. Der Live-Endpunkt nahm einen korrekt signierten, wirkungslosen Prüfaufruf mit HTTP 200 an und wies einen unsignierten Aufruf mit HTTP 400 ab. Bei der Freigabe wurden keine Abonnenten geändert und keine E-Mails verschickt.
