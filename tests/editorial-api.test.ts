@@ -3,6 +3,19 @@ import assert from "node:assert/strict";
 import { handleEditorial } from "../supabase/functions/social-media-admin-api/editorial.ts";
 import { prepareEditorialPeople, withEditorialPeople } from '../supabase/functions/_shared/editorial-people.ts';
 
+const centralEventId='20000000-0000-4000-8000-000000000001';
+const centralEvent={id:centralEventId,title:'Urmel Bambini Cup',description:'Offizieller Veranstaltungstext',location:'Sportgelände',calendar_group:'youth-events',event_type:'tournament',date:'2027-05-01',end_date:'2027-05-02',all_day:true,team_types:['G'],registration_url:'https://example.org/anmelden',public_image_path:null};
+Deno.test('event import ignores client copies and obtains canonical event details server-side',async()=>{
+ const {db,calls}=database([{id:'issue'},[centralEvent],{id:'article',gallery_groups:[]}]);
+ await handleEditorial(db,'actor',{action:'editorial_add_event',issueId:'issue',event:{source_id:centralEventId,source_kind:'club_event',title:'Manipuliert',description:'Manipuliert',url:'https://bad.example/'}});
+ const insert=calls.find(call=>call.insert)?.insert;assert.equal(insert.title,centralEvent.title);assert.equal(insert.body,centralEvent.description);assert.equal(insert.event_snapshot.url,centralEvent.registration_url);assert.equal(insert.event_snapshot.source_kind,'club_event');
+});
+Deno.test('existing event references refresh draft rows and return the new issue version; archived rows stay frozen',async()=>{
+ const article={id:'article',issue_id:'issue',title:'Alte Kopie',body:'Alt',kind:'event',version:1,status:'ready',gallery_groups:[],event_snapshot:{source_id:centralEventId}};
+ const draft=database([[article],{id:'issue',version:4,kind:'newsletter'},[centralEvent],{...article,title:centralEvent.title,body:centralEvent.description,status:'review',version:2},{id:'issue',version:5,kind:'newsletter'}]);
+ const result=await handleEditorial(draft.db,'actor',{action:'editorial_articles',issueId:'issue'});assert.equal(result.issue.version,5);assert.equal(result.articles[0].title,centralEvent.title);assert.equal(result.articles[0].status,'review');assert.equal(draft.calls.filter(call=>call.update).length,1);
+ const archive=database([[article],{id:'issue',version:4,published_at:'2027-01-01'}]);const frozen=await handleEditorial(archive.db,'actor',{action:'editorial_articles',issueId:'issue'});assert.equal(frozen.articles[0].body,'Alt');assert.equal(archive.calls.length,2);
+});
 // Ordered query fake: also checks that updates use a version predicate.
 function database(replies: any[]) {
   const calls: any[] = [];
@@ -459,7 +472,7 @@ Deno.test('newsletter layout validates live article membership and saves only se
  const payload={action:'editorial_save_newsletter_layout',issueId:issue.id,version:4,articleOrder:['stadium:import','own:own']};
  const success=database([issue,own,{...issue,version:5}]);
  await handleEditorial(success.db,'actor',payload);
- assert.deepEqual(success.calls[2].update,{newsletter_settings:{...issue.newsletter_settings,articleOrder:payload.articleOrder}});
+ assert.deepEqual(success.calls[2].update,{newsletter_settings:{...issue.newsletter_settings,articleOrder:payload.articleOrder,layoutOrder:[]}});
  assert.deepEqual(success.calls[2].filters,[['id','newsletter'],['version',4]]);
  for(const articleOrder of [['own:missing'],['own:waived'],['stadium:other-issue']]){
   const invalid=database([issue,own]);
@@ -487,6 +500,25 @@ Deno.test('saving newsletter appearance preserves the independently saved articl
  await handleEditorial(db,'actor',{action:'editorial_save_newsletter_settings',issueId:issue.id,version:4,settings:{...newsletterDefaults(issue),articleOrder:[],name:'Neuer Name'}});
  assert.deepEqual(calls[1].update.newsletter_settings.articleOrder,issue.newsletter_settings.articleOrder);
  assert.equal(calls[1].update.newsletter_settings.name,'Neuer Name');
+});
+
+Deno.test('full newsletter layout saves system and sponsor blocks while rejecting unavailable blocks',async()=>{
+ const issue={id:'newsletter',kind:'newsletter',version:4,title:'Meine Post',newsletter_settings:{name:'Meine Post',articleOrder:['stadium:import','own:own']},newsletter_selection:{articles:[{id:'import',kind:'sports'}]}};
+ const own=[{id:'own',kind:'free',status:'ready'}];
+ const layoutOrder=['sponsor:group-0','own:own','block:announcements','stadium:import','block:stadium'];
+ const payload={action:'editorial_save_newsletter_layout',issueId:issue.id,version:4,layoutOrder};
+ const ok=database([issue,own,{...issue,version:5}]);
+ await handleEditorial(ok.db,'actor',payload);
+ assert.deepEqual(ok.calls[2].update.newsletter_settings,{...issue.newsletter_settings,layoutOrder});
+ for(const unavailable of [['sponsor:group-9'],['own:foreign']]){
+  const invalid=database([issue,own]);await assert.rejects(()=>handleEditorial(invalid.db,'actor',{...payload,layoutOrder:unavailable}),/nicht mehr verfügbare/);
+  assert.ok(invalid.calls.every(call=>!call.update));
+ }
+ const reset=database([issue,own,{...issue,version:5}]);await handleEditorial(reset.db,'actor',{...payload,layoutOrder:[]});
+ assert.deepEqual(reset.calls[2].update.newsletter_settings.articleOrder,[]);
+ const appearance=database([{...issue,newsletter_settings:{...issue.newsletter_settings,layoutOrder}},{...issue,version:5}]);
+ await handleEditorial(appearance.db,'actor',{action:'editorial_save_newsletter_settings',issueId:issue.id,version:4,settings:{...newsletterDefaults(issue),name:'Neuer Header',layoutOrder:[]}});
+ assert.deepEqual(appearance.calls[1].update.newsletter_settings.layoutOrder,layoutOrder);
 });
 
 Deno.test('newsletter settings are kind-checked, validated and saved with optimistic concurrency', async () => {
@@ -560,13 +592,13 @@ Deno.test('newsletter draft previews stay private and public portrait copies req
  const draft={kind:'newsletter',articles:[{title:'Beitrag',body:'Unser Text',status:'review',people:[photo]}]};
  const request={action:'editorial_preview_issue',issueId:'issue',version:1,forExport:true};
  const calendar={sourceUrl:'https://bsvnordstern.de/verein/termine/',complete:true,events:[]};
- const setup=(snapshot:any)=>database([{id:'issue',kind:'newsletter',version:1,newsletter_calendar:calendar,advertising:{newsletterSponsors:{general:[],youth:[]}}},[],{}, {version:2},snapshot]);
+ const setup=(snapshot:any,preview=false)=>database([{id:'issue',kind:'newsletter',version:1,newsletter_calendar:calendar,advertising:{newsletterSponsors:{general:[],youth:[]}}},...(preview?[[]]:[]),[],{},...(preview?[[]]:[]), {version:2},snapshot]);
  let copies=0,signs=0;
  const storage={from:(bucket:string)=>({copy:async()=>{copies++;return {error:null};},getPublicUrl:()=>({data:{publicUrl:'https://example.org/public/frozen.png'}}),createSignedUrl:async()=>{signs++;return {data:{signedUrl:'https://example.org/sign/frozen.png?token=private'},error:null};}})};
  const blocked=setup(draft);(blocked.db as any).storage=storage;
  await assert.rejects(()=>handleEditorial(blocked.db,'actor',request),/alle Newsletter-Beiträge/);
  assert.equal(copies,0);
- const preview=setup(draft);(preview.db as any).storage=storage;
+ const preview=setup(draft,true);(preview.db as any).storage=storage;
  const oldFetch=globalThis.fetch;
  let privatePreview:any;
  try {

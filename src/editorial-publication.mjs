@@ -125,6 +125,7 @@ export function editorialPublicSnapshot(issue, articles, teams = []) {
         people: (people_snapshot || []).map(({ name, role, photo_url, photo_path }) => ({ name, role, photo_url: photo_url || null, photo_path: photo_path || null })),
         event: event_snapshot
           ? {
+              ...(event_snapshot.source_kind==='club_event'?{source_kind:'club_event',source_id:event_snapshot.source_id,url:event_snapshot.url,registration_required:event_snapshot.registration_required??null,fee_text:event_snapshot.fee_text||'',...(event_snapshot.image?{image:event_snapshot.image}:{})}:{}),
               date: event_snapshot.date,
               time: event_snapshot.time,
               location: event_snapshot.location,

@@ -1,3 +1,5 @@
+import {SUITE_AREAS,suiteNormalizeAreas} from '../../../src/suite-access.mjs';
+import {authorizeSuiteEditorial} from '../_shared/suite-editorial-access.mjs';
 import {handleTrainerFinances} from '../_shared/trainer-finances.mjs';
 import {handleTrainerPersonalData} from '../_shared/trainer-management.mjs';
 import {handleTrainerContracts} from '../_shared/trainer-contracts.mjs';
@@ -6,6 +8,7 @@ import {contractPdf,inspectSignedContract,mergeContractPdfs,annotateContractPdf}
 import {handleTrainerCompensation} from '../_shared/trainer-compensation.mjs';
 import { sponsorToday } from '../../../src/sponsor-editor.mjs';
 import { handleSponsorMagazineArtwork, sponsorArtworkPaths } from '../_shared/sponsor-magazine-artwork.mjs';
+import {handleClubEvents} from '../_shared/club-events.mjs';
 import {handleResources} from '../_shared/resources.mjs';
 import {load as loadResourceHtml} from 'npm:cheerio@1.2.0';
 import opentype from 'npm:opentype.js@1.3.4';
@@ -47,7 +50,7 @@ const homeVenues = new Set(['Hauptplatz', 'Nebenplatz', 'Kunstrasenplatz 1', 'Ku
 const crestStatuses = new Set(['missing', 'needs_review', 'approved', 'rejected']);
 const sponsorStatuses = new Set(['missing', 'needs_review', 'approved', 'rejected']);
 const sponsorContexts = new Set(['announcement', 'lineup', 'result', 'report', 'birthday', 'post', 'story']);
-const suiteAreas = ['social_media', 'sponsoring', 'editorial', 'referees', 'corporate_identity', 'club_crests', 'social_media_admin', 'user_management', 'cashbook', 'trainer_management', 'hall_training', 'resources', 'trainer_compensation', 'trainer_contracts'] as const;
+const suiteAreas = SUITE_AREAS;
 type SuiteArea = typeof suiteAreas[number];
 const actionAreas: Record<string, SuiteArea> = {
   suite_activity_list: 'user_management',
@@ -664,7 +667,7 @@ const securedHandler = withSupabase({ auth: 'user' }, async (request, context) =
   if (!allowedRoles.has(normalizedRole)) {
     return json({ error: 'not_authorized', userId, email, reason: 'role_missing', role: membership.role }, 403);
   }
-  const accessAreas: SuiteArea[] = normalizedRole==='admin'?[...suiteAreas]:(membership.access_areas||[]).filter((area:string)=>suiteAreas.includes(area as SuiteArea));
+  const accessAreas: SuiteArea[] = normalizedRole==='admin'?[...suiteAreas]:suiteNormalizeAreas(membership.access_areas||[]).filter((area:string)=>suiteAreas.includes(area as SuiteArea));
   const hasArea = (area: SuiteArea) => normalizedRole === 'admin' || accessAreas.includes(area);
   const hasAnyArea = (...areas: SuiteArea[]) => areas.some(hasArea);
 
@@ -686,6 +689,11 @@ const securedHandler = withSupabase({ auth: 'user' }, async (request, context) =
     const requiredArea = actionAreas[action];
     if (requiredArea && !hasArea(requiredArea)) return json({ error: 'area_forbidden', area: requiredArea }, 403);
 
+    if(action.startsWith('club_event_')){
+      if(!hasArea('events'))return json({error:'area_forbidden',area:'events'},403);
+      if(raw.length>7200000)return json({error:'Die Anfrage ist zu groß.'},413);
+      return json(await handleClubEvents(context.supabaseAdmin,userId,body));
+    }
     if(action.startsWith('resource_')) {
       if(!hasArea('resources'))return json({error:'area_forbidden',area:'resources'},403);
       if(raw.length>8192)return json({error:'Die Anfrage ist zu groß.'},413);
@@ -762,8 +770,8 @@ const securedHandler = withSupabase({ auth: 'user' }, async (request, context) =
     }
 
     if (action.startsWith('editorial_')) {
-      if (!hasArea('editorial')) return json({ error: 'area_forbidden', area: 'editorial' }, 403);
-      return json(await handleEditorial(context.supabaseAdmin, userId, body));
+      const kinds=await authorizeSuiteEditorial(context.supabaseAdmin,body,hasArea);
+      return json(await handleEditorial(context.supabaseAdmin, userId, body,{allowedKinds:kinds}));
     }
 
     if (action === 'test_instagram_connection') {

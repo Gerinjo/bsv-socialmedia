@@ -25,6 +25,7 @@ export const SUITE_ROUTES = [
   {path:'/trainerfinanzen',area:'trainer_finances'},
   {path:'/hallentraining',area:'hall_training'},
   {path:'/ressourcen',area:'resources'},
+  {path:'/termine',area:'events'},
   {path:'/schiedsrichterverwaltung',area:'referees'},
   {path:'/kassenbuch',area:'cashbook'},
   {path:'/kassenbuch/verwaltung',area:'cashbook',adminSection:'cashbook'},

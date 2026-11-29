@@ -40,6 +40,9 @@ async function previewHtml() {
   return html;
 }
 const files = new Map([
+  ['/club-events-model.mjs','src/club-events.mjs'],
+  ['/preview-club-events.mjs','admin-site/preview/club-events.mjs'],
+
   ['/preview-club-crests.mjs','admin-site/preview/club-crests.mjs'],
   ['/resources-model.mjs','src/resources.mjs'],
   ['/preview-resources.mjs','admin-site/preview/resources.mjs'],

@@ -33,7 +33,7 @@ export async function handleSuiteUsers(db,actor,body){
  if(body.action==='create_team_member'){
   const person=validateSuitePerson(body);
   const source=await suiteUsersRpc(db,actor,{action:'roles'});
-  if(!source.roles.some(r=>r.key===person.roleKey))throw new Error('Bitte eine gültige Rolle auswählen.');
+  if(!(Array.isArray(person.roleKeys)&&person.roleKeys.length?person.roleKeys:[person.roleKey]).every(key=>source.roles.some(r=>r.key===key)))throw new Error('Bitte eine gültige Rolle auswählen.');
   const email=String(body.email||'').trim().toLowerCase()||`cashbook-${crypto.randomUUID()}@suite.bsvnordstern.invalid`;
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.');
   const {data,error}=await db.auth.admin.createUser({email,password:SUITE_INITIAL_PASSWORD,email_confirm:true});

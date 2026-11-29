@@ -12,14 +12,15 @@ test('one sidebar function opens directly, multiple functions start at the welco
  assert.equal(suiteStartArea(['unknown']),'');
 });
 
-test('stadium and newsletter are separate entries using the existing editorial grant',()=>{
- assert.deepEqual(suiteNavigationAreas(['editorial']),['stadium','newsletter']);
- assert.equal(suitePermissionArea('stadium'),'editorial');assert.equal(suitePermissionArea('newsletter'),'editorial');
- for(const area of ['stadium','newsletter'])assert.equal(suiteStartArea(['editorial'],area),area);
+test('stadium, newsletter and events are separate entries with independent permissions and a compatible legacy grant',()=>{
+ assert.deepEqual(suiteNavigationAreas(['editorial']),['stadium','newsletter','events']);
+ assert.equal(suitePermissionArea('stadium'),'stadium');assert.equal(suitePermissionArea('newsletter'),'newsletter');
+ for(const area of ['stadium','newsletter','events'])assert.equal(suiteStartArea(['editorial'],area),area);
  assert.equal(suiteStartArea(['editorial'],'editorial'),'stadium');
  assert.equal(suiteStartArea(['cashbook'],'newsletter'),'cashbook');
- assert.deepEqual(suiteNavigationAreas(['newsletter','stadium']),[]);
- assert.equal(SUITE_AREAS.includes('newsletter'),false);assert.equal(SUITE_AREAS.includes('stadium'),false);
+ assert.deepEqual(suiteNavigationAreas(['newsletter','stadium']),['stadium','newsletter']);
+ assert.equal(suiteStartArea(['events']),'events');assert.equal(suiteStartArea(['newsletter'],'stadium'),'newsletter');
+ assert.equal(SUITE_AREAS.includes('newsletter'),true);assert.equal(SUITE_AREAS.includes('stadium'),true);
 });
 
 test('Social Media and its administration are counted as one sidebar function',()=>{

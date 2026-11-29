@@ -5,9 +5,9 @@ import {suiteBrandColors,suiteBrandVariables,SUITE_BRAND_DEFAULT} from '../src/s
 import {handleSuiteUsers} from '../supabase/functions/_shared/suite-users.mjs';
 test('inherited permissions cannot be cancelled by personal grants',()=>{
  const member={suite_role_key:'trainer',extra_access_areas:['cashbook','editorial','user_management','unknown']};
- assert.deepEqual(suiteMemberRights(member,SUITE_ROLE_SEEDS),{inherited:['hall_training','resources'],extra:['cashbook','editorial'],effective:['hall_training','resources','cashbook','editorial']});
+ assert.deepEqual(suiteMemberRights(member,SUITE_ROLE_SEEDS),{inherited:['hall_training','resources'],extra:['cashbook','stadium','newsletter','events'],effective:['hall_training','resources','cashbook','stadium','newsletter','events']});
  const changed=SUITE_ROLE_SEEDS.map(r=>r.key==='trainer'?{...r,access_areas:['club_crests']}:r);
- assert.deepEqual(suiteMemberRights(member,changed).effective,['club_crests','cashbook','editorial']);
+ assert.deepEqual(suiteMemberRights(member,changed).effective,['club_crests','cashbook','stadium','newsletter','events']);
 });
 test('new people require full names, existing shared accounts can keep missing names',()=>{
  assert.throws(()=>validateSuitePerson({username:'admin'}));
@@ -37,4 +37,16 @@ test('account creation rolls back an Auth identity when membership creation fail
  const actions=[];const db={rpc:async(name,{payload})=>payload.action==='roles'?{data:{roles:SUITE_ROLE_SEEDS}}:{data:{error:'duplicate login',status:400}},auth:{admin:{createUser:async body=>{assert.equal(body.password,'bsv1956');actions.push('create');return {data:{user:{id:'new'}}}},deleteUser:async id=>{assert.equal(id,'new');actions.push('cleanup');return {}}}}};
  await assert.rejects(()=>handleSuiteUsers(db,'actor',{action:'create_team_member',firstName:'Anna',lastName:'Test',username:'testa',roleKey:'trainer',extraAreas:[]}),/duplicate login/);
  assert.deepEqual(actions,['create','cleanup']);
+});
+
+test('multiple roles add their rights and removing a role revokes only its own grants',()=>{
+ const member={suite_role_key:'trainer',suite_role_keys:['trainer','supporters'],extra_access_areas:['corporate_identity']};
+ const rights=suiteMemberRights(member,SUITE_ROLE_SEEDS);
+ assert.deepEqual(new Set(rights.effective),new Set(['hall_training','resources','events','corporate_identity']));
+ assert.equal(rights.effective.includes('newsletter'),false);assert.equal(rights.effective.includes('user_management'),false);
+ const removed=suiteMemberRights({...member,suite_role_keys:['trainer']},SUITE_ROLE_SEEDS);
+ assert.equal(removed.effective.includes('events'),false);assert.equal(removed.effective.includes('resources'),true);assert.equal(removed.effective.includes('corporate_identity'),true);
+ const changed=SUITE_ROLE_SEEDS.map(role=>role.key==='supporters'?{...role,access_areas:['newsletter']}:role);
+ assert.equal(suiteMemberRights(member,changed).effective.includes('newsletter'),true);
+ assert.equal(suiteMemberRights(member,changed).effective.includes('events'),false);
 });

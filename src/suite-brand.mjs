@@ -3,6 +3,7 @@ export const SUITE_BRAND_PALETTES=[
  {key:'bsv',label:'BSV-Standard',description:'Grün und Gelb · unsere Vereinsfarben',colors:{...SUITE_BRAND_DEFAULT}},
  {key:'bsv_meadow',label:'BSV · Wiesengrün',description:'Sattes Vereinsgrün, frisches Blattgrün und warmes Gelb',colors:{background:'#103d28',panel:'#236342',primary:'#b1d777',accent:'#f0da71',muted:'#d3e9d4',surface:'#f7faf2',ink:'#102e20'}},
  {key:'bsv_light',label:'BSV · Hellgrün',description:'Helle Flächen, dunkles Grün und sanfte grüne Akzente',colors:{background:'#f1f7f3',panel:'#1d6242',primary:'#c9e3b1',accent:'#e7d36c',muted:'#deeadf',surface:'#ffffff',ink:'#173d2a'}},
+ {key:'bsv_white',label:'BSV · Weiß & Dunkelgrün',description:'Weiß als Basis, neutrale Grautöne und BSV-Dunkelgrün statt Gelb',colors:{background:'#ffffff',panel:'#164f32',primary:'#e4e7e5',accent:'#164f32',muted:'#d2d8d4',surface:'#f5f6f5',ink:'#26332c'}},
  {key:'girls_day',label:'Girls’ Day',description:'Violett, Türkis und Sonnengelb · Mut und Zukunft',colors:{background:'#241234',panel:'#62328c',primary:'#75d6d0',accent:'#ffc85a',muted:'#e5c8f3',surface:'#fcf6ff',ink:'#251536'}},
  {key:'pride',label:'CSD · Regenbogen',description:'Für Vielfalt und Zusammenhalt · mit Regenbogenleiste',colors:{background:'#171a36',panel:'#293777',primary:'#28b678',accent:'#ffd447',muted:'#c6d5ff',surface:'#fff8f1',ink:'#17213a'}},
  {key:'summer_festival',label:'Sommerfest',description:'Petrol, Mint und Apricot · sonnig und gesellig',colors:{background:'#07313b',panel:'#0b6673',primary:'#9adbbb',accent:'#ffcc75',muted:'#c4e6e7',surface:'#fff8ed',ink:'#102d36'}},
@@ -15,6 +16,11 @@ export function suiteBrandPalette(value){
  return SUITE_BRAND_PALETTES.find(palette=>Object.keys(SUITE_BRAND_DEFAULT).every(key=>palette.colors[key]===colors[key]))||null;
 }
 export function suiteBrandRibbon(colors){return suiteBrandPalette(colors)?.key==='pride'?[...SUITE_PRIDE_RIBBON]:[];}
+export function suiteBrandTextOn(background,preferred='#10251a'){
+ const luminance=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+ const contrast=foreground=>{const a=luminance(background),b=luminance(foreground);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
+ return contrast(preferred)>=4.5?preferred:contrast('#ffffff')>=contrast('#10251a')?'#ffffff':'#10251a';
+}
 export function suiteBrandColors(value){
  if(!value||Object.keys(SUITE_BRAND_DEFAULT).some(key=>!/^#[a-f\d]{6}$/i.test(value[key]||'')))throw new Error('Bitte alle sieben BSV-Standardfarben als gültige Hex-Farben angeben.');
  return Object.fromEntries(Object.keys(SUITE_BRAND_DEFAULT).map(key=>[key,value[key].toLowerCase()]));

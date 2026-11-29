@@ -147,6 +147,8 @@ Die Anwendung erzeugt und dokumentiert Unterlagen, Erklärungen und einfache ele
 
 ### Hallentraining, Vereinsbus und Schiedsrichter
 
+**Termine:** Zentrale Veranstaltungen für Homepage, Newsletter und Heft mit den bisherigen Kalendergruppen, typabhängigen Turnierangaben, Anmeldelink und Bild. Entwürfe und abgesagte Termine bleiben intern; der öffentliche Feed enthält nur veröffentlichte Einträge.
+
 **Hallentraining:** Trainer buchen verfügbare BSZ-Zeitblöcke für eine ihrer Mannschaften und geben eigene Buchungen wieder frei. Super-Admins verwalten Trainingstage und können stellvertretend buchen. Eindeutige Blöcke und Datenbanksperren schützen vor Doppelbuchungen. Termine und Blockraster werden in der Anwendung gepflegt.
 
 **Vereinsbus:** Auswärtsspiele aus den offiziellen Mannschaftsquellen können mit anpassbarer Route, Fahrzeit und Zeitpuffern reserviert werden. Freie Events sind über das Plus im Kalender buchbar. Beide Buchungsarten verwenden dieselbe Überschneidungsprüfung; vorhandene Buchungen lassen sich mit den passenden Rechten ändern oder freigeben. Geänderte Spielpläne werden als Prüfhinweise sichtbar. [Ablauf und Betrieb](docs/ressourcenverwaltung.md).

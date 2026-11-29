@@ -1,6 +1,6 @@
 import {prepareNewsletterSponsors} from '../_shared/newsletter-sponsors.ts';
-import {load as loadCalendarHtml} from 'npm:cheerio@1.2.0';
-import {loadNewsletterCalendar} from '../../../src/newsletter-calendar.mjs';
+import {loadSuiteCalendar,publishedClubEvents,resolveClubEvent,refreshClubEventArticles} from '../_shared/club-events.mjs';
+import {clubEventAnnouncement} from '../../../src/club-events.mjs';
 import {withEditorialContacts} from '../_shared/editorial-contacts.ts';
 import { withEditorialTeamPhotos } from '../_shared/editorial-team-photo.ts';
 import { withEditorialGalleries, withArticleGalleries } from '../_shared/editorial-galleries.ts';
@@ -46,6 +46,7 @@ export async function handleEditorialPublication(
     const article = await row(
       db.from("editorial_articles").select("*").eq("id", body.id).single(),
     );
+    if(article.kind==='event'&&article.event_snapshot?.source_id){const refreshed=await refreshClubEventArticles(db,[article],userId,{strict:true});if(refreshed.changed)throw new Error('Die Veranstaltungsdaten wurden aktualisiert. Bitte neu öffnen, prüfen und erneut freigeben.');}
     if (article.automatic_sports) throw new Error('Sportdaten werden beim Abruf automatisch freigegeben.');
     if (article.status === 'waived') throw new Error('Bitte zuerst den Verzicht aufheben und den Beitrag prüfen.');
     if (!article.body.trim())
@@ -142,8 +143,9 @@ export async function handleEditorialPublication(
         .order("event_at", { ascending: false })
         .limit(100),
     );
+    const central=(await publishedClubEvents(db)).filter((event:any)=>event.end_date>=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})).map(clubEventAnnouncement);
     return {
-      events: stories.map((story: any) => ({
+      events: [...central,...stories.map((story: any) => ({
         source_id: story.id,
         title: story.title,
         description: [story.motivation, story.activity]
@@ -159,23 +161,23 @@ export async function handleEditorialPublication(
         }),
         location: "",
         recurring: story.schedule_kind === "weekly",
-      })),
+      }))],
     };
   }
   if (body.action === "editorial_add_event") {
     await row(
       db.from("editorial_issues").select("id").eq("id", body.issueId).single(),
     );
-    // The form deliberately snapshots date and description; later story edits cannot change a reviewed issue.
-    const event = normalizeEditorialEvent(body.event);
+    // Read club event details server-side. Published editions retain their reviewed snapshot.
+    const event = await resolveClubEvent(db,body.event) || normalizeEditorialEvent(body.event);
     const article = await row(
       db
         .from("editorial_articles")
         .insert({
           issue_id: body.issueId,
           title: event.title,
-          body: event.description,
-          original_body: event.description,
+          body: event.description || event.title,
+          original_body: event.description || event.title,
           kind: "event",
           status: "review",
           template_key: event.source_id
@@ -194,6 +196,11 @@ export async function handleEditorialPublication(
     let version = body.version;
     const issue = await row(db.from('editorial_issues').select('*').eq('id', body.issueId).single());
     if (issue.version !== version) throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
+    if(body.forExport!==true&&!issue.published_at){
+      const eventArticles=await row(db.from('editorial_articles').select('*').eq('issue_id',issue.id).eq('kind','event'));
+      const refreshed=await refreshClubEventArticles(db,eventArticles,userId,{strict:true});
+      if(refreshed.changed){const current=await row(db.from('editorial_issues').select('version').eq('id',issue.id).single());issue.version=current.version;}
+    }
     version = await refreshEditorialPeople(db,issue,userId);
     const brand = await row(db.from('social_brand_settings').select('color_scheme,theme_key').eq('id',true).single());
     if (issue.kind === 'stadium') {
@@ -212,7 +219,7 @@ export async function handleEditorialPublication(
       // calendar in the same immutable issue snapshot as all other content.
       if (body.forExport === true && !issue.newsletter_calendar) throw new Error('Bitte zuerst die aktuelle E-Mail-Vorschau mit den Vereinsterminen öffnen.');
       const newsletter_calendar = body.forExport === true
-        ? issue.newsletter_calendar : await loadNewsletterCalendar({load:loadCalendarHtml});
+        ? issue.newsletter_calendar : await loadSuiteCalendar(db);
       const saved = await row(db.from('editorial_issues').update({brand_settings:brand,newsletter_calendar,advertising:await prepareNewsletterSponsors(db,issue)}).eq('id',issue.id).eq('version',version).select().maybeSingle());
       if (!saved) throw new Error('Die Ausgabe wurde geändert. Bitte erneut öffnen.');
       version = saved.version;

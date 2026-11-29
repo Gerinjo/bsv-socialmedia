@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {load} from 'cheerio';
-import {newsletterArticles,newsletterArticleCategory,normalizeNewsletterArticleOrder,newsletterDefaults,normalizeNewsletterSettings,renderEditorialNewsletter,renderNewsletterReader} from '../src/newsletter.mjs';
+import {newsletterArticles,newsletterArticleCategory,normalizeNewsletterArticleOrder,newsletterDefaults,normalizeNewsletterSettings,renderEditorialNewsletter,renderNewsletterReader,newsletterLayout,normalizeNewsletterLayoutOrder,renderNewsletterHeader} from '../src/newsletter.mjs';
 
 const template=await readFile(new URL('../templates/newsletter.html',import.meta.url),'utf8');
 const issue={kind:'newsletter',title:'Vereinsnachrichten',publishes_on:'2026-11-29',articles:[
@@ -52,4 +52,44 @@ test('layout keys distinguish article sources and reject malformed or oversized 
   const snapshot={...issue,articles:[{id:'same',title:'Eigener Text'}],newsletter_selection:{articles:[{id:'same',title:'Hefttext'}]},newsletter_settings:{articleOrder:['stadium:same','own:same']}};
   assert.deepEqual(keys(snapshot),['stadium:same','own:same']);
   for(const value of [undefined,null,'own:one',['own:one','own:one'],['other:one'],['own:<script>'],[3],Array.from({length:201},(_,i)=>`own:${i}`)])assert.throws(()=>normalizeNewsletterArticleOrder(value),/Reihenfolge/);
+});
+
+test('articles, announcements and sponsor blocks share one saved order in HTML, text and reader',()=>{
+  const partners=Array.from({length:4},(_,i)=>({id:`partner-${i}`,name:`Partner ${i}`,logo:`https://example.org/logo-${i}.png`,website:`https://example.org/partner-${i}`}));
+  const snapshot={...issue,id:'edition',advertising:{newsletterSponsors:{general:partners,youth:partners}},newsletter_settings:{layoutOrder:['sponsor:group-1','block:announcements','stadium:second','own:greeting','sponsor:group-0','own:own','stadium:first']}};
+  const plan=newsletterLayout(snapshot);
+  assert.deepEqual(plan.map(item=>item.layoutKey),snapshot.newsletter_settings.layoutOrder);
+  assert.equal(plan[0].category,'Sponsorenblock');
+  for(const html of [renderEditorialNewsletter(snapshot,template,{preview:false}).html,renderNewsletterReader(snapshot,template)]){
+    const $=load(html);
+    assert.deepEqual($('[data-newsletter-layout]').map((_,node)=>$(node).attr('data-newsletter-layout')).get(),snapshot.newsletter_settings.layoutOrder);
+    assert.equal($('[data-newsletter-sponsors]').length,2);
+    assert.equal($('[data-newsletter-sponsors] a').length,8);
+  }
+  const text=renderEditorialNewsletter(snapshot,template,{preview:false}).text;
+  assert.ok(text.indexOf('DANKE AN UNSERE JUGENDSPONSOREN')<text.indexOf('TERMINE IM BLICK'));
+  assert.ok(text.indexOf('TERMINE IM BLICK')<text.indexOf('Zweiter Heftartikel'));
+  assert.ok(text.indexOf('Grußwort des Vorstands')<text.indexOf('DANKE AN UNSERE SPONSOREN'));
+  for(const value of [['block:header'],['block:footer'],['sponsor:club','sponsor:club'],['sponsor:<script>']])assert.throws(()=>normalizeNewsletterLayoutOrder(value));
+});
+
+test('header-only preview matches the mail header without content, footer or publication changes',()=>{
+  const snapshot={...issue,version:12,previewed_version:null,newsletter_settings:{headline:'Vorschau <script>nicht ausführen</script>',name:'Mein Header',intro:'Nur die Einleitung.',showNumber:false}};
+  const before=structuredClone(snapshot),html=renderNewsletterHeader(snapshot,template),$=load(html);
+  const full=load(renderEditorialNewsletter(snapshot,template).html);
+  assert.equal($('[data-bsv-email-header]').html(),full('[data-bsv-email-header]').html());
+  assert.equal($('[data-bsv-email-header] h1').text(),'Vorschau <script>nicht ausführen</script>');
+  assert.equal($('script,[data-newsletter-article],[data-newsletter-announcements]').length,0);
+  assert.doesNotMatch(html,/Newsletter abmelden|Grußwort des Vorstands|Unsere Stadionhefte/);
+  assert.deepEqual(snapshot,before);
+});
+
+test('the compact club sponsor footer can move before an article while contact details stay last',()=>{
+  const partners=Array.from({length:4},(_,i)=>({id:`partner-${i}`,name:`Vereinspartner ${i}`,logo:`https://example.org/${i}.png`,website:`https://example.org/${i}`}));
+  const snapshot={...issue,articles:[issue.articles[0]],newsletter_selection:null,advertising:{newsletterSponsors:{general:partners}},newsletter_settings:{layoutOrder:['sponsor:club','own:greeting','block:announcements']}};
+  const mail=renderEditorialNewsletter(snapshot,template,{preview:false}),$=load(mail.html);
+  assert.equal($('[data-newsletter-layout]').first().attr('data-newsletter-layout'),'sponsor:club');
+  assert.equal($('[data-bsv-email-sponsors="club"] a').length,5);
+  assert.ok(mail.text.indexOf('UNSERE VEREINSSPONSOREN')<mail.text.indexOf('Grußwort des Vorstands'));
+  assert.ok(mail.text.lastIndexOf('Newsletter abmelden:')>mail.text.indexOf('TERMINE IM BLICK'));
 });

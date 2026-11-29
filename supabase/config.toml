@@ -43,6 +43,10 @@ verify_jwt = false
 verify_jwt = false
 
 # Anonymous read-only feed returns approved public trainer fields only.
+# Public read-only projection of explicitly published club events.
+[functions.website-events-feed]
+verify_jwt = false
+
 [functions.website-trainers-feed]
 verify_jwt = false
 
