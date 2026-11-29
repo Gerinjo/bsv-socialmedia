@@ -84,6 +84,7 @@ const files = new Map([
   ['/preview-newsletter-sponsors.mjs','admin-site/preview/newsletter-sponsors.mjs'],
   ["/club-email.mjs", "src/club-email.mjs"],
   ["/newsletter.mjs", "src/newsletter.mjs"],
+  ['/newsletter-sports.mjs','src/newsletter-sports.mjs'],
   ['/newsletter-stadium-cover.mjs','src/newsletter-stadium-cover.mjs'],
   ['/newsletter-delivery.mjs','src/newsletter-delivery.mjs'],
   ["/newsletter-example.mjs", "src/newsletter-example.mjs"],

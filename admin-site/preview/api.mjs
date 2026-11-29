@@ -13,7 +13,7 @@ import {trainerPreviewApi,trainerPersonalPreviewApi} from '/preview-trainer-mana
 import {previewSuiteMembers,previewSuiteProfile,previewSuiteRoles,previewSuiteBrand,previewSuiteMutation,previewSetBrand} from '/preview-suite-users.mjs';
 import { refereePreviewApi } from '/preview-referees.mjs';
 import { cashbookPreviewApi,cashbookPreviewAdmin,cashbookPreviewMembers } from '/preview-cashbook.mjs';
-import { normalizeNewsletterSettings, newsletterSource, newsletterSelection } from '/newsletter.mjs';
+import { normalizeNewsletterSettings, newsletterSource, newsletterSelection, newsletterArticles, normalizeNewsletterArticleOrder } from '/newsletter.mjs';
 import {validateNewsletterApproval,validateNewsletterSendNow,NEWSLETTER_TEST_RECIPIENT} from '/newsletter-delivery.mjs';
 import { newsletterExample } from '/newsletter-example.mjs';
 import { previewTeamPhotos } from '/preview-team-photos.mjs';
@@ -446,10 +446,22 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       result = {issue};
       break;
     }
+    case 'editorial_save_newsletter_layout': {
+      const articleOrder = normalizeNewsletterArticleOrder(body.articleOrder);
+      const issue = state.issues.find(issue => issue.id === body.issueId);
+      if (!issue || issue.kind !== 'newsletter' || issue.version !== body.version) throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
+      const available = new Set(newsletterArticles({...issue,articles:state.articles.filter(article => article.issue_id === issue.id)}).map(article => article.layoutKey));
+      if (articleOrder.some(key => !available.has(key))) throw new Error('Die Reihenfolge enthält nicht mehr verfügbare Artikel. Bitte neu laden.');
+      issue.newsletter_settings = {...issue.newsletter_settings,articleOrder};
+      touch(state,issue.id);
+      result = {issue};
+      break;
+    }
     case 'editorial_save_newsletter_settings': {
       const issue = state.issues.find(issue => issue.id === body.issueId);
       if (!issue || issue.kind !== 'newsletter' || issue.version !== body.version) throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
       const settings=normalizeNewsletterSettings(body.settings);
+      settings.articleOrder=normalizeNewsletterArticleOrder(issue.newsletter_settings?.articleOrder ?? []);
       if (settings.stadiumIssue && settings.stadiumIssue !== issue.newsletter_settings?.stadiumIssue) localStadiumCover(state,settings.stadiumIssue);
       issue.newsletter_settings = settings;
       touch(state, issue.id);

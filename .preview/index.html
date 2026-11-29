@@ -280,6 +280,7 @@
 .ed-progress progress {
   flex: 1;
   width: 80px;
+  min-width: 80px;
   height: 8px;
   accent-color: #188038;
 }
@@ -518,8 +519,23 @@
 .ed-newsletter-log li+li{margin-top:1rem}
 .ed-newsletter-log p{overflow-wrap:anywhere}
 
-.ed-newsletter-send-actions{display:flex;justify-content:flex-end;gap:8px;margin-left:auto;max-width:100%}
-.ed-newsletter-send-actions>button{min-width:0}
+.ed-newsletter-send-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-left:auto;max-width:100%}
+.ed-newsletter-send-actions>button{min-width:0;white-space:nowrap}
+.ed-layout-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ed-layout-heading h4{margin:0}
+.ed-newsletter-layout{list-style:none;display:grid;gap:10px;padding:0;margin:18px 0}
+.ed-newsletter-layout>li{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--accent-border);border-radius:10px;background:var(--card-bg,#fff)}
+.ed-newsletter-layout>li.is-dragging{opacity:.55;border-style:dashed;background:var(--accent-subtle)}
+.ed-layout-handle{flex:none;font-size:24px;cursor:grab;touch-action:none;padding:4px 8px!important}
+.ed-layout-handle:active{cursor:grabbing}
+.ed-layout-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+.ed-layout-copy>strong{display:block;font-size:14px;line-height:1.5}
+.ed-layout-copy>span{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:5px}
+.ed-layout-copy small{font-size:11px;color:var(--mint)}
+.ed-layout-category{font-size:11px;line-height:1.5;padding:3px 7px;border-radius:6px;background:var(--accent-subtle);color:var(--accent)}
+.ed-layout-arrows{display:flex;flex:none;gap:3px}
+.ed-layout-arrows button{padding:5px 9px!important;min-width:32px}
+@media(max-width:480px){.ed-newsletter-layout>li{gap:8px;padding:10px 8px}.ed-layout-arrows{flex-direction:column}.ed-layout-handle{padding:4px!important}}
 
 .referee-workspace{color:var(--ink,#173b2b)}.referee-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px}.referee-heading h2{margin:4px 0;font-size:clamp(24px,3vw,34px)}.referee-heading p{margin:6px 0}.referee-eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:800;color:#507451}.referee-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.referee-stats>div{background:#eaf0e4;border:1px solid #dbe5d3;border-radius:14px;padding:18px}.referee-stats strong{display:block;font-size:32px;line-height:1.2}.referee-stats span{font-size:13px}.referee-filters{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:24px}.referee-workspace label{display:grid;gap:6px;font-size:13px;font-weight:650}.referee-workspace input,.referee-workspace select{width:100%;min-width:0;box-sizing:border-box;min-height:44px;border:1px solid #c7d3c4;border-radius:8px;padding:10px;background:#fff;color:#173b2b;font:inherit}.referee-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.referee-card{background:#fff;border:1px solid #d9e2d3;border-radius:16px;padding:22px}.referee-card h3{font-size:20px;line-height:1.4;margin:16px 0 6px}.referee-card-top{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px;flex-wrap:wrap}.referee-badge{border-radius:30px;padding:6px 10px;font-size:11px;font-weight:800;background:#edf1e9}.referee-missing{background:#fff0d0;color:#714a09}.referee-payable{background:#e6edf9;color:#254780}.referee-paid{color:#32663e;background:#e7f2df;padding:10px;border-radius:8px}.referee-note{font-size:13px;color:#61705d;line-height:1.5}.referee-edit{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin-top:20px}.referee-edit button,.referee-edit [role=status]{grid-column:1/-1}.referee-workspace button{min-height:44px;cursor:pointer}.referee-workspace button:disabled{opacity:.6;cursor:wait}.referee-workspace dl{display:flex;gap:32px;margin:20px 0}.referee-workspace dt{font-size:11px;color:#61705d;margin-bottom:4px}.referee-workspace dd{margin:0;font-weight:700}.referee-workspace .referee-confirm{display:flex;gap:10px;align-items:center;margin:14px 0}.referee-confirm input{width:20px;min-height:20px}.referee-tools{margin-top:28px;padding-top:16px;border-top:1px solid #c7d3c4}.referee-tools details{margin-top:14px;background:#f3f5ef;padding:18px;border-radius:12px}.referee-tools summary{cursor:pointer;font-weight:700}.referee-tools form{display:grid;gap:14px;max-width:700px}.referee-empty{grid-column:1/-1;padding:45px;text-align:center;background:#f3f5ef;border-radius:16px}.referee-message:empty,.referee-card [role=status]:empty{display:none}.referee-message{padding:12px;background:#eaf0e4;border-radius:8px}.referee-workspace [role=status]{font-size:14px;line-height:1.5}.referee-workspace :focus-visible{outline:3px solid #638b2e;outline-offset:3px}@media(max-width:760px){.referee-list{grid-template-columns:1fr}.referee-stats{grid-template-columns:repeat(2,1fr)}.referee-filters{grid-template-columns:1fr}.referee-heading{align-items:flex-start}.referee-heading>button{font-size:12px;white-space:nowrap}.referee-card{padding:18px}.referee-edit{grid-template-columns:1fr}}
 .referee-modes{display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap}.referee-modes button[aria-pressed=true]{background:#284d25;color:white}.expense-total{font-size:30px;font-weight:750;margin:15px 0}.expense-form,.expense-import form{display:grid;gap:12px}.expense-form .referee-note{margin:0}.expense-form .expense-ocr:empty,.expense-form .expense-submit-status:empty{display:none}.expense-review{display:grid;gap:14px;margin-top:14px}.expense-review summary,.expense-import summary{cursor:pointer;font-weight:700}.expense-review textarea,.expense-import textarea{width:100%;box-sizing:border-box;min-height:85px;border-radius:8px;border:1px solid #c7d3c4;padding:10px;font:inherit}.expense-review form{display:grid;gap:10px;margin-top:12px}.expense-warning{padding:12px;border-radius:10px;background:#fff2d6;color:#714a09;font-size:14px}.expense-account{padding:14px;background:#eaf0e4;border-radius:10px}.expense-toolbar{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-bottom:24px}.expense-toolbar label{min-width:200px}.expense-import{padding:20px;border:1px solid #d9e2d3;border-radius:14px;margin-top:26px}.expense-import form{max-width:700px}.expense-receipt-dialog{max-width:min(850px,92vw);max-height:90vh;padding:20px;border-radius:12px;border:1px solid #c7d3c4}.expense-receipt-dialog img{max-width:100%;max-height:70vh;object-fit:contain}.expense-receipt-dialog::backdrop{background:#0008}@media(max-width:760px){.expense-toolbar>*{width:100%}.referee-stats strong{font-size:26px}}
@@ -4766,6 +4782,65 @@ export function newsletterDeliveryLabel(issue) {
  return NEWSLETTER_DELIVERY_LABELS[issue.newsletter_delivery?.status] || (issue.published_at?'Veröffentlicht · kein automatischer Versand':'Noch nicht zum Versand freigegeben');
 }
 
+const sportsEscape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
+// Published stadium articles already contain the frozen table and fixtures in
+// this format. Parse before shortening or flattening any editorial prose.
+export function parseNewsletterSports(body) {
+  return String(body || '').split(/\n\s*\n/).flatMap(section => {
+    const lines = section.split('\n').map(line => line.trim()).filter(Boolean);
+    const title = lines[0] || '';
+    if (!/^(TABELLE|LETZTE PARTIE|NÄCHSTE SPIELE|HINWEISE|QUELLENSTAND)(?:\s|$)/.test(title)) return [];
+    const firstRow = lines.findIndex(line => line.includes('|'));
+    if (firstRow < 0) return [{title,notes:lines.slice(1),columns:[],rows:[]}];
+    const [columns,...rows] = lines.slice(firstRow).filter(line => line.includes('|')).map(line => line.split('|').map(cell => cell.trim()));
+    return [{title,notes:lines.slice(1,firstRow),columns,rows:rows.filter(row => row.length === columns.length)}];
+  });
+}
+
+// Same team matching as the stadium reader: shared fixture participants also
+// resolve SG names and reserve teams whose editorial labels differ.
+export function newsletterSportsOwnTeam(body,sections = parseNewsletterSports(body)) {
+  const normalize = name => name.toLocaleLowerCase('de-DE').replace(/\s*\((?:\d+er|flex)\)\s*/g,' ').replace(/\s+zg\.?$/,'').replace(/\s+/g,' ').trim();
+  const names = sections.find(section => section.title.startsWith('TABELLE'))?.rows.map(row => row[1]) || [];
+  const fixtures = sections.filter(section => /^(LETZTE PARTIE|NÄCHSTE SPIELE)/.test(section.title)).flatMap(section => section.rows.map(row => (row[2] || '').split(' – ').map(normalize))).filter(pair => pair.length === 2 && pair.every(Boolean));
+  const common = fixtures.length > 1 ? [...new Set(fixtures[0])].filter(name => fixtures.every(pair => pair.includes(name))) : [];
+  if (common.length === 1) {
+    const matches = names.filter(name => normalize(name) === common[0]);
+    if (matches.length === 1) return matches[0];
+  }
+  const heading = String(body || '').split('\n')[0].replace(/^SPORT KOMPAKT · /,'');
+  const reserve = heading.match(/\b[A-D]([1-9])[- ](?:Junior|Jugend)/i)?.[1];
+  const expected = normalize(heading.split(' · ')[0] + (reserve && reserve !== '1' ? ` ${reserve}` : ''));
+  const matches = names.filter(name => normalize(name).replace(/^sg\s+/,'') === expected.replace(/^sg\s+/,''));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+export function renderNewsletterSports(body) {
+  const sections = parseNewsletterSports(body);
+  if (!sections.length) return '<p style="margin:0 0 16px;font-size:14px;line-height:22px;">Die Sportübersicht ist über den Weiterlesen-Link verfügbar.</p>';
+  const ownTeam = newsletterSportsOwnTeam(body,sections);
+  const shortHeaders = {Platz:'Pl.',Spiele:'Sp.',Punkte:'Pkt.',Uhrzeit:'Zeit',Ergebnis:'Erg.'};
+  const markup = sections.map(section => {
+    const standings = section.title.startsWith('TABELLE');
+    const widths = standings && section.columns.length === 5 ? [8,48,12,17,15] : section.columns.length === 4 ? [22,16,46,16] : [];
+    const teamColumn = standings ? 1 : 2;
+    const cellStyle = index => `padding:8px ${!standings && index === 1 ? 3 : 5}px;text-align:${index === teamColumn ? 'left' : 'center'};vertical-align:top;overflow-wrap:anywhere;${!standings && index === 1 ? 'white-space:nowrap;font-size:11px;' : ''}${widths[index] ? `width:${widths[index]}%;` : ''}`;
+    const note = /^(HINWEISE|QUELLENSTAND)/.test(section.title);
+    const notes = section.notes.map(line => `<p style="margin:4px 0 8px;font-size:${note ? 11 : 13}px;line-height:19px;color:#52665a;">${sportsEscape(line)}</p>`).join('');
+    const table = section.columns.length ? `<table ${standings ? 'data-newsletter-standings' : 'data-newsletter-fixtures'} aria-label="${sportsEscape(section.title)}" width="100%" cellpadding="0" cellspacing="0" style="width:100%;table-layout:fixed;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;"><thead><tr>${section.columns.map((column,index) => `<th scope="col" bgcolor="#17613a" style="${cellStyle(index)}background-color:#17613a;color:#ffffff;font-weight:bold;">${sportsEscape(shortHeaders[column] || column)}</th>`).join('')}</tr></thead><tbody>${section.rows.map((row,index) => {
+      const ours = standings && ownTeam && row[1] === ownTeam;
+      const color = ours ? '#e0eedc' : index % 2 ? '#f1f5f1' : '#ffffff';
+      return `<tr${ours ? ' data-own-team' : ''}>${row.map((cell,column) => {
+        const value = !standings && column === 0 ? sportsEscape(cell).replace(/^(\d{2}\.\d{2}\.)(\d{4})$/,'$1<br>$2') : sportsEscape(cell);
+        return `<td bgcolor="${color}" style="${cellStyle(column)}background-color:${color};color:#193d2b;border-bottom:1px solid #dce4d9;${ours ? 'font-weight:bold;' : ''}">${value}</td>`;
+      }).join('')}</tr>`;
+    }).join('')}</tbody></table>` : '';
+    return `<div style="margin:0 0 ${note ? 12 : 22}px;"><h3 style="margin:0 0 8px;color:#17613a;font-size:${note ? 11 : 16}px;line-height:22px;">${sportsEscape(section.title)}</h3>${notes}${table}</div>`;
+  }).join('');
+  return `<div data-newsletter-sports style="clear:both;">${markup}</div>`;
+}
+
 // Shared mail standard: keep the website's _shared/club-email.mjs identical.
 const BSV_EMAIL_SPONSOR_SLOT='<!--bsv-email-sponsor-slot-->';
 const BSV_EMAIL_STYLE_VERSION=1;
@@ -4786,7 +4861,7 @@ function bsvEmailDocument({title,subtitle='',bodyHtml='',bodyRows,footerHtml,sty
 function existingEmailCard(html){let depth=0,target=0,start=null,rows=[];for(const m of html.matchAll(/<!--[\s\S]*?-->|<\/?(?:table|tr)\b[^>]*>/gi)){const tag=m[0];if(tag.startsWith('<!--'))continue;if(/^<table\b/i.test(tag)){depth++;if(!target&&/max-width\s*:\s*(?:640|680|720)px/i.test(tag))target=depth;}else if(/^<\/table/i.test(tag)){if(target===depth)return rows.length?rows:null;depth--;}else if(target===depth){if(/^<tr\b/i.test(tag))start=m.index;else if(start!==null){rows.push(html.slice(start,m.index+tag.length));start=null;}}}return null;}
 function hasSpecificEmailSponsors(html){return /data-(?:bsv-email-sponsors|newsletter-sponsors)\s*=|<h[23]\b[^>]*>\s*(?:Unsere (?:Jugend)?sponsoren|Gemeinsam mehr möglich machen\.)/i.test(html);}
 function standardizeClubEmail(message){if(/data-bsv-email-standard=["']1["']/.test(message.html||''))return {...message};const html=message.html||`<p>${emailEscape(message.text||'').replaceAll('\n','<br>')}</p>`,rows=existingEmailCard(html),styles=[...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m=>m[1]).join('\n');let bodyRows,footerHtml,title=message.subject,subtitle='';if(rows){const i=rows.findIndex(r=>/<h1\b|event-header-gutter|email-header-padding|newsletter-header/i.test(r));if(i>=0){const header=rows.splice(i,1)[0],h=header.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);if(h)title=emailText(h[1]);const paragraphs=[...header.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map(m=>emailText(m[1]));subtitle=paragraphs.filter(p=>p&&!/BSV Nordstern|Seit 1956/.test(p)).at(-1)||'';}if(/Datenschutz|Vereinsanschrift|Schlesierstra|email-footer-padding/i.test(rows.at(-1)||''))footerHtml=rows.pop();bodyRows=rows.join('\n');}const bodyHtml=html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1]??html;return {...message,html:bsvEmailDocument({title,subtitle,bodyHtml,bodyRows,footerHtml,styles})};}
-function buildClubSponsorFooter(sponsors=[],{whiteBackground=false}={}){const selected=sponsors.flatMap(s=>{try{const logo=new URL(s.logo),website=new URL(s.website);if(!s.name||logo.protocol!=='https:'||logo.username||logo.password||!['http:','https:'].includes(website.protocol)||website.username||website.password||!Number.isInteger(s.width)||!Number.isInteger(s.height)||s.width<1||s.width>112||s.height<1||s.height>64)return [];return [s];}catch{return [];}}).slice(0,4),heading='Unsere Vereinssponsoren';return {html:`<tr data-bsv-email-sponsors="club"><td class="bsv-email-sponsors" bgcolor="${whiteBackground?'#ffffff':'#f8faf8'}" style="padding:24px;background:${whiteBackground?'#ffffff':'#f8faf8'};border-top:3px solid #f4d638;text-align:center;"><h2 style="margin:0 0 14px;color:#164f32;font-size:20px;">${heading}</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;"><tr>${selected.map(s=>`<td width="25%" align="center" valign="middle" style="padding:8px 4px;background:#ffffff;overflow-wrap:anywhere;"><a href="${emailEscape(s.website)}" title="${emailEscape(s.name)}" aria-label="${emailEscape(s.name)}" style="display:block;color:#164f32;text-decoration:none;"><img src="${emailEscape(s.logo)}" alt="${emailEscape(s.name)}" width="${s.width}" height="${s.height}" style="display:block;width:100%;max-width:${s.width}px;height:auto;border:0;margin:0 auto 8px;"><span style="display:block;max-width:112px;margin:auto;font-size:11px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${emailEscape(s.name)}</span></a></td>`).join('')}</tr></table><p style="margin:16px 0 0;font-size:13px;line-height:1.5;">Danke für eure Unterstützung! <a href="https://bsvnordstern.de/werbepartner" style="color:#164f32;font-weight:700;">Alle Vereinssponsoren ansehen →</a></p></td></tr>`,text:'\n\nUNSERE VEREINSSPONSOREN\n'+selected.map(s=>s.name+': '+s.website).join('\n')+'\nDanke für eure Unterstützung! Alle Vereinssponsoren: https://bsvnordstern.de/werbepartner'};}
+function buildClubSponsorFooter(sponsors=[],{whiteBackground=false}={}){const selected=sponsors.flatMap(s=>{try{const logo=new URL(s.logo),website=new URL(s.website);if(!s.name||logo.protocol!=='https:'||logo.username||logo.password||!['http:','https:'].includes(website.protocol)||website.username||website.password||!Number.isInteger(s.width)||!Number.isInteger(s.height)||s.width<1||s.width>112||s.height<1||s.height>64)return [];return [s];}catch{return [];}}).slice(0,4),heading='Unsere Vereinssponsoren';return {html:`<tr data-bsv-email-sponsors="club"><td class="bsv-email-sponsors" bgcolor="${whiteBackground?'#ffffff':'#f8faf8'}" style="padding:24px;background:${whiteBackground?'#ffffff':'#f8faf8'};border-top:3px solid #f4d638;text-align:center;"><h2 style="margin:0 0 14px;color:#164f32;font-size:20px;">${heading}</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;"><tr>${selected.map(s=>`<td width="25%" align="center" valign="middle" style="padding:8px 4px;background:#ffffff;overflow-wrap:anywhere;"><a href="${emailEscape(s.website)}" target="_blank" rel="noopener noreferrer" title="${emailEscape(s.name)}" aria-label="${emailEscape(s.name)}" style="display:block;color:#164f32;text-decoration:none;"><img src="${emailEscape(s.logo)}" alt="${emailEscape(s.name)}" width="${s.width}" height="${s.height}" style="display:block;width:100%;max-width:${s.width}px;height:auto;border:0;margin:0 auto 8px;"><span style="display:block;max-width:112px;margin:auto;font-size:11px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${emailEscape(s.name)}</span></a></td>`).join('')}</tr></table><p style="margin:16px 0 0;font-size:13px;line-height:1.5;">Danke für eure Unterstützung! <a href="https://bsvnordstern.de/werbepartner" target="_blank" rel="noopener noreferrer" style="color:#164f32;font-weight:700;">Alle Vereinssponsoren ansehen →</a></p></td></tr>`,text:'\n\nUNSERE VEREINSSPONSOREN\n'+selected.map(s=>s.name+': '+s.website).join('\n')+'\nDanke für eure Unterstützung! Alle Vereinssponsoren: https://bsvnordstern.de/werbepartner'};}
 
 const NEWSLETTER_UNSUBSCRIBE_LINK = "https://suite.bsvnordstern.de/newsletter/abmelden#{{{RESEND_UNSUBSCRIBE_URL}}}";
 export function newsletterDefaults(issue) {
@@ -4794,7 +4869,7 @@ export function newsletterDefaults(issue) {
     name: 'NORDSTERN POST', number: '', headline: issue.title,
     kicker: 'GEMEINSAM. STARK. SEIT 1956.',
     intro: 'Neuigkeiten, Menschen und Geschichten aus dem BSV Nordstern Radolfzell.',
-    subject: '', preheader: '', maxWords: 120, eventForecastWeeks: 4, eventLimit: 4, stadiumIssue: '',
+    subject: '', preheader: '', maxWords: 120, eventForecastWeeks: 4, eventLimit: 4, stadiumIssue: '', articleOrder: [],
     showName: true, showNumber: true, showDate: true,
     showHeadline: true, showKicker: true, showIntro: true,
     ...issue.newsletter_settings,
@@ -4821,8 +4896,27 @@ export function normalizeNewsletterSettings(value) {
   settings.stadiumIssue = value.stadiumIssue ?? '';
   if (typeof settings.stadiumIssue === 'string' && /^\d{4}-\d{2}-ausgabe-\d+$/.test(settings.stadiumIssue)) settings.stadiumIssue = '';
   if (typeof settings.stadiumIssue !== 'string' || settings.stadiumIssue && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(settings.stadiumIssue)) throw new Error('Bitte ein gültiges Stadionheft auswählen.');
+  settings.articleOrder = normalizeNewsletterArticleOrder(value.articleOrder ?? []);
   if (settings.showName && !settings.name) throw new Error('Bitte einen Newsletter-Namen eingeben oder die Anzeige ausschalten.');
   return settings;
+}
+
+export function normalizeNewsletterArticleOrder(value) {
+  if (!Array.isArray(value) || value.length > 200 || new Set(value).size !== value.length || value.some(key => typeof key !== 'string' || !/^(own|stadium):[a-zA-Z0-9_-]{1,100}$/.test(key))) throw new Error('Bitte eine gültige Reihenfolge mit höchstens 200 Artikeln verwenden.');
+  return [...value];
+}
+
+export function newsletterArticles(snapshot) {
+  const own = (snapshot.articles || []).filter(article => article.status !== 'waived').map((article,index) => ({...article,imported:false,layoutKey:`own:${article.id || `beitrag-${index+1}`}`}));
+  const imported = (snapshot.newsletter_selection?.articles || []).filter(article => article.status !== 'waived').map((article,index) => ({...article,imported:true,layoutKey:`stadium:${article.id || `beitrag-${index+1}`}`}));
+  const rank = new Map(normalizeNewsletterArticleOrder(snapshot.newsletter_settings?.articleOrder ?? []).map((key,index) => [key,index]));
+  // Deleted articles never become placeholders; new ones follow in their
+  // normal order. Without a saved layout this preserves the original sequence.
+  return [...own,...imported].sort((a,b) => (rank.get(a.layoutKey) ?? rank.size) - (rank.get(b.layoutKey) ?? rank.size));
+}
+
+export function newsletterArticleCategory(article) {
+  return {board:'Grußwort',youth:'Jugend',coach:'Trainerbeitrag',sports:'Sportübersicht',event:'Veranstaltung',free:'Freier Artikel'}[article.kind] || 'Artikel';
 }
 
 export function newsletterExcerpt(body) {
@@ -4861,7 +4955,7 @@ export function newsletterSource(publication, {full = false} = {}) {
     issue_id: publication.issue_id, issue_version: publication.issue_version,
     title: snapshot.title, published_at: publication.published_at,
     articles: (snapshot.articles || []).filter(article => article.status === 'ready' && article.body?.trim()).map(article => ({
-      id: article.id, kind: article.kind, department_group: article.department_group, team_slug: article.team_slug, title: article.title, author: article.author || '', ...(article.event ? {event:structuredClone(article.event)} : {}), ...(full ? {body:article.body} : {}), excerpt: newsletterExcerpt(article.body),
+      id: article.id, kind: article.kind, department_group: article.department_group, team_slug: article.team_slug, title: article.title, author: article.author || '', ...(article.event ? {event:structuredClone(article.event)} : {}), ...(article.kind === 'sports' ? {sports_body:article.body} : {}), ...(full ? {body:article.body} : {}), excerpt: newsletterExcerpt(article.body), excerpt_truncated: newsletterExcerpt(article.body) !== String(article.body).replace(/\s+/g,' ').trim(),
       images: (article.galleries || []).flatMap(group => group.images || []).filter(durableNewsletterPhoto).map(image => ({photo_url:image.photo_url,alt:image.alt || article.title})),
       people: (article.people || []).filter(durableNewsletterPhoto).map(person => ({name:person.name,role:person.role,photo_url:person.photo_url})),
     })),
@@ -4946,8 +5040,9 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const articles = (snapshot.articles || []).filter(article => article.status !== 'waived');
   const selection = snapshot.newsletter_selection;
   const imported = selection?.articles || [];
+  const combined = newsletterArticles(snapshot);
   if (!preview && ((!articles.length && !imported.length) || articles.some(article => article.status !== 'ready' || !article.body?.trim()))) {
-    throw new Error('Bitte alle Newsletter-Beiträge ausfüllen und freigeben, bevor du die Versanddateien exportierst.');
+    throw new Error('Bitte alle Newsletter-Beiträge ausfüllen und freigeben, bevor du den Newsletter zum Versand freigibst.');
   }
   const linkText = value => String(value ?? '').split(/(https?:\/\/[^\s<>"']+)/g).map(part => {
     if (!/^https?:\/\//.test(part)) return escape(part).replaceAll('\n', '<br />');
@@ -4975,15 +5070,14 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
     const url = imageSource(image,title);
     return url ? `<img src="${escape(url)}" alt="${escape(image.alt || title)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;" />` : '';
   };
-  const renderPhotos = (images, title) => images.map(image => `<p>${imageMarkup(image,title,632)}</p>`).join('');
+  const renderPhotos = (images, title) => images.length ? `<div data-newsletter-photos style="margin:20px 0 0;">${images.map(image => `<p style="margin:0 0 16px;">${imageMarkup(image,title,632)}</p>`).join('')}</div>` : '';
   const renderPortraits = people => {
     const portraits = (people || []).filter(person => person.photo_url).map(person =>
-      `<div style="margin:0 0 12px;">${imageMarkup({photo_url:person.photo_url,alt:person.name},person.name,112)}<p style="margin:6px 0 0;font-size:12px;line-height:18px;"><strong>${escape(person.name)}</strong><br />${escape(person.role)}</p></div>`
+      `<div class="newsletter-person" style="margin:0 0 12px;">${imageMarkup({photo_url:person.photo_url,alt:person.name},person.name,112)}<p style="margin:6px 0 0;font-size:12px;line-height:18px;"><strong>${escape(person.name)}</strong><br />${escape(person.role)}</p></div>`
     ).join('');
-    return portraits ? `<div class="newsletter-portrait" style="float:left;width:112px;max-width:40%;margin:0 20px 12px 0;">${portraits}</div>` : '';
+    return portraits ? `<div class="newsletter-portrait" style="width:112px;max-width:100%;">${portraits}</div>` : '';
   };
   const rows = [];
-  const combined = [...articles.map(article => ({...article, imported:false})), ...imported.map(article => ({...article, imported:true}))];
   const articleUrl = (article, index) => {
     const id = article.id || `beitrag-${index + 1}`;
     return readerUrl ? `${readerUrl}#artikel-${encodeURIComponent(id)}` : snapshot.id ? newsletterReaderUrl(snapshot,id,stadiumOrigin) : article.imported ? newsletterArticleUrl(selection,article,stadiumOrigin) : '#artikel-' + encodeURIComponent(id);
@@ -5051,19 +5145,24 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const sponsorPools = snapshot.advertising?.newsletterSponsors;
   for (const [index, article] of bodyArticles.entries()) {
     const state = preview && !article.imported && article.status !== 'ready' ? '<p style="color:#865700;font-size:13px;">Entwurf · noch nicht freigegeben</p>' : '';
-    const content = article.imported ? (full ? article.body || article.excerpt : article.excerpt) : article.body;
-    const excerpt = full ? content : newsletterWordExcerpt(content, settings.maxWords);
-    const body = String(excerpt || '').split(/\n\s*\n/).map(paragraph => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;">${linkText(paragraph)}</p>`).join('');
+    const sports = article.kind === 'sports';
+    const content = sports ? article.sports_body || article.body || article.excerpt : article.imported ? (full ? article.body || article.excerpt : article.excerpt) : article.body;
+    const excerpt = full || sports ? content : newsletterWordExcerpt(content, settings.maxWords);
+    const originalWasShortened = article.imported && (typeof article.body === 'string' ? String(article.body).replace(/\s+/g,' ').trim() !== String(content || '').replace(/\s+/g,' ').trim() : article.excerpt_truncated === true);
+    const truncated = !full && !sports && (originalWasShortened || excerpt !== String(content || '').trim());
+    const body = sports ? renderNewsletterSports(content) : String(excerpt || '').split(/\n\s*\n/).map(paragraph => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;">${linkText(paragraph)}</p>`).join('');
     const images = article.imported ? article.images || [] : (article.galleries || []).flatMap(group => group.images || []);
     const photos = renderPhotos(images,article.title);
     const portraits = renderPortraits(article.people);
     const originalIndex = combined.indexOf(article);
     const id = article.id || `beitrag-${originalIndex + 1}`;
     const url = articleUrl(article,originalIndex);
-    const button = full ? '' : `<p style="clear:both;margin:20px 0 0;font-size:16px;line-height:26px;"><a href="${escape(url)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 20px;background-color:#17613a;color:#ffffff;font-weight:bold;text-decoration:none;border-radius:4px;">Weiterlesen →</a></p>`;
+    const button = truncated ? `<p data-newsletter-read-more style="margin:0 0 20px;font-size:16px;line-height:26px;"><a href="${escape(url)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 20px;background-color:#17613a;color:#ffffff;font-weight:bold;text-decoration:none;border-radius:4px;">Weiterlesen →</a></p>` : '';
+    const copy = `<div data-newsletter-text>${body}${button}</div>${photos}`;
+    const articleLayout = portraits ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;table-layout:fixed;"><tr><td class="newsletter-portrait-column" width="112" valign="top" style="width:112px;vertical-align:top;">${portraits}</td><td class="newsletter-portrait-gap" width="20" style="width:20px;font-size:0;">&nbsp;</td><td class="newsletter-copy-column" data-newsletter-copy valign="top" style="vertical-align:top;">${copy}</td></tr></table>` : `<div data-newsletter-copy>${copy}</div>`;
     const source = article.imported ? `<p style="margin:0 0 12px;color:#17613a;font-size:12px;line-height:18px;font-weight:bold;">AUS DEM STADIONHEFT · ${escape(selection.title)}</p>` : '';
-    rows.push(`<tr><td class="section" id="artikel-${escape(id)}" ${article.imported ? `data-newsletter-excerpt="${escape(id)}"` : 'data-newsletter-article'} style="padding:36px 40px;background-color:${index % 2 ? '#edf0e9' : '#ffffff'};">${source}${state}<h2 style="margin:0 0 18px;color:#17613a;font-size:28px;line-height:34px;">${escape(article.title)}</h2>${article.author ? `<p style="font-size:13px;">${escape(article.author)}</p>` : ''}${portraits}${body}<div style="clear:both;"></div>${photos}${button}</td></tr>`);
-    text.push(`\n${article.imported ? 'AUS DEM STADIONHEFT · ' + selection.title + '\n\n' : ''}${article.title}\n${article.author ? article.author + '\n' : ''}\n${excerpt || ''}${full ? '' : '\n\nWeiterlesen: ' + url}`);
+    rows.push(`<tr><td class="section" id="artikel-${escape(id)}" ${article.imported ? `data-newsletter-excerpt="${escape(id)}"` : 'data-newsletter-article'} style="padding:36px 40px;background-color:${index % 2 ? '#edf0e9' : '#ffffff'};">${source}${state}<h2 style="margin:0 0 18px;color:#17613a;font-size:28px;line-height:34px;">${escape(article.title)}</h2>${article.author ? `<p style="font-size:13px;">${escape(article.author)}</p>` : ''}${articleLayout}</td></tr>`);
+    text.push(`\n${article.imported ? 'AUS DEM STADIONHEFT · ' + selection.title + '\n\n' : ''}${article.title}\n${article.author ? article.author + '\n' : ''}\n${excerpt || ''}${truncated ? '\n\nWeiterlesen: ' + url : ''}`);
     if (index === announcementsAfter) renderAnnouncements();
     youthInBlock ||= newsletterYouthArticle(article);
     // A final single youth article also receives its youth partner block.
@@ -5076,7 +5175,7 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
         const cells = sponsors.map(sponsor => {
           const website = /^https?:\/\//i.test(sponsor.website || '') ? sponsor.website : 'https://bsvnordstern.de/werbepartner';
           const logo = /^https:\/\//i.test(sponsor.logo || '') ? `<img src="${escape(sponsor.logo)}" alt="${escape(sponsor.name)}" width="128" style="display:block;width:100%;max-width:128px;height:auto;max-height:80px;object-fit:contain;margin:0 auto 10px;border:0;" />` : '';
-          return `<td width="25%" align="center" bgcolor="#ffffff" style="padding:12px 8px;background:#ffffff;vertical-align:middle;"><a href="${escape(website)}" title="${escape(sponsor.name)}" aria-label="${escape(sponsor.name)}" style="display:block;color:#17613a;font-size:13px;text-decoration:none;">${logo}<span style="display:block;max-width:128px;margin:0 auto;font-size:11px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escape(sponsor.name)}</span></a></td>`;
+          return `<td width="25%" align="center" bgcolor="#ffffff" style="padding:12px 8px;background:#ffffff;vertical-align:middle;"><a href="${escape(website)}" target="_blank" rel="noopener noreferrer" title="${escape(sponsor.name)}" aria-label="${escape(sponsor.name)}" style="display:block;color:#17613a;font-size:13px;text-decoration:none;">${logo}<span style="display:block;max-width:128px;margin:0 auto;font-size:11px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escape(sponsor.name)}</span></a></td>`;
         });
         rows.push(`<tr><td data-newsletter-sponsors="${slot}" bgcolor="#ffffff" style="padding:24px 0;background:#ffffff;border-bottom:1px solid #dce4d9;"><h3 style="margin:0 24px 16px;color:#17613a;font-size:18px;text-align:center;">${heading}</h3><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="table-layout:fixed;border-collapse:collapse;background:#ffffff;"><tr>${cells.join('')}</tr></table></td></tr>`);
         text.push('\n' + heading.toUpperCase() + '\n' + sponsors.map(sponsor => `${sponsor.name}: ${sponsor.website || 'https://bsvnordstern.de/werbepartner'}`).join('\n'));
@@ -5151,7 +5250,7 @@ export function renderNewsletterReader(snapshot, template, options = {}) {
   return renderEditorialNewsletter(snapshot, template, {...options, preview:true, full:true}).html;
 }
 
-const newsletterAssets = {"template":"\u003c!doctype html>\n\u003chtml lang=\"de\" xmlns=\"http://www.w3.org/1999/xhtml\">\n  \u003chead>\n    \u003cmeta charset=\"utf-8\" />\n    \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    \u003cmeta name=\"x-apple-disable-message-reformatting\" />\n    \u003cmeta name=\"color-scheme\" content=\"light\" />\n    \u003ctitle>{{TITLE}}\u003c/title>\n    \u003cstyle>\n@media only screen and (max-width:480px){.event-header-gutter{padding:20px!important}.event-header-title{font-size:27px!important;line-height:1.2!important}.event-header-logo{width:82px!important;height:auto!important}.event-header-logo-cell{width:96px!important;padding-left:12px!important}.bsv-email-content{padding:24px 20px!important}.bsv-email-sponsors{padding:20px 12px!important}}\n      body { margin: 0; padding: 0; }\n      table { border-collapse: collapse; }\n      a { text-underline-offset: 3px; }\n      .newsletter-shell { overflow-wrap:anywhere; }\n      @media screen and (max-width: 620px) {\n        .outer { padding: 12px 8px !important; }\n        .section { padding: 28px 24px !important; }\n        .newsletter-event-column { display:block !important; width:100% !important; box-sizing:border-box !important; padding:6px 0 !important; }\n        .newsletter-event-empty { display:none !important; }\n        .newsletter-event-tile { height:116px !important; }\n        .magazine-column { display:block !important; width:100% !important; }\n        .magazine-gap { display:block !important; width:100% !important; height:16px !important; }\n        .newsletter-sponsor-cell { display:block !important; width:100% !important; box-sizing:border-box !important; }\n        .newsletter-brand { font-size:18px !important; line-height:24px !important; letter-spacing:0 !important; }\n        .newsletter-crest-cell { width:64px !important; }\n        .newsletter-crest { width:82px !important; height:auto !important; }\n        .headline { font-size: 27px !important; line-height: 1.2 !important; }\n      }\n    \u003c/style>\n  \u003c/head>\n  \u003cbody\n    style=\"margin:0;padding:0;background-color:#edf0e9;color:#193c2c;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;\"\n  >\n    \u003cdiv\n      style=\"display:none;font-size:1px;color:#edf0e9;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;\"\n    >\n      {{PREHEADER}}\n    \u003c/div>\n    \u003ctable role=\"presentation\" width=\"100%\" style=\"width:100%;background-color:#edf0e9;\">\n      \u003ctr>\n        \u003ctd class=\"outer\" align=\"center\" style=\"padding:32px 12px;\">\n          \u003c!--[if mso]>\u003ctable role=\"presentation\" width=\"960\" align=\"center\">\u003ctr>\u003ctd>\u003c![endif]-->\n          \u003ctable data-bsv-email-standard=\"1\" class=\"newsletter-shell\" role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"width:100%;max-width:960px;background-color:#ffffff;border-collapse:collapse;box-shadow:0 10px 35px rgba(9,47,32,.10);\">\n{{BRAND_RIBBON}}\n\u003c!--newsletter-header:start-->\n\u003ctr data-bsv-email-header>\u003ctd bgcolor=\"#092f20\" background=\"https://bsvnordstern.de/images/onboarding/email-header-organic.png\" style=\"background-color:#092f20;background-image:url('https://bsvnordstern.de/images/onboarding/email-header-organic.png');background-size:cover;background-position:center;background-repeat:no-repeat;border-bottom:7px solid #f4d638;color:#ffffff;\">\n\u003c!--[if gte mso 9]>\u003cv:rect xmlns:v=\"urn:schemas-microsoft-com:vml\" fill=\"true\" stroke=\"false\" style=\"width:960px\">\u003cv:fill type=\"frame\" src=\"https://bsvnordstern.de/images/onboarding/email-header-organic.png\" color=\"#092f20\"/>\u003cv:textbox inset=\"0,0,0,0\" style=\"mso-fit-shape-to-text:true\">\u003c![endif]-->\n\u003ctable role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">\u003ctr>\u003ctd class=\"event-header-gutter\" style=\"padding:28px;\">\u003ctable role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"table-layout:fixed;\">\u003ctr>\u003ctd valign=\"top\" style=\"vertical-align:top;overflow-wrap:anywhere;\">\n\u003cp style=\"margin:0 0 14px;font-size:11px;line-height:1.6;letter-spacing:1.5px;text-transform:uppercase;color:#f4d638;font-weight:700;\">BSV Nordstern e.V.\u003cbr>Radolfzell · Seit 1956\u003c/p>\n{{BRAND}}\u003cp style=\"margin:0 0 14px;color:#d7e5dc;font-size:12px;line-height:20px;\">{{EDITION}}\u003c/p>{{KICKER}}{{HEADLINE}}{{INTRO}}{{THEME_CAPTION}}\n\u003c/td>\u003ctd class=\"event-header-logo-cell\" width=\"132\" align=\"right\" valign=\"top\" style=\"width:132px;padding-left:20px;text-align:right;vertical-align:top;\">\u003ca href=\"https://bsvnordstern.de/\" style=\"text-decoration:none;\">\u003cimg class=\"event-header-logo newsletter-crest\" src=\"https://bsvnordstern.de/images/verein/wappen/bsv-nordstern.png\" width=\"112\" height=\"106\" alt=\"BSV Nordstern Radolfzell\" style=\"display:block;width:112px;max-width:100%;height:auto;margin:0 0 0 auto;border:0;\">\u003c/a>\u003c/td>\u003c/tr>\u003c/table>\u003c/td>\u003c/tr>\u003c/table>\n\u003c!--[if gte mso 9]>\u003c/v:textbox>\u003c/v:rect>\u003c![endif]-->\u003c/td>\u003c/tr>\n\u003c!--newsletter-header:end-->\n{{THEME_IMAGE}}\n            {{CONTENT}}\n            \u003ctr>\n              \u003ctd class=\"section\" style=\"padding:28px 40px;background-color:#092f20;\">\n                \u003cp style=\"margin:0 0 16px;color:#ffffff;font-size:13px;line-height:21px;\">\n                  \u003cstrong>BSV Nordstern e.V. Radolfzell\u003c/strong>\u003cbr />Schlesierstraße 43 · 78315 Radolfzell\u003cbr />\u003ca\n                    href=\"mailto:info@bsvnordstern.de\"\n                    style=\"color:#ffffff;\"\n                    >info@bsvnordstern.de\u003c/a\n                  >\n                \u003c/p>\n                \u003cp style=\"margin:0 0 16px;font-size:13px;line-height:23px;\">\n                  \u003ca href=\"https://bsvnordstern.de/impressum\" style=\"color:#c1d2c6;\">Impressum\u003c/a> &nbsp;·&nbsp;\n                  \u003ca href=\"https://bsvnordstern.de/datenschutz\" style=\"color:#c1d2c6;\">Datenschutz\u003c/a>\n                \u003c/p>\n                \u003cp style=\"margin:0;color:#c1d2c6;font-size:12px;line-height:20px;\">\n                  Du möchtest diesen Newsletter nicht mehr erhalten?\u003cbr />\u003ca\n                    href=\"{{UNSUBSCRIBE_URL}}\" target=\"_blank\" rel=\"noopener noreferrer\"\n                    style=\"color:#f4d638;\"\n                    >Newsletter abmelden\u003c/a\n                  >\u003cbr />Auf der nächsten Seite bestätigst du deine Abmeldung.\n                \u003c/p>\n              \u003c/td>\n            \u003c/tr>\n          \u003c/table>\n          \u003c!--[if mso]>\u003c/td>\u003c/tr>\u003c/table>\u003c![endif]-->\n        \u003c/td>\n      \u003c/tr>\n    \u003c/table>\n  \u003c/body>\n\u003c/html>\n"};
+const newsletterAssets = {"template":"\u003c!doctype html>\n\u003chtml lang=\"de\" xmlns=\"http://www.w3.org/1999/xhtml\">\n  \u003chead>\n    \u003cmeta charset=\"utf-8\" />\n    \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    \u003cmeta name=\"x-apple-disable-message-reformatting\" />\n    \u003cmeta name=\"color-scheme\" content=\"light\" />\n    \u003ctitle>{{TITLE}}\u003c/title>\n    \u003cstyle>\n@media only screen and (max-width:480px){.event-header-gutter{padding:20px!important}.event-header-title{font-size:27px!important;line-height:1.2!important}.event-header-logo{width:82px!important;height:auto!important}.event-header-logo-cell{width:96px!important;padding-left:12px!important}.bsv-email-content{padding:24px 20px!important}.bsv-email-sponsors{padding:20px 12px!important}}\n      body { margin: 0; padding: 0; }\n      table { border-collapse: collapse; }\n      a { text-underline-offset: 3px; }\n      .newsletter-shell { overflow-wrap:anywhere; }\n      @media screen and (max-width: 480px) {\n        .newsletter-portrait-column, .newsletter-copy-column { display:block !important; width:100% !important; box-sizing:border-box !important; }\n        .newsletter-portrait-column { padding-bottom:16px !important; }\n        .newsletter-portrait-gap { display:none !important; }\n        .newsletter-portrait { width:100% !important; }\n        .newsletter-person { display:flex !important; align-items:flex-start !important; gap:16px !important; }\n        .newsletter-person > img { flex:0 0 82px !important; width:82px !important; }\n        .newsletter-person > p { flex:1 !important; min-width:0 !important; margin-top:0 !important; }\n      }\n      @media screen and (max-width: 620px) {\n        .outer { padding: 12px 8px !important; }\n        .section { padding: 28px 24px !important; }\n        .newsletter-event-column { display:block !important; width:100% !important; box-sizing:border-box !important; padding:6px 0 !important; }\n        .newsletter-event-empty { display:none !important; }\n        .newsletter-event-tile { height:116px !important; }\n        .magazine-column { display:block !important; width:100% !important; }\n        .magazine-gap { display:block !important; width:100% !important; height:16px !important; }\n        .newsletter-sponsor-cell { display:block !important; width:100% !important; box-sizing:border-box !important; }\n        .newsletter-brand { font-size:18px !important; line-height:24px !important; letter-spacing:0 !important; }\n        .newsletter-crest-cell { width:64px !important; }\n        .newsletter-crest { width:82px !important; height:auto !important; }\n        .headline { font-size: 27px !important; line-height: 1.2 !important; }\n      }\n    \u003c/style>\n  \u003c/head>\n  \u003cbody\n    style=\"margin:0;padding:0;background-color:#edf0e9;color:#193c2c;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;\"\n  >\n    \u003cdiv\n      style=\"display:none;font-size:1px;color:#edf0e9;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;\"\n    >\n      {{PREHEADER}}\n    \u003c/div>\n    \u003ctable role=\"presentation\" width=\"100%\" style=\"width:100%;background-color:#edf0e9;\">\n      \u003ctr>\n        \u003ctd class=\"outer\" align=\"center\" style=\"padding:32px 12px;\">\n          \u003c!--[if mso]>\u003ctable role=\"presentation\" width=\"960\" align=\"center\">\u003ctr>\u003ctd>\u003c![endif]-->\n          \u003ctable data-bsv-email-standard=\"1\" class=\"newsletter-shell\" role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"width:100%;max-width:960px;background-color:#ffffff;border-collapse:collapse;box-shadow:0 10px 35px rgba(9,47,32,.10);\">\n{{BRAND_RIBBON}}\n\u003c!--newsletter-header:start-->\n\u003ctr data-bsv-email-header>\u003ctd bgcolor=\"#092f20\" background=\"https://bsvnordstern.de/images/onboarding/email-header-organic.png\" style=\"background-color:#092f20;background-image:url('https://bsvnordstern.de/images/onboarding/email-header-organic.png');background-size:cover;background-position:center;background-repeat:no-repeat;border-bottom:7px solid #f4d638;color:#ffffff;\">\n\u003c!--[if gte mso 9]>\u003cv:rect xmlns:v=\"urn:schemas-microsoft-com:vml\" fill=\"true\" stroke=\"false\" style=\"width:960px\">\u003cv:fill type=\"frame\" src=\"https://bsvnordstern.de/images/onboarding/email-header-organic.png\" color=\"#092f20\"/>\u003cv:textbox inset=\"0,0,0,0\" style=\"mso-fit-shape-to-text:true\">\u003c![endif]-->\n\u003ctable role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">\u003ctr>\u003ctd class=\"event-header-gutter\" style=\"padding:28px;\">\u003ctable role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"table-layout:fixed;\">\u003ctr>\u003ctd valign=\"top\" style=\"vertical-align:top;overflow-wrap:anywhere;\">\n\u003cp style=\"margin:0 0 14px;font-size:11px;line-height:1.6;letter-spacing:1.5px;text-transform:uppercase;color:#f4d638;font-weight:700;\">BSV Nordstern e.V.\u003cbr>Radolfzell · Seit 1956\u003c/p>\n{{BRAND}}\u003cp style=\"margin:0 0 14px;color:#d7e5dc;font-size:12px;line-height:20px;\">{{EDITION}}\u003c/p>{{KICKER}}{{HEADLINE}}{{INTRO}}{{THEME_CAPTION}}\n\u003c/td>\u003ctd class=\"event-header-logo-cell\" width=\"132\" align=\"right\" valign=\"top\" style=\"width:132px;padding-left:20px;text-align:right;vertical-align:top;\">\u003ca href=\"https://bsvnordstern.de/\" style=\"text-decoration:none;\">\u003cimg class=\"event-header-logo newsletter-crest\" src=\"https://bsvnordstern.de/images/verein/wappen/bsv-nordstern.png\" width=\"112\" height=\"106\" alt=\"BSV Nordstern Radolfzell\" style=\"display:block;width:112px;max-width:100%;height:auto;margin:0 0 0 auto;border:0;\">\u003c/a>\u003c/td>\u003c/tr>\u003c/table>\u003c/td>\u003c/tr>\u003c/table>\n\u003c!--[if gte mso 9]>\u003c/v:textbox>\u003c/v:rect>\u003c![endif]-->\u003c/td>\u003c/tr>\n\u003c!--newsletter-header:end-->\n{{THEME_IMAGE}}\n            {{CONTENT}}\n            \u003ctr>\n              \u003ctd class=\"section\" style=\"padding:28px 40px;background-color:#092f20;\">\n                \u003cp style=\"margin:0 0 16px;color:#ffffff;font-size:13px;line-height:21px;\">\n                  \u003cstrong>BSV Nordstern e.V. Radolfzell\u003c/strong>\u003cbr />Schlesierstraße 43 · 78315 Radolfzell\u003cbr />\u003ca\n                    href=\"mailto:info@bsvnordstern.de\"\n                    style=\"color:#ffffff;\"\n                    >info@bsvnordstern.de\u003c/a\n                  >\n                \u003c/p>\n                \u003cp style=\"margin:0 0 16px;font-size:13px;line-height:23px;\">\n                  \u003ca href=\"https://bsvnordstern.de/impressum\" style=\"color:#c1d2c6;\">Impressum\u003c/a> &nbsp;·&nbsp;\n                  \u003ca href=\"https://bsvnordstern.de/datenschutz\" style=\"color:#c1d2c6;\">Datenschutz\u003c/a>\n                \u003c/p>\n                \u003cp style=\"margin:0;color:#c1d2c6;font-size:12px;line-height:20px;\">\n                  Du möchtest diesen Newsletter nicht mehr erhalten?\u003cbr />\u003ca\n                    href=\"{{UNSUBSCRIBE_URL}}\" target=\"_blank\" rel=\"noopener noreferrer\"\n                    style=\"color:#f4d638;\"\n                    >Newsletter abmelden\u003c/a\n                  >\u003cbr />Auf der nächsten Seite bestätigst du deine Abmeldung.\n                \u003c/p>\n              \u003c/td>\n            \u003c/tr>\n          \u003c/table>\n          \u003c!--[if mso]>\u003c/td>\u003c/tr>\u003c/table>\u003c![endif]-->\n        \u003c/td>\n      \u003c/tr>\n    \u003c/table>\n  \u003c/body>\n\u003c/html>\n"};
     function editorialCanDeleteArticle(article, team) {
   if (!article || article.automatic_sports) return false;
   return ['free', 'event'].includes(article.kind) ||
@@ -5196,6 +5295,8 @@ export function createEditorialWorkspace(
     renderEditorialNewsletter,
     renderNewsletterReader,
     newsletterDefaults,
+    newsletterArticles,
+    newsletterArticleCategory,
     newsletterAssets,
     editorialPersonCandidates,
     createEditorialDictation,
@@ -5257,7 +5358,7 @@ export function createEditorialWorkspace(
     <dialog id="edIssueDialog" aria-labelledby="edIssueHeading"><div class="dialog-header"><h2 id="edIssueHeading">Ausgabe anlegen</h2><button type="button" class="ghost" id="edIssueClose" aria-label="Schließen">✕</button></div><form id="edIssueForm" class="fields"><input type="hidden" name="kind" value="stadium"><label>Titel<input name="title" required maxlength="180" placeholder="Zum Beispiel: Nordstern · Heimspielausgabe 01"></label><label>Redaktionsstart<input name="starts_on" type="date" required></label><label>Redaktionsschluss<input name="closes_on" type="date" required></label><label>Erscheinungsdatum<input name="publishes_on" type="date" required></label><label id="edNewsletterSendTimeField" hidden>Versandzeit · Europe/Berlin<input name="newsletter_send_time" type="time" value="18:00" required disabled></label><label id="edNewsletterStadiumIssueField" class="wide" hidden>Stadionheft im Newsletter<select name="stadiumIssue" required disabled></select><small>Die aktuellste veröffentlichte Suite-Ausgabe ist vorausgewählt. Cover und Heftlink werden mit dieser Auswahl gespeichert.</small></label><p class="small" id="edIssueKindHint">Im Stadionheft werden Grußworte, Trainerbegrüßungen und Sportdaten als feste Beiträge angelegt.</p><div class="wide toolbar"><button type="submit">Ausgabe speichern</button><span id="edIssueMessage" role="status"></span></div></form></dialog>
     <dialog id="edArticleDialog" aria-labelledby="edArticleHeading"><div class="dialog-header"><div><span class="editorial-eyebrow">TEXTREDAKTION</span><h2 id="edArticleHeading">Beitrag bearbeiten</h2></div><button type="button" class="ghost" id="edArticleClose" aria-label="Editor schließen">✕</button></div><form id="edArticleForm"><div class="fields"><label class="wide">Titel<input name="title" required maxlength="180"></label><label>Abteilung<select name="department_id"></select></label><label>Autor / Verantwortlich<input name="author" maxlength="180" placeholder="Name"></label><div><span class="small">Freigabestatus</span><p id="edApprovalStatus"></p><input type="hidden" name="status" value="draft"></div><div class="small" id="edSource"></div><fieldset class="wide ed-person-selection" id="edPersonSelection"><legend>Personen zum Beitrag auswählen</legend><p class="small">Bis zu vier Personen auswählen. Die passenden Bilder aus der Verwaltung der Ehrenamtlichen erscheinen beim Beitrag.</p><div id="edPersonCandidates"></div></fieldset><div class="wide ed-dictation" id="edDictation"><button type="button" class="ghost" id="edDictate" aria-pressed="false" aria-controls="edBody" aria-describedby="edDictationHint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg><span>Diktieren</span></button><p class="small" id="edDictationHint"></p><p class="small" id="edDictationStatus" role="status" aria-live="polite"></p></div><label class="wide">Beitrag<textarea id="edBody" name="body" maxlength="30000" rows="15" spellcheck="true" lang="de" placeholder="Hier ist Platz für euren Beitrag …"></textarea></label><fieldset class="wide ed-gallery-editor" id="edGalleryEditor"><legend>Bildgruppen zum Beitrag</legend><p class="small">Jeder Upload bildet eine eigene Gruppe. Wähle je Gruppe ein Titelbild für die Heftseite. Ein Klick darauf öffnet alle Bilder der Gruppe.</p><div class="ed-team-photo-picker"><label>Mannschaftsbild auswählen<select id="edTeamPhotoSelect"><option value="">Mannschaftsbilder werden geladen …</option></select></label><p id="edTeamPhotoStatus" class="small" role="status"></p><img id="edTeamPhotoPreview" alt="" hidden style="max-width:100%;max-height:220px;object-fit:contain"><button id="edAddTeamPhoto" type="button" class="ghost">Mannschaftsbild zum Beitrag hinzufügen</button></div><div id="edGalleryGroups"></div><label>Neue Bildgruppe hinzufügen (bis 20 Bilder)<input id="edGalleryFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="small">Bis zu 6 Gruppen. JPG, PNG oder WebP, bis 5 MB je Original. Fotos werden auf höchstens 1600 Pixel verkleinert.</p></fieldset></div><p class="small" id="edRewriteHint"></p><div class="toolbar"><button type="submit" id="edSaveArticle">Speichern & überarbeiten</button><button type="submit" class="ghost" id="edRetryRewrite" data-rewrite="true">Erneut überarbeiten</button><button type="button" class="ghost" id="edHistory">Original & Verlauf</button><button type="button" class="ghost hidden" id="edDeleteArticle">Beitrag löschen</button><button type="button" class="ghost hidden" id="edWaiveArticle">Verzicht</button><button type="button" class="primary-action" id="edApproveArticle">Beitrag freigeben</button><span class="small" id="edWordCount"></span></div><p id="edArticleMessage" role="status" aria-live="polite"></p><div id="edRevisionList"></div></form></dialog>
     <dialog id="edEventDialog" aria-labelledby="edEventHeading"><div class="dialog-header"><h2 id="edEventHeading">Veranstaltung ins Heft aufnehmen</h2><button class="ghost" id="edEventClose" type="button" aria-label="Schließen">✕</button></div><form id="edEventForm" class="fields"><label class="wide">Termin auswählen<select id="edEventSource"><option value="">Eigene Veranstaltung</option></select></label><label class="wide">Titel<input name="title" maxlength="180" required></label><label>Datum<input type="date" name="date" required></label><label>Bis einschließlich (optional)<input type="date" name="end_date"></label><label>Uhrzeit<input type="time" name="time"></label><label>Kategorie<select name="category"><option value="auto">Automatisch einordnen</option><option value="club">Vereinsveranstaltung</option><option value="flea">Flohmarkt</option><option value="sport">Sportevent</option></select></label><label class="wide">Ort<input name="location" maxlength="200"></label><label class="wide">Beschreibung im Heft<textarea name="description" required maxlength="30000" rows="6"></textarea></label><p class="small wide">Der Termin erscheint als eigener Beitrag im Heft und lässt sich in der Titelblatt-Karte für das Cover auswählen. Bitte bei wiederkehrenden Stories das gewünschte Veranstaltungsdatum prüfen. Der Beitrag muss anschließend freigegeben werden.</p><div class="toolbar wide"><button type="submit">Veranstaltung aufnehmen</button><span id="edEventMessage" role="status"></span></div></form></dialog>
-    <dialog id="edNewsletterSourceDialog" aria-labelledby="edNewsletterSourceHeading"><div class="dialog-header"><h2 id="edNewsletterSourceHeading">Aus dem Stadionheft übernehmen</h2><button type="button" class="ghost" id="edNewsletterSourceClose" aria-label="Schließen">✕</button></div><form id="edNewsletterSourceForm"><label>Veröffentlichtes Stadionheft<select id="edNewsletterSourceIssue"></select></label><p class="small">Wähle die Artikel für deinen Newsletter. Die Vorschau unten zeigt die gekürzten Texte. Jeder Auszug erhält einen Link zur vollständigen Newsletter-Ausgabe.</p><p id="edNewsletterSourceInfo" class="small"></p><button type="button" class="ghost" id="edNewsletterSourceLatest" hidden>Aktuelle Heftfassung laden</button><div id="edNewsletterSourceArticles" class="ed-newsletter-source-list"></div><p id="edNewsletterSourceCount" class="small" aria-live="polite"></p><p id="edNewsletterSourceMessage" role="status"></p><div class="toolbar"><button id="edNewsletterSourceSave" type="submit">Artikelauswahl speichern</button></div></form></dialog>
+    <dialog id="edNewsletterSourceDialog" aria-labelledby="edNewsletterSourceHeading"><div class="dialog-header"><h2 id="edNewsletterSourceHeading">Aus dem Stadionheft übernehmen</h2><button type="button" class="ghost" id="edNewsletterSourceClose" aria-label="Schließen">✕</button></div><form id="edNewsletterSourceForm"><label>Veröffentlichtes Stadionheft<select id="edNewsletterSourceIssue"></select></label><p class="small">Wähle die Artikel für deinen Newsletter. Die Vorschau unten zeigt die gekürzten Texte. Gekürzte Texte erhalten einen Link zur vollständigen Newsletter-Ausgabe.</p><p id="edNewsletterSourceInfo" class="small"></p><button type="button" class="ghost" id="edNewsletterSourceLatest" hidden>Aktuelle Heftfassung laden</button><div id="edNewsletterSourceArticles" class="ed-newsletter-source-list"></div><p id="edNewsletterSourceCount" class="small" aria-live="polite"></p><p id="edNewsletterSourceMessage" role="status"></p><div class="toolbar"><button id="edNewsletterSourceSave" type="submit">Artikelauswahl speichern</button></div></form></dialog>
     <dialog id="edNewsletterSendDialog" aria-labelledby="edNewsletterSendHeading"><div class="dialog-header"><h2 id="edNewsletterSendHeading">Newsletter jetzt versenden</h2><button type="button" class="ghost" id="edNewsletterSendClose">Schließen</button></div><form id="edNewsletterSendForm"><div id="edNewsletterSendSummary"></div><p>Diese geprüfte Ausgabe wird sofort versendet. Ein geplanter Versand dieser Ausgabe wird damit vorgezogen.</p><label>Zur Bestätigung VERSENDEN eingeben<input name="confirmation" autocomplete="off" spellcheck="false" pattern="VERSENDEN" required></label><p id="edNewsletterSendMessage" role="status" aria-live="polite"></p><button type="submit" class="primary-action">VERSENDEN</button></form></dialog>
     <dialog id="edNewsletterReleaseDialog" aria-labelledby="edNewsletterReleaseHeading"><div class="dialog-header"><h2 id="edNewsletterReleaseHeading">Newsletter zum Versand freigeben</h2><button type="button" class="ghost" id="edNewsletterReleaseClose">Schließen</button></div><form id="edNewsletterReleaseForm"><div id="edNewsletterReleaseSummary"></div><p>Bitte die Vorschau, den Betreff und den Termin prüfen. Mit dieser Freigabe wird genau diese Fassung zum angegebenen Zeitpunkt automatisch an Resend übergeben.</p><label>Zur Bestätigung FREIGABE eingeben<input name="confirmation" autocomplete="off" spellcheck="false" pattern="FREIGABE" required></label><p id="edNewsletterReleaseMessage" role="status" aria-live="polite"></p><button type="submit" class="primary-action">Verbindlich zum Versand freigeben</button></form></dialog>
     <dialog id="edPreviewDialog" aria-labelledby="edPreviewHeading"><div class="dialog-header"><h2 id="edPreviewHeading">Heftvorschau · Entwurf</h2><button class="ghost" id="edPreviewClose" type="button" aria-label="Vorschau schließen">✕</button></div><div class="ed-preview-stage"><iframe id="edMagazineFrame" title="Stadionheft vor Veröffentlichung ansehen" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe><div id="edPreviewLoading" class="ed-preview-loading" role="status" aria-live="polite" aria-atomic="true" hidden><div class="ed-preview-loading-card"><span class="spinner" aria-hidden="true"></span><strong id="edPreviewProgress"></strong><p>Bitte warten. Die Vorschau wird vorbereitet.</p></div></div></div></dialog>`;
@@ -5433,17 +5534,20 @@ export function createEditorialWorkspace(
       (article) => article.status === "ready",
     ).length;
     const waived = manual.filter(article => article.kind === "coach" && article.status === "waived").length;
+    const progress = `<div class="ed-progress"><progress max="${Math.max(1, manual.length + imported)}" value="${ready + waived + imported}" aria-label="Erledigte Beiträge"></progress><span>${ready + waived} von ${manual.length} redaktionellen Beiträgen erledigt · ${ready} freigegeben${waived ? ` · ${waived} Verzicht` : ''}${imported ? ` · ${imported} Artikel aus dem Stadionheft` : ''}</span></div>`;
     $("#edDetail").innerHTML =
       `<div class="list-heading"><div><span class="editorial-eyebrow">${kindLabel(selected.kind)}</span><h3>${esc(selected.title)}</h3></div>${selected.kind === 'newsletter' ? '<button class="ghost ed-delete-newsletter" id="edDeleteNewsletter">Newsletter löschen</button>' : ''}</div>
-      <section class="ed-context-card" id="edPublicationCard"><h4>${selected.kind === 'newsletter' ? 'Vorschau & Versandfreigabe' : 'Vorschau & Veröffentlichung'}</h4><div class="ed-progress"><progress max="${Math.max(1, manual.length + imported)}" value="${ready + waived + imported}" aria-label="Erledigte Beiträge"></progress><span>${ready + waived} von ${manual.length} redaktionellen Beiträgen erledigt · ${ready} freigegeben${waived ? ` · ${waived} Verzicht` : ''}${imported ? ` · ${imported} Artikel aus dem Stadionheft` : ''}</span></div><div class="ed-release" role="status"><strong>${release.currentPublication ? 'Veröffentlicht' : selected.published_at ? 'Neue Fassung in Bearbeitung' : release.ready ? (selected.kind === 'newsletter' ? 'Bereit zur Versandfreigabe' : 'Bereit für Veröffentlichung') : 'In Bearbeitung'}</strong><p>${release.pending ? release.pending + ' Beiträge warten auf Freigabe. ' : ''}${release.automaticPending ? release.automaticPending + ' Sportübersichten benötigen einen Datenabruf. ' : ''}${release.missingCover ? 'Ein Titelbild fehlt noch. ' : ''}${!release.reviewed ? (selected.kind === 'newsletter' ? 'Bitte die aktuelle E-Mail-Vorschau prüfen.' : 'Bitte vor Veröffentlichung die aktuelle Vorschau prüfen.') : ''}</p><p class="small">${selected.kind === 'newsletter' ? 'Erst die ausdrückliche Versandfreigabe plant die automatische Übergabe an Resend. Aktuell gehen alle Newsletter ausschließlich an jerome.ernsberger@gmail.com.' : 'Termine steuern die Planung. Veröffentlicht wird nur über den Button.'}</p></div>
-      ${selected.kind === 'stadium' ? `<p class="small" id="edAdvertisingStatus">${selected.advertising ? `${selected.advertising.ads.length} Sponsorenanzeigen übernommen. ` : 'Die Sponsorenanzeigen werden beim Öffnen der Vorschau übernommen. '}Freigegebene Anzeigen mit gültiger Laufzeit werden im Heft verteilt.</p>` : ''}
-      ${selected.kind === 'stadium' && selected.published_at ? `<p><a target="_blank" rel="noopener" href="/stadionheft/${encodeURIComponent(selected.id)}">Veröffentlichte Ausgabe öffnen</a></p>` : ''}<div class="toolbar ed-publication-actions ed-card-actions"><button class="ghost" id="edExport">Texte exportieren</button><button id="edPreviewIssue" class="secondary">${selected.kind === 'stadium' ? 'Heft vorab ansehen' : 'E-Mail vorab ansehen'}</button>${selected.kind === 'stadium' ? `<button id="edPublishIssue" class="primary-action" ${release.canPublish ? '' : 'disabled'}>${selected.published_at ? 'Neue Fassung veröffentlichen' : 'Heft veröffentlichen'}</button>` : ''}</div></section>
-      ${selected.kind === 'stadium' ? coverCard() : newsletterCard(release)}
+      ${selected.kind === 'newsletter' ? newsletterPublicationCard(release, progress) : `<section class="ed-context-card" id="edPublicationCard"><h4>Vorschau & Veröffentlichung</h4>${progress}<div class="ed-release" role="status"><strong>${release.currentPublication ? 'Veröffentlicht' : selected.published_at ? 'Neue Fassung in Bearbeitung' : release.ready ? 'Bereit für Veröffentlichung' : 'In Bearbeitung'}</strong><p>${release.pending ? release.pending + ' Beiträge warten auf Freigabe. ' : ''}${release.automaticPending ? release.automaticPending + ' Sportübersichten benötigen einen Datenabruf. ' : ''}${release.missingCover ? 'Ein Titelbild fehlt noch. ' : ''}${!release.reviewed ? 'Bitte vor Veröffentlichung die aktuelle Vorschau prüfen.' : ''}</p><p class="small">Termine steuern die Planung. Veröffentlicht wird nur über den Button.</p></div>
+      <p class="small" id="edAdvertisingStatus">${selected.advertising ? `${selected.advertising.ads.length} Sponsorenanzeigen übernommen. ` : 'Die Sponsorenanzeigen werden beim Öffnen der Vorschau übernommen. '}Freigegebene Anzeigen mit gültiger Laufzeit werden im Heft verteilt.</p>
+      ${selected.published_at ? `<p><a target="_blank" rel="noopener" href="/stadionheft/${encodeURIComponent(selected.id)}">Veröffentlichte Ausgabe öffnen</a></p>` : ''}<div class="toolbar ed-publication-actions ed-card-actions"><button class="ghost" id="edExport">Texte exportieren</button><button id="edPreviewIssue" class="secondary">Heft vorab ansehen</button><button id="edPublishIssue" class="primary-action" ${release.canPublish ? '' : 'disabled'}>${selected.published_at ? 'Neue Fassung veröffentlichen' : 'Heft veröffentlichen'}</button></div></section>`}
+      ${selected.kind === 'stadium' ? coverCard() : newsletterCard()}
       <details class="ed-context-card ed-plan-group" id="edPlanningCard" data-plan-group="edPlanningCard" ${expandedPlanGroups.has(`${selected.id}:edPlanningCard`) ? 'open' : ''}><summary><strong>Planung & Termine</strong></summary><div class="ed-timeline"><span><small>Start</small>${dateLabel(selected.starts_on)}</span><span><small>Schluss</small>${dateLabel(selected.closes_on)}</span><span><small>${selected.kind==='newsletter'?'Versandtermin':'Erscheinung'}</small>${dateLabel(selected.publishes_on)}${selected.kind==='newsletter'?' · '+esc((selected.newsletter_send_time||'18:00').slice(0,5))+' Uhr (Europe/Berlin)':''}</span></div><div class="toolbar ed-card-actions"><button class="ghost" id="edEditIssue">Termine bearbeiten</button></div></details>
-      ${articlePlan(manual, automatic)}`;
+      ${articlePlan(manual, automatic)}
+      ${selected.kind === 'newsletter' ? newsletterLayoutCard() : ''}`;
     if ($('#edDeleteNewsletter')) $('#edDeleteNewsletter').onclick = () => deleteNewsletter(selected);
     wireCoverSettings();
     wireNewsletterActions();
+    if (selected.kind === 'newsletter') wireNewsletterLayout();
     $("#edDetail").querySelectorAll('[data-plan-group]').forEach(group => {
       const key = `${selected.id}:${group.dataset.planGroup}`;
       group.ontoggle = () => group.open ? expandedPlanGroups.add(key) : expandedPlanGroups.delete(key);
@@ -5459,7 +5563,7 @@ export function createEditorialWorkspace(
             openArticle(articles.find((a) => a.id === button.dataset.article))),
       );
     if ($("#edSports")) $("#edSports").onclick = refreshSports;
-    $("#edExport").onclick = () => {
+    if ($("#edExport")) $("#edExport").onclick = () => {
       const content = [
         selected.title,
         `${kindLabel(selected.kind)} · ${dateLabel(selected.publishes_on)}`,
@@ -5478,14 +5582,95 @@ export function createEditorialWorkspace(
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
   }
-  function newsletterCard(release) {
+  function newsletterPublicationCard(release, progress) {
     const delivery=selected.newsletter_delivery;
     const approved=delivery&&['scheduled','processing','retry','sent','needs_review'].includes(delivery.status);
-    return `<section class="ed-context-card"><h4>${esc(newsletterDefaults(selected).name || "Newsletter")}</h4><p class="small">E-Mail-Layout im BSV-Standard mit Vereinswappen, saisonalem Motiv, Textalternative und Weiterlesen-Links.</p><div class="ed-release" role="status"><strong>${esc(newsletterDeliveryLabel(selected))}</strong><p>Termin: ${dateLabel(selected.publishes_on)} · ${esc((selected.newsletter_send_time||'18:00').slice(0,5))} Uhr (Europe/Berlin)</p><p><strong>Testempfänger: ${esc(NEWSLETTER_TEST_RECIPIENT)}</strong></p>${delivery?.last_error?`<p>${esc(delivery.last_error)}</p>`:''}${delivery?.sent_at?`<p>Übergabe an Resend: ${new Date(delivery.sent_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})}</p>`:''}</div><div class="toolbar ed-newsletter-actions"><button class="secondary" id="edRefreshNewsletterLog">Protokoll aktualisieren</button>${delivery?.status==='scheduled'?'<button class="ghost" id="edCancelNewsletter">Freigabe zurücknehmen</button>':''}<button class="secondary" id="edNewsletterHtml" ${release.ready&&release.reviewed?'':'disabled'}>E-Mail-HTML exportieren</button><button class="ghost" id="edNewsletterText" ${release.ready&&release.reviewed?'':'disabled'}>E-Mail-Text exportieren</button><div class="ed-newsletter-send-actions"><button class="primary-action" id="edReleaseNewsletter" ${release.ready&&release.reviewed&&!approved?'':'disabled'}>Zum Versand freigeben</button><button class="primary-action" id="edSendNewsletterNow" ${release.ready&&release.reviewed&&(!approved||delivery?.status==='scheduled')?'':'disabled'}>VERSENDEN</button></div></div><p class="small">Die Freigabe gilt für diese Ausgabe. Änderungen vor dem Versand heben sie auf; danach sind eine aktuelle Vorschau und eine neue Freigabe erforderlich. Das Archiv zeigt die an Resend übergebene Ausgabe. Der Abmeldelink in Testmails öffnet ausschließlich die Vorschau.</p></section>
+    const pending=[release.pending ? release.pending+' Beiträge warten auf Freigabe.' : '', release.automaticPending ? release.automaticPending+' Sportübersichten benötigen einen Datenabruf.' : '', !release.reviewed ? 'Bitte die aktuelle E-Mail-Vorschau prüfen.' : ''].filter(Boolean).join(' ');
+    return `<section class="ed-context-card" id="edPublicationCard"><h4>Vorschau & Versandfreigabe</h4>${progress}<div class="ed-release" role="status"><strong>${esc(newsletterDeliveryLabel(selected))}</strong>${pending ? `<p>${esc(pending)}</p>` : !approved && release.ready ? '<p>Alle Beiträge sind bereit zur Versandfreigabe.</p>' : ''}<p>Termin: ${dateLabel(selected.publishes_on)} · ${esc((selected.newsletter_send_time||'18:00').slice(0,5))} Uhr (Europe/Berlin)</p><p><strong>Testempfänger: ${esc(NEWSLETTER_TEST_RECIPIENT)}</strong></p>${delivery?.last_error?`<p>${esc(delivery.last_error)}</p>`:''}${delivery?.sent_at?`<p>Übergabe an Resend: ${new Date(delivery.sent_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})}</p>`:''}</div><div class="toolbar ed-newsletter-actions ed-card-actions"><button id="edPreviewIssue" class="secondary">E-Mail vorab ansehen</button><button class="ghost" id="edRefreshNewsletterLog">Protokoll aktualisieren</button>${delivery?.status==='scheduled'?'<button class="ghost" id="edCancelNewsletter">Freigabe zurücknehmen</button>':''}<div class="ed-newsletter-send-actions"><button class="primary-action" id="edReleaseNewsletter" ${release.ready&&release.reviewed&&!approved?'':'disabled'}>Zum Versand freigeben</button><button class="primary-action" id="edSendNewsletterNow" ${release.ready&&release.reviewed&&(!approved||delivery?.status==='scheduled')?'':'disabled'}>VERSENDEN</button></div></div><p class="small">Erst die ausdrückliche Versandfreigabe plant die Übergabe an Resend. Änderungen vor dem Versand erfordern eine aktuelle Vorschau und eine neue Freigabe. Der Abmeldelink in Testmails öffnet ausschließlich die Vorschau.</p></section>`;
+  }
+  function newsletterCard() {
+    return `
       ${newsletterProtocol()}
       <p><a href="/newsletter/abmelden?vorschau=1" target="_blank" rel="noopener">Abmeldung & Bestätigungsmail ansehen ↗</a></p>
       ${newsletterSettingsCard()}
-      <section class="ed-context-card"><h4>Aus dem Stadionheft übernehmen</h4><p class="small">Heft auswählen und Artikel ankreuzen. Im Newsletter erscheinen kurze Auszüge mit einem Link zur vollständigen Newsletter-Ausgabe.</p>${selected.newsletter_selection?.articles?.length ? `<p><strong>${esc(selected.newsletter_selection.title)}</strong> · ${selected.newsletter_selection.articles.length} Artikel ausgewählt</p><ul>${selected.newsletter_selection.articles.map(article=>`<li>${esc(article.title)}</li>`).join('')}</ul>` : '<p class="small">Noch keine Artikel aus einem Stadionheft ausgewählt.</p>'}<button class="ghost" id="edNewsletterSelectArticles">Heft & Artikel auswählen</button></section>`;
+      <section class="ed-context-card"><h4>Aus dem Stadionheft übernehmen</h4><p class="small">Heft auswählen und Artikel ankreuzen. Texte erscheinen als kurze Auszüge; Sportübersichten werden mit Tabelle und Spielplan übernommen.</p>${selected.newsletter_selection?.articles?.length ? `<p><strong>${esc(selected.newsletter_selection.title)}</strong> · ${selected.newsletter_selection.articles.length} Artikel ausgewählt</p><ul>${selected.newsletter_selection.articles.map(article=>`<li>${esc(article.title)}</li>`).join('')}</ul>` : '<p class="small">Noch keine Artikel aus einem Stadionheft ausgewählt.</p>'}<button class="ghost" id="edNewsletterSelectArticles">Heft & Artikel auswählen</button></section>`;
+  }
+
+  function newsletterLayoutCard() {
+    const entries = newsletterArticles({...selected,articles});
+    const custom = Boolean(selected.newsletter_settings?.articleOrder?.length);
+    return `<section class="ed-context-card" id="edNewsletterLayoutCard" aria-labelledby="edNewsletterLayoutHeading"><div class="ed-layout-heading"><h4 id="edNewsletterLayoutHeading">Layout & Artikelreihenfolge</h4><button type="button" class="ghost" id="edNewsletterLayoutReset" ${custom ? '' : 'disabled'}>Standardreihenfolge</button></div><p class="small">Artikel am Griff ziehen oder mit den Pfeilen verschieben. Änderungen werden automatisch gespeichert; eine eigene Layout-Freigabe ist nicht nötig.</p><ol class="ed-newsletter-layout" id="edNewsletterLayoutList">${entries.map((article,index) => `<li draggable="true" data-layout-key="${esc(article.layoutKey)}"><button type="button" class="ghost ed-layout-handle" data-layout-handle aria-label="${esc(article.title)} verschieben" title="Zum Verschieben ziehen">⠿</button><div class="ed-layout-copy"><strong>${esc(article.title || 'Beitrag ohne Überschrift')}</strong><span><span class="ed-layout-category">${esc(newsletterArticleCategory(article))}</span><small>${article.imported ? 'Aus dem Stadionheft' : 'Eigener Beitrag'}</small></span></div><div class="ed-layout-arrows"><button type="button" class="ghost" data-layout-move="up" aria-label="${esc(article.title)} nach oben" ${index ? '' : 'disabled'}>↑</button><button type="button" class="ghost" data-layout-move="down" aria-label="${esc(article.title)} nach unten" ${index < entries.length-1 ? '' : 'disabled'}>↓</button></div></li>`).join('')}</ol>${entries.length ? '' : '<p class="empty">Wähle Artikel aus dem Stadionheft aus oder füge eigene Beiträge hinzu.</p>'}${entries.some(article => article.kind === 'event') ? '<p class="small">Veranstaltungen erscheinen gesammelt im Terminblock.</p>' : ''}<p class="small" id="edNewsletterLayoutStatus" role="status" aria-live="polite">${custom ? 'Eigene Reihenfolge gespeichert.' : 'Die Standardreihenfolge wird verwendet.'}</p></section>`;
+  }
+
+  async function saveNewsletterLayout(articleOrder,focusKey=null) {
+    if (busy || !canLeaveCover()) return;
+    busy = true;
+    $('#edNewsletterLayoutStatus').textContent = 'Reihenfolge wird gespeichert …';
+    try {
+      await call('save_newsletter_layout',{issueId:selected.id,version:selected.version,articleOrder});
+      await refresh();
+      if ($('#edNewsletterLayoutStatus')) $('#edNewsletterLayoutStatus').textContent = 'Reihenfolge gespeichert.';
+      if (focusKey) $(`[data-layout-key="${CSS.escape(focusKey)}"] [data-layout-handle]`)?.focus({preventScroll:true});
+    } catch (error) {
+      // Restore the last saved sequence after a conflict or failed request.
+      detail();
+      $('#edNewsletterLayoutStatus').textContent = error.message;
+    } finally { busy = false; }
+  }
+
+  function wireNewsletterLayout() {
+    const list = $('#edNewsletterLayoutList');
+    if (!list) return;
+    const keys = () => [...list.children].map(row => row.dataset.layoutKey);
+    const original = keys();
+    let dragging = null;
+    const restore = () => { for (const key of original) { const row=[...list.children].find(row=>row.dataset.layoutKey===key); if(row)list.append(row); } };
+    const finish = (save=true) => {
+      const focusKey=dragging?.dataset.layoutKey;
+      dragging?.classList.remove('is-dragging');
+      dragging=null;
+      if (save && JSON.stringify(keys()) !== JSON.stringify(original)) saveNewsletterLayout(keys(),focusKey);
+      else restore();
+    };
+    const moveTo = (target,y) => {
+      if (!dragging || !target || target.parentElement !== list || target === dragging) return;
+      const rect=target.getBoundingClientRect();
+      list.insertBefore(dragging,y < rect.top+rect.height/2 ? target : target.nextSibling);
+    };
+    list.addEventListener('dragstart',event=>{
+      if (busy || coverDirty) {event.preventDefault();return;}
+      dragging=event.target.closest('[data-layout-key]');
+      if (!dragging) return;
+      dragging.classList.add('is-dragging');
+      event.dataTransfer.effectAllowed='move';
+      event.dataTransfer.setData('text/plain',dragging.dataset.layoutKey);
+    });
+    list.addEventListener('dragover',event=>{if(!dragging)return;event.preventDefault();event.dataTransfer.dropEffect='move';moveTo(event.target.closest('[data-layout-key]'),event.clientY);});
+    list.addEventListener('drop',event=>{if(!dragging)return;event.preventDefault();finish();});
+    list.addEventListener('dragend',()=>{if(dragging)finish(false);});
+    list.addEventListener('click',event=>{
+      const button=event.target.closest('[data-layout-move]');
+      if(!button || busy || !canLeaveCover())return;
+      const row=button.closest('[data-layout-key]'),order=keys(),index=order.indexOf(row.dataset.layoutKey);
+      const target=index+(button.dataset.layoutMove==='up'?-1:1);
+      if(target<0||target>=order.length)return;
+      [order[index],order[target]]=[order[target],order[index]];
+      saveNewsletterLayout(order,row.dataset.layoutKey);
+    });
+    // Native HTML drag-and-drop is unavailable in many mobile email editors.
+    // Touch/pen dragging uses the same list and persistence path.
+    list.addEventListener('pointerdown',event=>{
+      const handle=event.target.closest('[data-layout-handle]');
+      if(!handle||event.pointerType==='mouse'||busy||coverDirty)return;
+      event.preventDefault();
+      dragging=handle.closest('[data-layout-key]');dragging.classList.add('is-dragging');
+      const pointerId=event.pointerId;
+      const move=e=>{if(e.pointerId!==pointerId)return;e.preventDefault();moveTo(document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-layout-key]'),e.clientY);};
+      const end=e=>{if(e.pointerId!==pointerId)return;cleanup();finish(e.type==='pointerup');};
+      const cleanup=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);};
+      document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+    });
+    $('#edNewsletterLayoutReset').onclick=()=>saveNewsletterLayout([]);
   }
 
   function newsletterProtocol() {
@@ -5568,14 +5753,6 @@ export function createEditorialWorkspace(
       finally { lock(form, false); syncFields(); }
     };
   }
-  function downloadNewsletter(content, name, format) {
-    const url = URL.createObjectURL(new Blob([content], {type:format === 'html' ? 'text/html;charset=utf-8' : 'text/plain;charset=utf-8'}));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${name}.${format === 'html' ? 'html' : 'txt'}`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
   let newsletterPreviewReader = null;
   async function newsletterMail(snapshot, preview = true) {
     // Refresh the publication list for each preview/export, including issues
@@ -5584,18 +5761,24 @@ export function createEditorialWorkspace(
     const current = snapshot.demo ? {issues:[]} : await call('list');
     const {cover:stadiumCover} = await call('newsletter_stadium_cover',{stadiumIssue:newsletterDefaults(snapshot).stadiumIssue});
     let readerUrl = null;
+    let mailSnapshot = snapshot;
     if (preview) {
       let readerSnapshot = snapshot;
       if (snapshot.newsletter_selection?.articles?.length) {
         const selection = snapshot.newsletter_selection;
         const {source} = await call('newsletter_source',{sourceIssueId:selection.issue_id,sourceVersion:selection.issue_version,full:true});
-        readerSnapshot = {...snapshot,newsletter_selection:{...selection,articles:selection.articles.map(article => ({...article,body:source.articles.find(full => full.id === article.id)?.body || article.excerpt}))}};
+        const originals = new Map(source.articles.map(article => [article.id,article]));
+        mailSnapshot = {...snapshot,newsletter_selection:{...selection,articles:selection.articles.map(article => {
+          const original = originals.get(article.id);
+          return {...article,body:original?.body ?? article.body,excerpt_truncated:original?.excerpt_truncated ?? article.excerpt_truncated,...(article.kind === 'sports' ? {sports_body:original?.sports_body || original?.body || article.sports_body} : {})};
+        })}};
+        readerSnapshot = mailSnapshot;
       }
       if (newsletterPreviewReader) URL.revokeObjectURL(newsletterPreviewReader);
       newsletterPreviewReader = URL.createObjectURL(new Blob([suitePhotoPreviewHtml(renderNewsletterReader(readerSnapshot,newsletterAssets.template,{stadiumIssues:current.issues,stadiumCover,...(snapshot.demo ? {stadiumOrigin:location.origin} : {})}))],{type:'text/html;charset=utf-8'}));
       readerUrl = newsletterPreviewReader;
     }
-    return renderEditorialNewsletter(snapshot, newsletterAssets.template, {readerUrl,
+    return renderEditorialNewsletter(mailSnapshot, newsletterAssets.template, {readerUrl,
       preview,
       stadiumIssues: current.issues,
       stadiumCover,
@@ -5626,18 +5809,6 @@ export function createEditorialWorkspace(
       try{await call('cancel_newsletter',{issueId:selected.id,version:selected.version});await refresh();show('Freigabe zurückgenommen. Diese Ausgabe wird nicht automatisch versendet.');}
       catch(error){show(error.message,true);}finally{busy=false;}
     };
-    for (const [selector, format] of [['#edNewsletterHtml','html'],['#edNewsletterText','text']]) {
-      $(selector).onclick = async () => {
-        if (busy || !canLeaveCover()) return;
-        busy = true;
-        try {
-          const result = await call('preview_issue', {issueId:selected.id, version:selected.version, forExport:true});
-          const mail = await newsletterMail(result.snapshot, false);
-          downloadNewsletter(mail[format], `nordstern-post-${selected.publishes_on}`, format);
-        } catch (error) { show(error.message, true); }
-        finally { busy = false; try { await refresh(); } catch (error) { show(error.message,true); } }
-      };
-    }
     $('#edNewsletterSelectArticles').onclick = openNewsletterSource;
   }
   $('#edNewsletterSendClose').onclick=()=>{if(!busy)$('#edNewsletterSendDialog').close();};
@@ -5688,7 +5859,7 @@ export function createEditorialWorkspace(
         const result = await call('newsletter_source',{sourceIssueId,...(version ? {sourceVersion:version} : {})});
         newsletterSourceDraft = result.source;
         $('#edNewsletterSourceInfo').textContent = `${result.source.title} · veröffentlicht am ${new Date(result.source.published_at).toLocaleDateString('de-DE')}`;
-        $('#edNewsletterSourceArticles').innerHTML = result.source.articles.length ? result.source.articles.map(article=>`<label class="ed-newsletter-source-option"><input type="checkbox" value="${esc(article.id)}" ${checkedIds.includes(article.id) ? 'checked' : ''}><span><strong>${esc(article.title)}</strong><small>${esc(article.excerpt)}</small></span></label>`).join('') : '<p>Dieses Heft enthält keine verfügbaren Textbeiträge.</p>';
+        $('#edNewsletterSourceArticles').innerHTML = result.source.articles.length ? result.source.articles.map(article=>`<label class="ed-newsletter-source-option"><input type="checkbox" value="${esc(article.id)}" ${checkedIds.includes(article.id) ? 'checked' : ''}><span><strong>${esc(article.title)}</strong><small>${esc(article.kind === 'sports' ? 'Sportübersicht mit Tabelle, letzter Partie und nächsten Spielen' : article.excerpt)}</small></span></label>`).join('') : '<p>Dieses Heft enthält keine verfügbaren Textbeiträge.</p>';
         $('#edNewsletterSourceLatest').hidden = !(issues.find(issue=>issue.id===sourceIssueId)?.published_version > result.source.issue_version);
       }
     } catch (error) { $('#edNewsletterSourceMessage').textContent = error.message; }
@@ -8220,7 +8391,7 @@ export function validateExpenseSubmission(body) {
     let refereeMode='assignment';
     async function openRefereeArea(){document.querySelector('#refereeAssignmentArea').classList.toggle('hidden',refereeMode!=='assignment');document.querySelector('#refereeExpenseArea').classList.toggle('hidden',refereeMode!=='expense');document.querySelectorAll('[data-referee-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.refereeMode===refereeMode)));return refereeMode==='expense'?refereeExpenses.open():refereeWorkspace.open();}
     document.querySelectorAll('[data-referee-mode]').forEach(button=>button.onclick=()=>{refereeMode=button.dataset.refereeMode;openRefereeArea().catch(error=>show(error.message,true));});
-    const editorialWorkspace=createEditorialWorkspace(document.querySelector('#editorialArea'),{api,esc,show,editorialCalendarDays,editorialMilestones,editorialReleaseState,editorialCanDeleteArticle,editorialCoverDefaults,renderEditorialMagazine,renderEditorialNewsletter,renderNewsletterReader,newsletterDefaults,newsletterAssets,editorialPersonCandidates,createEditorialDictation,onIssueChange:({kind,issueId},options)=>{if(activeSuiteArea===kind)syncSuiteLocation(kind,{issueId},options);}});
+    const editorialWorkspace=createEditorialWorkspace(document.querySelector('#editorialArea'),{api,esc,show,editorialCalendarDays,editorialMilestones,editorialReleaseState,editorialCanDeleteArticle,editorialCoverDefaults,renderEditorialMagazine,renderEditorialNewsletter,renderNewsletterReader,newsletterDefaults,newsletterArticles,newsletterArticleCategory,newsletterAssets,editorialPersonCandidates,createEditorialDictation,onIssueChange:({kind,issueId},options)=>{if(activeSuiteArea===kind)syncSuiteLocation(kind,{issueId},options);}});
     const storyTypeOrder=['announcement','lineup','result','report'];
     const storyTypeLabels={announcement:'Ankündigung',lineup:'Aufstellung',result:'Ergebnismeldung',report:'Spielbericht',post:'Beitrag',story:'Story',birthday:'Geburtstag'};
     function jobHtml(job,kind){const labels={pending:'geplant',rendering:'wird gerade erstellt',preview_ready:'Vorschau fertig',published:'veröffentlicht',failed:'Fehler',needs_input:'Freigabe erforderlich',skipped:'nicht mehr relevant'};const retry=job.status==='failed'?'<button class="ghost retry" data-kind="'+kind+'" data-id="'+esc(job.id)+'">Erneut versuchen</button>':'';const storyKey=kind==='post'?'post':kind==='independent-story'?'story':String(job.story_type||'birthday');const storyLabel=storyTypeLabels[storyKey]||storyKey;const approvalJob=storyKey==='report'||storyKey==='post';const approvalStatus=approvalJob&&job.status==='pending'?(job.last_error?'erneuter Versuch geplant':'Freigabe erteilt · wird erstellt'):approvalJob&&job.status==='rendering'?'Freigabe erteilt · wird erstellt':approvalJob&&job.status==='needs_input'?'Freigabe erforderlich':null;const statusLabel=approvalStatus||labels[job.status]||job.status;const error=job.last_error?'<small class="job-error">'+esc(new Date(job.updated_at||Date.now()).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}))+' · '+esc(job.last_error)+'</small>':'';const urls=Array.isArray(job.media_urls)&&job.media_urls.length?job.media_urls:(job.media_url?[job.media_url]:[]);if(urls.length){const previews=urls.map((url,index)=>'<a class="job-preview" href="'+esc(url)+'" target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" src="'+esc(url)+'" alt="'+esc(storyLabel)+' Seite '+(index+1)+'"><span class="job-copy"><strong>'+esc(storyLabel)+(urls.length>1?' · Seite '+(index+1):'')+'</strong><small>Vorschau öffnen</small></span></a>').join('');return '<div class="job-pages">'+previews+(retry?retry:'')+error+'</div>';}return '<span class="job"><span class="tag '+esc(job.status)+'">'+esc(storyLabel)+' · '+esc(statusLabel)+'</span>'+(retry?retry:'')+error+'</span>'}

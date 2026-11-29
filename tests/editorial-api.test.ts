@@ -453,6 +453,42 @@ Deno.test('a Groq rate limit leaves the saved input in place without a second wr
  }finally{globalThis.fetch=oldFetch;Deno.env.delete('GROQ_API_KEY');Deno.env.delete('EDITORIAL_GROQ_MODEL');}
 });
 
+Deno.test('newsletter layout validates live article membership and saves only settings with a version guard',async()=>{
+ const issue={id:'newsletter',kind:'newsletter',version:4,newsletter_settings:{maxWords:80,stadiumIssue:'',name:'Meine Post'},newsletter_selection:{articles:[{id:'import',kind:'sports'}]}};
+ const own=[{id:'own',kind:'free',status:'ready'},{id:'waived',kind:'coach',status:'waived'}];
+ const payload={action:'editorial_save_newsletter_layout',issueId:issue.id,version:4,articleOrder:['stadium:import','own:own']};
+ const success=database([issue,own,{...issue,version:5}]);
+ await handleEditorial(success.db,'actor',payload);
+ assert.deepEqual(success.calls[2].update,{newsletter_settings:{...issue.newsletter_settings,articleOrder:payload.articleOrder}});
+ assert.deepEqual(success.calls[2].filters,[['id','newsletter'],['version',4]]);
+ for(const articleOrder of [['own:missing'],['own:waived'],['stadium:other-issue']]){
+  const invalid=database([issue,own]);
+  await assert.rejects(()=>handleEditorial(invalid.db,'actor',{...payload,articleOrder}),/nicht mehr verfügbare/);
+  assert.ok(invalid.calls.every(call=>!call.update));
+ }
+ for(const invalidIssue of [{...issue,kind:'stadium'},{...issue,version:5}]){
+  const invalid=database([invalidIssue]);
+  await assert.rejects(()=>handleEditorial(invalid.db,'actor',payload));
+  assert.equal(invalid.calls.length,1);
+ }
+ const race=database([issue,own,null]);
+ await assert.rejects(()=>handleEditorial(race.db,'actor',payload),/geändert/);
+ const malformed=database([]);
+ await assert.rejects(()=>handleEditorial(malformed.db,'actor',{...payload,articleOrder:['own:own','own:own']}),/Reihenfolge/);
+ assert.equal(malformed.calls.length,0);
+ const reset=database([issue,own,{...issue,version:5}]);
+ await handleEditorial(reset.db,'actor',{...payload,articleOrder:[]});
+ assert.deepEqual(reset.calls[2].update.newsletter_settings.articleOrder,[]);
+});
+
+Deno.test('saving newsletter appearance preserves the independently saved article layout',async()=>{
+ const issue={id:'newsletter',kind:'newsletter',version:4,title:'Meine Post',newsletter_settings:{articleOrder:['stadium:import','own:own']}};
+ const {db,calls}=database([issue,{...issue,version:5}]);
+ await handleEditorial(db,'actor',{action:'editorial_save_newsletter_settings',issueId:issue.id,version:4,settings:{...newsletterDefaults(issue),articleOrder:[],name:'Neuer Name'}});
+ assert.deepEqual(calls[1].update.newsletter_settings.articleOrder,issue.newsletter_settings.articleOrder);
+ assert.equal(calls[1].update.newsletter_settings.name,'Neuer Name');
+});
+
 Deno.test('newsletter settings are kind-checked, validated and saved with optimistic concurrency', async () => {
   const issue={id:'newsletter',kind:'newsletter',version:5,title:'Herbstpost'};
   const settings={...newsletterDefaults(issue),name:'Sternenpost',number:'02',eventForecastWeeks:8,eventLimit:3};

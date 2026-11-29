@@ -39,15 +39,18 @@ export function renderNewsletterSports(body) {
   const shortHeaders = {Platz:'Pl.',Spiele:'Sp.',Punkte:'Pkt.',Uhrzeit:'Zeit',Ergebnis:'Erg.'};
   const markup = sections.map(section => {
     const standings = section.title.startsWith('TABELLE');
-    const widths = standings && section.columns.length === 5 ? [8,48,12,17,15] : section.columns.length === 4 ? [21,14,49,16] : [];
+    const widths = standings && section.columns.length === 5 ? [8,48,12,17,15] : section.columns.length === 4 ? [22,16,46,16] : [];
     const teamColumn = standings ? 1 : 2;
-    const cellStyle = index => `padding:8px 5px;text-align:${index === teamColumn ? 'left' : 'center'};vertical-align:top;overflow-wrap:anywhere;${widths[index] ? `width:${widths[index]}%;` : ''}`;
+    const cellStyle = index => `padding:8px ${!standings && index === 1 ? 3 : 5}px;text-align:${index === teamColumn ? 'left' : 'center'};vertical-align:top;overflow-wrap:anywhere;${!standings && index === 1 ? 'white-space:nowrap;font-size:11px;' : ''}${widths[index] ? `width:${widths[index]}%;` : ''}`;
     const note = /^(HINWEISE|QUELLENSTAND)/.test(section.title);
     const notes = section.notes.map(line => `<p style="margin:4px 0 8px;font-size:${note ? 11 : 13}px;line-height:19px;color:#52665a;">${sportsEscape(line)}</p>`).join('');
     const table = section.columns.length ? `<table ${standings ? 'data-newsletter-standings' : 'data-newsletter-fixtures'} aria-label="${sportsEscape(section.title)}" width="100%" cellpadding="0" cellspacing="0" style="width:100%;table-layout:fixed;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;"><thead><tr>${section.columns.map((column,index) => `<th scope="col" bgcolor="#17613a" style="${cellStyle(index)}background-color:#17613a;color:#ffffff;font-weight:bold;">${sportsEscape(shortHeaders[column] || column)}</th>`).join('')}</tr></thead><tbody>${section.rows.map((row,index) => {
       const ours = standings && ownTeam && row[1] === ownTeam;
       const color = ours ? '#e0eedc' : index % 2 ? '#f1f5f1' : '#ffffff';
-      return `<tr${ours ? ' data-own-team' : ''}>${row.map((cell,column) => `<td bgcolor="${color}" style="${cellStyle(column)}background-color:${color};color:#193d2b;border-bottom:1px solid #dce4d9;${ours ? 'font-weight:bold;' : ''}">${sportsEscape(cell)}</td>`).join('')}</tr>`;
+      return `<tr${ours ? ' data-own-team' : ''}>${row.map((cell,column) => {
+        const value = !standings && column === 0 ? sportsEscape(cell).replace(/^(\d{2}\.\d{2}\.)(\d{4})$/,'$1<br>$2') : sportsEscape(cell);
+        return `<td bgcolor="${color}" style="${cellStyle(column)}background-color:${color};color:#193d2b;border-bottom:1px solid #dce4d9;${ours ? 'font-weight:bold;' : ''}">${value}</td>`;
+      }).join('')}</tr>`;
     }).join('')}</tbody></table>` : '';
     return `<div style="margin:0 0 ${note ? 12 : 22}px;"><h3 style="margin:0 0 8px;color:#17613a;font-size:${note ? 11 : 16}px;line-height:22px;">${sportsEscape(section.title)}</h3>${notes}${table}</div>`;
   }).join('');

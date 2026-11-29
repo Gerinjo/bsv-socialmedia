@@ -12,6 +12,15 @@
       table { border-collapse: collapse; }
       a { text-underline-offset: 3px; }
       .newsletter-shell { overflow-wrap:anywhere; }
+      @media screen and (max-width: 480px) {
+        .newsletter-portrait-column, .newsletter-copy-column { display:block !important; width:100% !important; box-sizing:border-box !important; }
+        .newsletter-portrait-column { padding-bottom:16px !important; }
+        .newsletter-portrait-gap { display:none !important; }
+        .newsletter-portrait { width:100% !important; }
+        .newsletter-person { display:flex !important; align-items:flex-start !important; gap:16px !important; }
+        .newsletter-person > img { flex:0 0 82px !important; width:82px !important; }
+        .newsletter-person > p { flex:1 !important; min-width:0 !important; margin-top:0 !important; }
+      }
       @media screen and (max-width: 620px) {
         .outer { padding: 12px 8px !important; }
         .section { padding: 28px 24px !important; }

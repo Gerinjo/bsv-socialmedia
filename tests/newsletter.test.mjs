@@ -302,7 +302,7 @@ test('all selected personnel portraits reach direct newsletter mail and frozen m
  assert.throws(()=>renderEditorialNewsletter({...snapshot,demo:true,articles:[{...article,people:[local]}]},template,{preview:false}),/dauerhaften öffentlichen Link/);
 });
 
-test('word-limited articles always end in a button to the pinned complete newsletter; reading keeps the full body', async () => {
+test('shortened articles link to the pinned complete newsletter; reading keeps the full body', async () => {
  const {newsletterWordExcerpt,renderNewsletterReader,newsletterReaderUrl}=await import('../src/newsletter.mjs');
  const body=Array.from({length:150},(_,i)=>`Wort${i+1}`).join(' ')+'\n\nDer vollständige Abschluss.';
  const issue={...snapshot,id:'10000000-0000-4000-8000-000000000001',version:12,newsletter_settings:{...newsletterDefaults(snapshot),maxWords:20,preheader:'Neuigkeiten'},articles:[{id:'article-1',title:'Langer Beitrag',status:'ready',body}]};
@@ -318,7 +318,48 @@ test('word-limited articles always end in a button to the pinned complete newsle
  assert.doesNotMatch(reader,/<script|<button|<iframe|Weiterlesen →|RESEND_UNSUBSCRIBE_URL/);
  for(const maxWords of [0,19,501,'120',NaN,1.5]) assert.throws(()=>normalizeNewsletterSettings({...newsletterDefaults(snapshot),maxWords}));
  const portrait=renderEditorialNewsletter({...issue,articles:[{...issue.articles[0],people:[{name:'Anna',role:'Jugendleiterin',photo_url:'https://example.org/anna.jpg'}]}]},template);
- assert.match(portrait.html,/class="newsletter-portrait" style="float:left/);
+ assert.match(portrait.html,/class="newsletter-portrait-column"/);
+});
+
+test('read-more appears only for shortened text, including imported excerpts and exact word limits',async()=>{
+ const {load}=await import('cheerio');
+ const words=count=>Array.from({length:count},(_,i)=>`Wort${i+1}`).join(' ');
+ for(const [body,truncated] of [['Kurzer Text.',false],['Ein vollständiger Gedanke…',false],[words(20),false],[words(21),true]]){
+  const mail=renderEditorialNewsletter({...snapshot,newsletter_settings:{maxWords:20},articles:[{id:'short',title:'Beitrag',status:'ready',body}]},template,{preview:false});
+  assert.equal(load(mail.html)('[data-newsletter-read-more]').length,truncated?1:0,body);
+  assert.equal(mail.text.includes('Weiterlesen:'),truncated);
+ }
+ for(const body of ['Kurz.\n\nVollständig.','Ein vollständiger Gedanke…','Langer Quelltext. '.repeat(80)]){
+  const source=newsletterSource({...publication,snapshot:{...publication.snapshot,articles:[{id:'import',title:'Übernommen',status:'ready',body}]}});
+  const shortened=body.length>420;
+  assert.equal(source.articles[0].excerpt_truncated,shortened);
+  const selection=newsletterSelection(source,['import']);
+  for(const legacy of [false,true]){
+   const saved=structuredClone(selection);
+   if(legacy){delete saved.articles[0].excerpt_truncated;saved.articles[0].body=body;}
+   const mail=renderEditorialNewsletter({...snapshot,articles:[],newsletter_settings:{maxWords:500},newsletter_selection:saved},template,{preview:false});
+   assert.equal(load(mail.html)('[data-newsletter-read-more]').length,shortened?1:0);
+   assert.equal(mail.text.includes('Weiterlesen:'),shortened);
+  }
+ }
+});
+
+test('read-more stays inside the text column before team images and alongside long personnel captions',async()=>{
+ const {load}=await import('cheerio');
+ const body='Dieser Beitrag wird bewusst gekürzt. '.repeat(30);
+ const article={id:'aligned',title:'Gemeinsam auf dem Platz',kind:'free',status:'ready',body,people:[{name:'Anna',role:'Jugendleiterin und Ansprechpartnerin für Training und Veranstaltungen',photo_url:'https://example.org/anna.jpg'}],galleries:[{images:[{photo_url:'https://example.org/team.jpg',alt:'Unser Team'}]}]};
+ const imported=newsletterSelection(newsletterSource({...publication,snapshot:{...publication.snapshot,articles:[article]}}),['aligned']);
+ for(const selection of [null,imported]){
+  const mail=renderEditorialNewsletter({...snapshot,newsletter_settings:{maxWords:20},articles:selection?[]:[article],newsletter_selection:selection},template,{preview:false});
+  const $=load(mail.html),row=$('#artikel-aligned'),copy=row.find('[data-newsletter-copy]');
+  assert.equal(copy.length,1);
+  assert.equal(copy.find('[data-newsletter-text] > [data-newsletter-read-more]:last-child').length,1);
+  assert.equal(copy.children('[data-newsletter-text]').next('[data-newsletter-photos]').length,1);
+  assert.equal(copy.find('[data-newsletter-photos] img').attr('src'),'https://example.org/team.jpg');
+  assert.equal(row.find('.newsletter-portrait-column [data-newsletter-read-more]').length,0);
+  assert.doesNotMatch(copy.find('[data-newsletter-read-more]').attr('style'),/clear:/);
+  assert.match(row.find('.newsletter-portrait-column').text(),/Jugendleiterin/);
+ }
 });
 
 test('sponsor blocks count direct and imported articles together and draw four unique youth partners stably', async () => {

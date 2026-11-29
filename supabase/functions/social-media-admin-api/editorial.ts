@@ -17,7 +17,7 @@ import {
   rewriteEditorialText,
 } from "../../../src/editorial.mjs";
 import { editorialSportsSnapshot } from "../../../src/editorial-sports.mjs";
-import { normalizeNewsletterSettings, newsletterSource, newsletterSelection } from '../../../src/newsletter.mjs';
+import { normalizeNewsletterSettings, newsletterSource, newsletterSelection, newsletterArticles, normalizeNewsletterArticleOrder } from '../../../src/newsletter.mjs';
 import { normalizeEditorialCoverSettings } from '../../../src/editorial-publication.mjs';
 
 const fail = (message: string) => {
@@ -194,11 +194,26 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     if (!saved) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
     return {issue:saved};
   }
+  if (action === 'editorial_save_newsletter_layout') {
+    const articleOrder = normalizeNewsletterArticleOrder(body.articleOrder);
+    const issue = await row(db.from('editorial_issues').select('*').eq('id',body.issueId).single());
+    if (issue.kind !== 'newsletter') fail('Das Newsletter-Layout ist nur für Newsletter verfügbar.');
+    if (!Number.isInteger(body.version) || issue.version !== body.version) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
+    const articles = await row(db.from('editorial_articles').select('id,kind,status').eq('issue_id',issue.id).order('position').order('created_at'));
+    const available = new Set(newsletterArticles({...issue,articles}).map(article => article.layoutKey));
+    if (articleOrder.some(key => !available.has(key))) fail('Die Reihenfolge enthält nicht mehr verfügbare Artikel. Bitte neu laden.');
+    const saved = await row(db.from('editorial_issues').update({newsletter_settings:{...issue.newsletter_settings,articleOrder}})
+      .eq('id',issue.id).eq('version',body.version).select().maybeSingle());
+    if (!saved) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
+    return {issue:saved};
+  }
   if (action === 'editorial_save_newsletter_settings') {
     const settings = normalizeNewsletterSettings(body.settings);
     const issue = await row(db.from('editorial_issues').select('*').eq('id', body.issueId).single());
     if (issue.kind !== 'newsletter') fail('Diese Angaben sind nur für Newsletter verfügbar.');
     if (issue.version !== body.version) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
+    // General appearance settings must not reset the independently saved layout.
+    settings.articleOrder = normalizeNewsletterArticleOrder(issue.newsletter_settings?.articleOrder ?? []);
     if (settings.stadiumIssue && settings.stadiumIssue !== issue.newsletter_settings?.stadiumIssue) await loadStadiumCover(settings.stadiumIssue);
     const saved = await row(db.from('editorial_issues')
       .update({newsletter_settings: settings}).eq('id', issue.id).eq('version', body.version).select().maybeSingle());

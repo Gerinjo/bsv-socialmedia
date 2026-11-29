@@ -51,6 +51,7 @@ for (const [placeholder, source] of [
   ['__STADIUM_READER_SCRIPT__', (await readFile(resolve(repoDir, 'src/stadium-reader.mjs'), 'utf8')).replace(/^import .*;\n/gm, '').replaceAll('</script', '<\\/script')],
   ['__NEWSLETTER_SCRIPT__',
     (await readFile(resolve(repoDir,'src/newsletter-delivery.mjs'),'utf8'))+'\n'+
+    (await readFile(resolve(repoDir,'src/newsletter-sports.mjs'),'utf8'))+'\n'+
     (await readFile(resolve(repoDir,'src/club-email.mjs'),'utf8')).replace(/^export /gm,'')+'\n'+
     'const NEWSLETTER_UNSUBSCRIBE_LINK = ' + JSON.stringify(NEWSLETTER_UNSUBSCRIBE_LINK) + ';\n' + (await readFile(resolve(repoDir, 'src/newsletter.mjs'), 'utf8')).replace(/^import .*;\n/gm, '') + '\nconst newsletterAssets = ' + JSON.stringify({
       template: await readFile(resolve(repoDir, 'templates/newsletter.html'), 'utf8'),
@@ -140,6 +141,7 @@ const renderEditorialMagazine = ${renderEditorialMagazine.toString()};
 ${(await readFile(resolve(repoDir,'src/club-email.mjs'),'utf8')).replace(/^export /gm,'')}
 const NEWSLETTER_UNSUBSCRIBE_LINK = ${JSON.stringify(NEWSLETTER_UNSUBSCRIBE_LINK)};
 const newsletterTemplate = ${JSON.stringify(await readFile(resolve(repoDir,'templates/newsletter.html'),'utf8'))};
+${(await readFile(resolve(repoDir,'src/newsletter-sports.mjs'),'utf8')).replace(/^export /gm,'')}
 ${(await readFile(resolve(repoDir,'src/newsletter.mjs'),'utf8')).replace(/^import .*;\n/gm,'').replace(/^export /gm,'')}
 
 export default {
