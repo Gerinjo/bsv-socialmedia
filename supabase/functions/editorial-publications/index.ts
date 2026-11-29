@@ -1,4 +1,6 @@
 import {withEditorialContacts} from '../_shared/editorial-contacts.ts';
+import {load as loadStadiumArchiveHtml} from 'npm:cheerio@1.2.0';
+import {loadNewsletterStadiumCover} from '../../../src/newsletter-stadium-cover.mjs';
 import { withEditorialTeamPhotos } from '../_shared/editorial-team-photo.ts';
 import { withEditorialGalleries } from '../_shared/editorial-galleries.ts';
 import { withEditorialPeople } from '../_shared/editorial-people.ts';
@@ -51,8 +53,9 @@ const handler = withSupabase(
       coverUrl = cover.signedUrl;
     }
     try {
+      const newsletterCover = kind === 'newsletter' ? {newsletter_stadium_cover:await loadNewsletterStadiumCover({load:loadStadiumArchiveHtml,stadiumIssue:(snapshot.newsletter_settings as any)?.stadiumIssue || ''})} : {};
       return Response.json(
-        await withEditorialContacts(context.supabaseAdmin, await withEditorialTeamPhotos(context.supabaseAdmin, await withEditorialGalleries(context.supabaseAdmin, await withEditorialPeople(context.supabaseAdmin, await withEditorialAdvertising(context.supabaseAdmin, { ...snapshot, cover_url: coverUrl }))))),
+        await withEditorialContacts(context.supabaseAdmin, await withEditorialTeamPhotos(context.supabaseAdmin, await withEditorialGalleries(context.supabaseAdmin, await withEditorialPeople(context.supabaseAdmin, await withEditorialAdvertising(context.supabaseAdmin, { ...snapshot, ...newsletterCover, cover_url: coverUrl }))))),
         { headers },
       );
     } catch {

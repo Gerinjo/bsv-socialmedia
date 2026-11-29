@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import {load as loadCalendarHtml} from 'cheerio';
 import {loadNewsletterCalendar} from '../src/newsletter-calendar.mjs';
+import {loadNewsletterStadiumCover,loadNewsletterStadiumArchive} from '../src/newsletter-stadium-cover.mjs';
 import { isSuiteRoutePath } from '../src/suite-navigation.mjs';
 
 import {PDFDocument,rgb} from 'pdf-lib';
@@ -123,6 +124,16 @@ const server = createServer(async (request, response) => {
   }
   const path = new URL(request.url, "http://localhost").pathname;
   try {
+    if (path === '/preview-newsletter-stadium-cover') {
+      response.setHeader('Content-Type','application/json');
+      response.end(JSON.stringify(await loadNewsletterStadiumCover({load:loadCalendarHtml,stadiumIssue:new URL(request.url,'http://localhost').searchParams.get('issue') || ''})));
+      return;
+    }
+    if (path === '/preview-newsletter-stadium-archive') {
+      response.setHeader('Content-Type','application/json');
+      response.end(JSON.stringify(await loadNewsletterStadiumArchive({load:loadCalendarHtml})));
+      return;
+    }
     if (path === '/preview-newsletter-calendar') {
       response.setHeader('Content-Type','application/json');
       response.end(JSON.stringify(await loadNewsletterCalendar({load:loadCalendarHtml})));

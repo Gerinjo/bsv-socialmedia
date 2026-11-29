@@ -8,7 +8,7 @@ export function newsletterDefaults(issue) {
     name: 'NORDSTERN POST', number: '', headline: issue.title,
     kicker: 'GEMEINSAM. STARK. SEIT 1956.',
     intro: 'Neuigkeiten, Menschen und Geschichten aus dem BSV Nordstern Radolfzell.',
-    subject: '', preheader: '', maxWords: 120, eventForecastWeeks: 4, eventLimit: 4,
+    subject: '', preheader: '', maxWords: 120, eventForecastWeeks: 4, eventLimit: 4, stadiumIssue: '',
     showName: true, showNumber: true, showDate: true,
     showHeadline: true, showKicker: true, showIntro: true,
     ...issue.newsletter_settings,
@@ -31,6 +31,8 @@ export function normalizeNewsletterSettings(value) {
   settings.eventLimit = value.eventLimit ?? 4;
   if (!Number.isInteger(settings.eventForecastWeeks) || settings.eventForecastWeeks < 1 || settings.eventForecastWeeks > 12) throw new Error('Bitte einen Terminausblick zwischen 1 und 12 Wochen eingeben.');
   if (!Number.isInteger(settings.eventLimit) || settings.eventLimit < 1 || settings.eventLimit > 10) throw new Error('Bitte eine Terminanzahl zwischen 1 und 10 eingeben.');
+  settings.stadiumIssue = value.stadiumIssue ?? '';
+  if (typeof settings.stadiumIssue !== 'string' || settings.stadiumIssue.length > 100 || settings.stadiumIssue && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(settings.stadiumIssue)) throw new Error('Bitte ein gültiges Stadionheft auswählen.');
   if (settings.showName && !settings.name) throw new Error('Bitte einen Newsletter-Namen eingeben oder die Anzeige ausschalten.');
   return settings;
 }
@@ -84,6 +86,15 @@ export function newsletterSelection(source, articleIds) {
 }
 export function newsletterArticleUrl(selection, article, origin = 'https://suite.bsvnordstern.de') {
   return `${origin}/stadionheft/${encodeURIComponent(selection.issue_id)}?version=${encodeURIComponent(selection.issue_version)}#artikel/${encodeURIComponent(article.id)}`;
+}
+
+export function publishedNewsletterStadiumIssues(issues = []) {
+  return [...new Map(issues.filter(issue =>
+    issue.kind === 'stadium' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(issue.id) &&
+    issue.published_at && Number.isFinite(Date.parse(issue.published_at)) &&
+    Number.isInteger(issue.published_version) && issue.published_version > 0,
+  ).map(issue => [issue.id,issue])).values()]
+    .sort((a,b) => Date.parse(b.published_at) - Date.parse(a.published_at) || a.id.localeCompare(b.id));
 }
 
 export function newsletterEventCategory(event) {
@@ -141,7 +152,7 @@ export function newsletterEventPlan(events, publishesOn, {eventForecastWeeks = 4
 
 // The mail shell is derived from the Nordstern Post website edition.
 // No browser scripts or stadium reader assets are included in a newsletter.
-export function renderEditorialNewsletter(snapshot, template, { preview = true, stadiumIssues = [], stadiumOrigin = 'https://suite.bsvnordstern.de', unsubscribePreviewUrl = 'https://suite.bsvnordstern.de/newsletter/abmelden?vorschau=1', full = false, readerUrl = null } = {}) {
+export function renderEditorialNewsletter(snapshot, template, { preview = true, stadiumIssues = [], stadiumCover = snapshot.newsletter_stadium_cover || null, stadiumOrigin = 'https://suite.bsvnordstern.de', unsubscribePreviewUrl = 'https://suite.bsvnordstern.de/newsletter/abmelden?vorschau=1', full = false, readerUrl = null } = {}) {
   if (snapshot.kind !== 'newsletter') throw new Error('Bitte eine Newsletter-Ausgabe auswählen.');
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const articles = (snapshot.articles || []).filter(article => article.status !== 'waived');
@@ -164,13 +175,17 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const edition = [settings.showNumber && settings.number ? `Ausgabe ${settings.number}` : '', settings.showDate ? month : ''].filter(Boolean).join(' · ');
   const text = [settings.showName ? `✦ ${settings.name}` : '', edition,
     settings.showKicker ? settings.kicker : '', settings.showHeadline ? settings.headline : '', settings.showIntro ? settings.intro : ''].filter(Boolean);
-  const imageMarkup = (image, title, width) => {
+  const imageSource = (image, title) => {
     const url = image.photo_url || '';
     if (!durableNewsletterPhoto(image) && !preview) throw new Error(`„${title}“ enthält ein Bild ohne dauerhaften öffentlichen Link. Für die E-Mail bitte zuerst eine dauerhafte Bildadresse bereitstellen.`);
     const localImage = snapshot.demo && preview && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url);
     if (!/^https?:\/\//.test(url) && !localImage) return '';
     text.push(`${image.alt || title}: ${localImage ? '(Bild aus lokaler Vorschau)' : url}`);
-    return `<img src="${escape(url)}" alt="${escape(image.alt || title)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;" />`;
+    return url;
+  };
+  const imageMarkup = (image, title, width) => {
+    const url = imageSource(image,title);
+    return url ? `<img src="${escape(url)}" alt="${escape(image.alt || title)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;" />` : '';
   };
   const renderPhotos = (images, title) => images.map(image => `<p>${imageMarkup(image,title,632)}</p>`).join('');
   const renderPortraits = people => {
@@ -208,27 +223,40 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
       return `${first}–${dateLabel(event.end_date)}`;
     };
     text.push(`\nTERMINE IM BLICK · ${settings.eventForecastWeeks} WOCHEN\n${dateLabel(plan.from)} bis ${dateLabel(plan.until)}`);
-    const renderGroup = (category,heading,marker) => {
-      const events = plan.events.filter(event => event.category === category);
-      if (!events.length) return '';
-      text.push(heading.toUpperCase());
-      const cards = events.map(event => {
-        const details = [dateRange(event),event.time ? `${event.time} Uhr` : '',event.location].filter(Boolean).join(' · ');
-        const photo = event.image && /^https?:\/\//.test(event.image.photo_url || '') ? event.image : null;
-        const url = String(event.url || '').startsWith('blob:') || String(event.url || '').startsWith('#artikel-') ? event.url : safeUrl(event.url);
-        text.push(`${event.title}\n${details}\nMehr zum Termin: ${url}`);
-        const picture = photo ? `<td class="newsletter-event-image-cell" width="68" valign="middle" style="width:68px;padding:8px 0 8px 12px;vertical-align:middle;">${imageMarkup(photo,event.title,56).replace('height:auto;','height:auto;max-height:56px;object-fit:contain;')}</td>` : '';
-        const draft = event.draft ? '<span style="color:#865700;font-size:11px;"> · Entwurf</span>' : '';
-        return `<tr data-newsletter-event><td class="newsletter-event-copy" valign="middle" style="padding:8px 0;vertical-align:middle;border-top:1px solid #dce4d9;overflow-wrap:anywhere;"><p style="margin:0 0 2px;font-size:12px;line-height:18px;color:#17613a;">${escape(details)}${draft}</p><p style="margin:0;font-size:14px;line-height:20px;"><a href="${escape(url)}" target="_blank" rel="noopener" style="color:#193c2c;font-weight:bold;text-decoration:none;">${escape(event.title)} ↗</a></p></td>${picture}</tr>`;
-      }).join('');
-      return `<tr><td ${marker} style="padding:12px 0 0;"><p style="margin:0 0 4px;color:#17613a;font-size:11px;line-height:16px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;">${heading}</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;">${cards}</table></td></tr>`;
+    // Reuse the homepage calendar palette, mapped to the newsletter's types.
+    const types = {
+      club:{label:'Vereinsveranstaltung',color:'#164f32',soft:'#f4d638',marker:'data-newsletter-club-events'},
+      flea:{label:'Flohmarkt',color:'#956315',soft:'#fbe983',marker:'data-newsletter-flea-events'},
+      sport:{label:'Sportevent',color:'#8e3e78',soft:'#f3d8eb',marker:'data-newsletter-sport-events'},
     };
-    const groups = renderGroup('club','Vereinsveranstaltungen','data-newsletter-club-events') + renderGroup('flea','Flohmärkte','data-newsletter-flea-events') + renderGroup('sport','Sportevents','data-newsletter-sport-events');
-    const helpersUrl = 'https://linktr.ee/bsvnevents';
+    const tiles = plan.events.map(event => {
+      const type = types[event.category];
+      const url = String(event.url || '').startsWith('blob:') || String(event.url || '').startsWith('#artikel-') ? event.url : safeUrl(event.url);
+      const details = [event.time ? `${event.time} Uhr` : '',event.location].filter(Boolean).join(' · ');
+      text.push(`${type.label.toUpperCase()}\n${event.title}\n${[dateRange(event),details].filter(Boolean).join(' · ')}\nMehr zum Termin: ${url}`);
+      const photo = event.image && /^https?:\/\//.test(event.image.photo_url || '') ? imageSource(event.image,event.title) : '';
+      // Percent-encode CSS delimiters in the URL as well as escaping HTML.
+      const backgroundUrl = photo.replace(/["'()\\<>\r\n]/g,char => '%' + char.charCodeAt(0).toString(16).toUpperCase());
+      const background = photo ? ` background="${escape(photo)}" data-newsletter-event-background` : '';
+      const backdrop = photo ? `background-image:linear-gradient(180deg,rgba(9,47,32,.10),rgba(9,47,32,.90)),url('${escape(backgroundUrl)}');background-size:cover;background-position:center;` : '';
+      const ink = '#ffffff';
+      const panel = photo ? 'padding:7px 9px;background-color:#092f20;background-color:rgba(9,47,32,.82);' : '';
+      const draft = event.draft ? ' · Entwurf' : '';
+      const content = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="height:116px;table-layout:fixed;"><tr><td valign="top" style="padding:0 0 12px;vertical-align:top;"><span style="display:inline-block;padding:4px 8px;background-color:${photo ? type.color : type.soft};color:${photo ? '#ffffff' : type.color};font-size:10px;line-height:14px;font-weight:bold;letter-spacing:.7px;text-transform:uppercase;">${type.label}${draft}</span></td></tr><tr><td class="newsletter-event-copy" valign="bottom" style="vertical-align:bottom;${panel}"><p style="margin:0 0 4px;color:${ink};font-size:12px;line-height:18px;font-weight:bold;">${escape(dateRange(event))}</p><p style="margin:0;color:${ink};font-size:16px;line-height:22px;font-weight:bold;"><a href="${escape(url)}" target="_blank" rel="noopener" style="color:${ink};text-decoration:none;">${escape(event.title)} ↗</a></p>${details ? `<p style="margin:5px 0 0;color:${ink};font-size:12px;line-height:17px;">${escape(details)}</p>` : ''}</td></tr></table>`;
+      // Classic Outlook gets the same image through VML; solid panels preserve
+      // readable text when gradients or background pictures are unavailable.
+      const outlookStart = photo ? `<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:400px;"><v:fill type="frame" src="${escape(photo)}" color="#092f20"/><v:textbox inset="14px,14px,14px,14px" style="mso-fit-shape-to-text:true"><![endif]-->` : '';
+      const outlookEnd = photo ? '<!--[if gte mso 9]></v:textbox></v:rect><![endif]-->' : '';
+      return `<td class="newsletter-event-column" width="50%" valign="top" style="width:50%;padding:6px;vertical-align:top;"><!--newsletter-event:start--><table data-newsletter-event ${type.marker} data-newsletter-event-type="${event.category}" role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;border-top:4px solid ${type.color};"><tr><td class="newsletter-event-tile"${background} bgcolor="${type.color}" style="height:116px;padding:14px;vertical-align:top;background-color:${type.color};${backdrop}">${outlookStart}${content}${outlookEnd}</td></tr></table><!--newsletter-event:end--></td>`;
+    });
+    const gridRows = [];
+    for (let index = 0; index < tiles.length; index += 2) gridRows.push(`<tr>${tiles[index]}${tiles[index + 1] || '<td class="newsletter-event-column newsletter-event-empty" width="50%" aria-hidden="true" style="width:50%;padding:6px;"></td>'}</tr>`);
+    const groups = `<table data-newsletter-event-grid role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;table-layout:fixed;margin:6px 0 0;">${gridRows.join('')}</table>`;
+    const helpersUrl = 'https://linktr.ee/bsvevents';
     const warning = preview && snapshot.newsletter_calendar?.complete === false ? '<p style="margin:0 0 8px;color:#865700;font-size:12px;">Kalenderabruf unvollständig – bitte die Termine prüfen.</p>' : '';
     const more = plan.total > plan.events.length ? 'Weitere Termine im Kalender →' : 'Zum Vereinskalender →';
     text.push(`${more} ${calendarUrl}`,'BSV-Helferlisten findet ihr immer auf '+helpersUrl);
-    rows.push(`<tr><td class="section" data-newsletter-announcements style="padding:20px 40px;background-color:#f3f6f3;border-top:2px solid #f4d638;border-bottom:1px solid #dce4d9;">${warning}<p style="margin:0;color:#17613a;font-size:16px;line-height:22px;font-weight:bold;">Termine im Blick</p><p style="margin:2px 0 0;color:#52665a;font-size:11px;line-height:17px;">Die nächsten ${settings.eventForecastWeeks} Wochen · ${dateLabel(plan.from)}–${dateLabel(plan.until)}</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0">${groups}</table>${plan.events.length ? '' : '<p style="margin:12px 0 0;font-size:13px;line-height:20px;">Für diesen Zeitraum sind keine Termine angekündigt.</p>'}<p style="margin:12px 0 0;font-size:12px;line-height:19px;"><a href="${calendarUrl}" target="_blank" rel="noopener" style="color:#17613a;">${more}</a></p><p data-newsletter-helpers style="margin:8px 0 0;padding-top:8px;border-top:1px solid #dce4d9;font-size:12px;line-height:19px;">Mit anpacken? Die aktuellen BSV-Helferlisten findet ihr immer auf <a href="${helpersUrl}" target="_blank" rel="noopener" style="color:#17613a;font-weight:bold;">linktr.ee/bsvnevents ↗</a>.</p></td></tr>`);
+    rows.push(`<tr><td class="section" data-newsletter-announcements style="padding:20px 40px;background-color:#f3f6f3;border-top:2px solid #f4d638;border-bottom:1px solid #dce4d9;">${warning}<p style="margin:0;color:#17613a;font-size:16px;line-height:22px;font-weight:bold;">Termine im Blick</p><p style="margin:2px 0 0;color:#52665a;font-size:11px;line-height:17px;">Die nächsten ${settings.eventForecastWeeks} Wochen · ${dateLabel(plan.from)}–${dateLabel(plan.until)}</p>${groups}${plan.events.length ? '' : '<p style="margin:12px 0 0;font-size:13px;line-height:20px;">Für diesen Zeitraum sind keine Termine angekündigt.</p>'}<p style="margin:12px 0 0;font-size:12px;line-height:19px;"><a href="${calendarUrl}" target="_blank" rel="noopener" style="color:#17613a;">${more}</a></p><p data-newsletter-helpers style="margin:8px 0 0;padding-top:8px;border-top:1px solid #dce4d9;font-size:12px;line-height:19px;">Mit anpacken? Die aktuellen BSV-Helferlisten findet ihr immer auf <a href="${helpersUrl}" target="_blank" rel="noopener" style="color:#17613a;font-weight:bold;">linktr.ee/bsvevents ↗</a>.</p></td></tr>`);
   };
   if (!bodyArticles.length) renderAnnouncements();
   let youthInBlock = false;
@@ -272,19 +300,19 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   }
   // This section is mandatory, even for an empty draft. Use publication dates
   // instead of editable issue titles so later draft changes stay out of the mail.
-  const published = [...new Map(stadiumIssues.filter(issue =>
-    issue.kind === 'stadium' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(issue.id) &&
-    issue.published_at && Number.isFinite(Date.parse(issue.published_at)) &&
-    Number.isInteger(issue.published_version) && issue.published_version > 0,
-  ).map(issue => [issue.id, issue])).values()]
-    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at) || a.id.localeCompare(b.id));
+  const published = publishedNewsletterStadiumIssues(stadiumIssues);
+  if (settings.stadiumIssue && stadiumCover?.slug !== settings.stadiumIssue) throw new Error('Bitte das gewählte Stadionheft erneut für die Newsletter-Vorschau laden.');
+  const coverUrl = stadiumCover?.url || '';
+  const coverMarkup = durableNewsletterPhoto(stadiumCover) && /^https:\/\/bsvnordstern\.de\/media\/stadionheft\/[a-z0-9-]+\/?$/.test(coverUrl)
+    ? `<p data-newsletter-stadium-cover style="margin:0 0 16px;"><a href="${escape(coverUrl)}" target="_blank" rel="noopener" style="display:inline-block;color:#17613a;">${imageMarkup(stadiumCover,stadiumCover.alt,220)}</a></p><p style="margin:0 0 24px;font-size:16px;line-height:24px;"><a href="${escape(coverUrl)}" target="_blank" rel="noopener" style="color:#17613a;font-weight:bold;">${escape(stadiumCover.title || 'Aktuelles Stadionheft')} ansehen →</a></p>` : '';
   const magazineLinks = published.map(issue => ({
     title: `Stadionheft · veröffentlicht am ${new Date(issue.published_at).toLocaleDateString('de-DE', {timeZone:'Europe/Berlin'})}`,
     url: `https://suite.bsvnordstern.de/stadionheft/${issue.id}`,
   }));
   magazineLinks.push({title:'Digitales Stadionheft durchblättern',url:'https://gerinjo.github.io/bsv-stadionheft-pages/'});
-  rows.push(`<tr><td class="section" data-newsletter-stadium-magazines style="padding:36px 40px;background-color:#edf0e9;"><p style="margin:0 0 12px;color:#17613a;font-size:12px;line-height:18px;font-weight:bold;letter-spacing:2px;">NORDSTERN NEWS</p><h2 style="margin:0 0 18px;color:#17613a;font-size:28px;line-height:34px;">Unsere Stadionhefte</h2><p style="margin:0 0 20px;font-size:16px;line-height:26px;">Mannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.</p>${magazineLinks.map(link => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;"><a href="${escape(link.url)}" style="color:#17613a;font-weight:bold;">${escape(link.title)} →</a></p>`).join('')}</td></tr>`);
+  rows.push(`<tr><td class="section" data-newsletter-stadium-magazines style="padding:36px 40px;background-color:#edf0e9;"><p style="margin:0 0 12px;color:#17613a;font-size:12px;line-height:18px;font-weight:bold;letter-spacing:2px;">NORDSTERN NEWS</p><h2 style="margin:0 0 18px;color:#17613a;font-size:28px;line-height:34px;">Unsere Stadionhefte</h2><p style="margin:0 0 20px;font-size:16px;line-height:26px;">Mannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.</p>${coverMarkup}${magazineLinks.map(link => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;"><a href="${escape(link.url)}" style="color:#17613a;font-weight:bold;">${escape(link.title)} →</a></p>`).join('')}</td></tr>`);
   text.push('\nNORDSTERN NEWS · UNSERE STADIONHEFTE\n\nMannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.\n\n' + magazineLinks.map(link => `${link.title}: ${link.url}`).join('\n'));
+  if (coverMarkup) text.push('Cover des aktuellen Stadionhefts: ' + stadiumCover.photo_url + '\nStadionheft öffnen: ' + coverUrl);
   const unsubscribeUrl = preview ? unsubscribePreviewUrl : NEWSLETTER_UNSUBSCRIBE_LINK;
   text.push('\nBSV Nordstern e.V. Radolfzell\nSchlesierstraße 43 · 78315 Radolfzell\ninfo@bsvnordstern.de\nImpressum https://bsvnordstern.de/impressum\nDatenschutz https://bsvnordstern.de/datenschutz\nNewsletter abmelden: ' + unsubscribeUrl);
   const ribbon = suiteBrandRibbon(snapshot.brand?.color_scheme || SUITE_BRAND_DEFAULT);
@@ -320,7 +348,12 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const headerPattern=/<!--newsletter-header:start-->[\s\S]*?<!--newsletter-header:end-->/;
   const standardHeader=template.match(headerPattern)?.[0];
   const emailHtml=standardHeader?html.replace(headerPattern,()=>standardHeader.replace(/\{\{(BRAND|EDITION|KICKER|HEADLINE|INTRO|THEME_CAPTION)\}\}/g,(_,key)=>values[key])):html;
-  return { html:emailHtml, text: text.join('\n\n'), subject: title, preheader };
+  // Calendar type colors and photo contrast stay fixed across issue palettes.
+  const eventPattern = /<!--newsletter-event:start-->[\s\S]*?<!--newsletter-event:end-->/g;
+  const eventTiles = [...generated.matchAll(eventPattern)].map(match => match[0]);
+  let eventIndex = 0;
+  const finalHtml = emailHtml.replace(eventPattern,() => eventTiles[eventIndex++]);
+  return { html:finalHtml, text: text.join('\n\n'), subject: title, preheader };
 }
 
 export function renderNewsletterReader(snapshot, template, options = {}) {

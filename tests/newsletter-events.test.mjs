@@ -108,3 +108,40 @@ test('mail has one compact insertion with merged days and category rows; event d
   const eventsOnly=renderEditorialNewsletter({...issue,newsletter_calendar:{events:[]},articles:[issue.articles[2]]},template,{preview:false});
   assert.doesNotMatch(eventsOnly.html+eventsOnly.text+eventsOnly.preheader,/Außerhalb des Ausblicks|Dieser Text darf nicht/);
 });
+
+test('tiles use homepage type colors, optional background images and a readable Outlook fallback',()=>{
+  const issue={kind:'newsletter',title:'Termine',publishes_on:'2027-02-01',newsletter_calendar:{events:[
+    {title:'Mitgliederversammlung',date:'2027-02-02'},
+    {title:'Flohmarkt',date:'2027-02-03'},
+    {title:'Fußballcup',date:'2027-02-04',image:{photo_url:'https://bsvnordstern.de/cup.jpg',alt:'Unser Turnier'}},
+  ]},articles:[{title:'Grußwort',body:'Willkommen!',status:'ready'}]};
+  const mail=renderEditorialNewsletter(issue,template,{preview:false});
+  const $=load(mail.html),grid=$('[data-newsletter-event-grid]');
+  assert.equal(grid.children('tbody').children('tr').length,2);
+  assert.equal(grid.find('.newsletter-event-column[width="50%"]').length,4);
+  assert.equal($('[data-newsletter-club-events] .newsletter-event-tile').attr('bgcolor'),'#164f32');
+  assert.equal($('[data-newsletter-flea-events] .newsletter-event-tile').attr('bgcolor'),'#956315');
+  const photo=$('[data-newsletter-sport-events] [data-newsletter-event-background]');
+  assert.equal(photo.attr('background'),'https://bsvnordstern.de/cup.jpg');
+  assert.match(photo.attr('style'),/background-image:linear-gradient[\s\S]*background-size:cover/);
+  assert.match(photo.find('.newsletter-event-copy').attr('style'),/background-color:#092f20/);
+  assert.equal($('[data-newsletter-event] img').length,0);
+  assert.ok(mail.html.includes('<v:fill type="frame" src="https://bsvnordstern.de/cup.jpg"'));
+  assert.ok(mail.text.includes('Unser Turnier: https://bsvnordstern.de/cup.jpg'));
+  const branded=load(renderEditorialNewsletter({...issue,brand:{color_scheme:{background:'#ffffff',panel:'#eeeeee',primary:'#abcdef',accent:'#ff0000',surface:'#fafafa',ink:'#111111',muted:'#333333'}}},template,{preview:false}).html);
+  assert.equal(branded('[data-newsletter-club-events] .newsletter-event-tile').attr('bgcolor'),'#164f32');
+  assert.match(branded('[data-newsletter-event-background] .newsletter-event-copy').attr('style'),/background-color:#092f20/);
+  assert.match(branded('[data-newsletter-club-events] .newsletter-event-copy a').attr('style'),/color:#ffffff/);
+});
+
+test('event backgrounds reject expiring export images and encode CSS delimiters',()=>{
+  const issue={kind:'newsletter',title:'Termine',publishes_on:'2027-02-01',articles:[{title:'Grußwort',body:'Hallo',status:'ready'}],newsletter_calendar:{events:[
+    {title:'Cup',date:'2027-02-04',image:{photo_url:'https://bsvnordstern.de/cup.jpg?token=private'}},
+  ]}};
+  assert.throws(()=>renderEditorialNewsletter(issue,template,{preview:false}),/dauerhaften öffentlichen Link/);
+  issue.newsletter_calendar.events[0].image.photo_url="https://bsvnordstern.de/cup');color:red;.jpg";
+  const $=load(renderEditorialNewsletter(issue,template,{preview:false}).html);
+  const style=$('[data-newsletter-event-background]').attr('style');
+  assert.ok(style.includes('cup%27%29;color:red;.jpg'));
+  assert.ok(!style.includes("cup');color:red"));
+});

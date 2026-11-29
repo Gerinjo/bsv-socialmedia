@@ -40,11 +40,11 @@ test('announcements follow the greeting with helper links in every format and no
     assert.equal($('[data-newsletter-announcements]').length,1);
     assert.equal($('#artikel-greeting').parent().next().find('[data-newsletter-announcements]').length,1);
     assert.equal($('[data-newsletter-announcements] img').length,0);
-    assert.equal($('[data-newsletter-helpers] a').attr('href'),'https://linktr.ee/bsvnevents');
+    assert.equal($('[data-newsletter-helpers] a').attr('href'),'https://linktr.ee/bsvevents');
     if (mail.text) {
       assert.ok(mail.text.indexOf('Herzlich willkommen!') < mail.text.indexOf('TERMINE IM BLICK'));
       assert.ok(mail.text.indexOf('TERMINE IM BLICK') < mail.text.indexOf('Bis bald.'));
-      assert.ok(mail.text.includes('https://linktr.ee/bsvnevents'));
+      assert.ok(mail.text.includes('https://linktr.ee/bsvevents'));
     }
   }
   for (const articles of [[],snapshot.articles]) {
@@ -63,12 +63,12 @@ test('announcements sort future selected events and retain pictures, date, time,
   const $ = load(mail.html), block = $('[data-newsletter-announcements]');
   assert.ok(block.text().indexOf('Früher') < block.text().indexOf('Später'));
   assert.doesNotMatch(block.text(),/Vergangen|Ungültig/);
-  assert.ok(block.text().includes('01.10.2026 · 14:00 Uhr · Sportplatz & Halle'));
-  assert.equal(block.find('img').length,1);
-  assert.equal(block.find('img').first().attr('src'),'https://bsvnordstern.de/images/fest.jpg');
-  assert.equal(block.find('img').first().attr('width'),'56');
-  assert.equal(block.find('[data-newsletter-event]').first().find('.newsletter-event-copy').next().find('img').length,1);
-  assert.equal(block.find('[data-newsletter-event]').last().find('td').length,1);
+  assert.ok(block.text().includes('01.10.2026'));
+  assert.ok(block.text().includes('14:00 Uhr · Sportplatz & Halle'));
+  assert.equal(block.find('[data-newsletter-event-background]').length,1);
+  assert.equal(block.find('[data-newsletter-event-background]').attr('background'),'https://bsvnordstern.de/images/fest.jpg');
+  assert.match(block.find('[data-newsletter-event-background]').attr('style'),/background-image:linear-gradient/);
+  assert.equal(block.find('[data-newsletter-event]').last().find('[data-newsletter-event-background]').length,0);
   assert.equal(block.find('.newsletter-event-copy a').first().attr('href'),'https://suite.bsvnordstern.de/newsletter/issue?version=3#artikel-Fr%C3%BCher');
   assert.equal($('#artikel-Früher img').length,0);
   assert.ok(mail.text.includes('01.10.2026 · 14:00 Uhr · Sportplatz & Halle'));
@@ -84,12 +84,12 @@ test('homepage calendar events and editorial sports events have separate labelle
   ]},articles:[...snapshot.articles,{id:'sport',kind:'event',title:'Sportfest',body:'Ein Tag voller Sport.',status:'ready',event:{date:'2026-10-06'}}]};
   for (const mail of [renderEditorialNewsletter(issue,template),renderEditorialNewsletter(issue,template,{preview:false}),{html:renderNewsletterReader(issue,template)}]) {
     const $ = load(mail.html), club=$('[data-newsletter-club-events]'), sport=$('[data-newsletter-sport-events]');
-    assert.match(club.text(),/Vereinsveranstaltungen.*Vereinssitzung/);
+    assert.match(club.text(),/Vereinsveranstaltung.*Vereinssitzung/);
     assert.doesNotMatch(club.text(),/Sportfest|Alte Sitzung/);
-    assert.match(sport.text(),/Sportevents.*Sportfest/);
+    assert.match(sport.text(),/Sportevent.*Sportfest/);
     assert.doesNotMatch(sport.text(),/Vereinssitzung/);
     assert.equal(club.find('img, .newsletter-event-image-cell').length,0);
-    if(mail.text) assert.match(mail.text,/VEREINSVERANSTALTUNGEN[\s\S]*Vereinssitzung[\s\S]*SPORTEVENTS[\s\S]*Sportfest/);
+    if(mail.text) assert.match(mail.text,/VEREINSVERANSTALTUNG[\s\S]*Vereinssitzung[\s\S]*SPORTEVENT[\s\S]*Sportfest/);
   }
 });
 test('selected magazine events preserve their frozen dates for newsletter announcements', () => {
@@ -99,7 +99,7 @@ test('selected magazine events preserve their frozen dates for newsletter announ
   article.event.date='2020-01-01';
   assert.equal(selection.articles[0].event.date,'2026-10-15');
   const mail=renderEditorialNewsletter({...snapshot,articles:[],newsletter_selection:selection},template,{preview:false});
-  assert.match(mail.html,/15\.10\.2026 · 15:00 Uhr · BSV/);
+  assert.match(mail.text,/15\.10\.2026 · 15:00 Uhr · BSV/);
 });
 test('untrusted editorial text and titles stay text in newsletter HTML', () => {
   const hostile = {...snapshot,title:'<script>alert(1)</script>',articles:[{title:'<img src=x onerror=alert(1)>',body:'<script>alert(1)</script>\n\njavascript:alert(1)',status:'ready'}]};
@@ -152,6 +152,40 @@ test('newsletter links published stadium issues newest first, including editions
   }
 });
 
+test('stadium section displays the full latest homepage cover in mail, text and the reader',async()=>{
+ const {load}=await import('cheerio');
+ const {renderNewsletterReader}=await import('../src/newsletter.mjs');
+ const stadiumCover={photo_url:'https://bsvnordstern.de/images/stadionheft/2026-27-ausgabe-5.jpg',url:'https://bsvnordstern.de/media/stadionheft/2026-27-ausgabe-5',title:'Ausgabe 5 · Saison 2026/27',alt:'Titelbild vom 28.11.2026',date:'2026-11-28'};
+ const stadiumIssues=[{id:'20000000-0000-4000-8000-000000000002',kind:'stadium',published_at:'2026-09-15T12:00:00Z',published_version:3,version:4,cover_url:'https://example.org/PRIVATE-DRAFT.jpg'}];
+ for(const mail of [renderEditorialNewsletter(snapshot,template,{stadiumIssues,stadiumCover}),renderEditorialNewsletter(snapshot,template,{stadiumIssues,stadiumCover,preview:false}),{html:renderNewsletterReader({...snapshot,newsletter_stadium_cover:stadiumCover},template,{stadiumIssues})}]){
+  const $=load(mail.html),cover=$('[data-newsletter-stadium-cover]');
+  assert.equal(cover.length,1);
+  assert.equal(cover.find('img').attr('src'),stadiumCover.photo_url);
+  assert.equal(cover.find('img').attr('width'),'220');
+  assert.equal(cover.find('a').attr('href'),stadiumCover.url);
+  assert.doesNotMatch(mail.html,/PRIVATE-DRAFT/);
+  if(mail.text)assert.ok(mail.text.includes(stadiumCover.photo_url));
+ }
+ for(const invalid of [{...stadiumCover,url:'javascript:alert(1)'},{...stadiumCover,photo_url:'https://example.org/sign/cover.jpg?token=private'}]){
+  const mail=renderEditorialNewsletter(snapshot,template,{stadiumCover:invalid,preview:false});
+  assert.ok(!load(mail.html)('[data-newsletter-stadium-cover]').length);
+ }
+});
+
+test('a selected stadium edition controls cover, caption and link and cannot silently become the latest',async()=>{
+ const {load}=await import('cheerio');
+ const cover={slug:'2026-27-ausgabe-3',photo_url:'https://bsvnordstern.de/images/stadionheft/2026-27-ausgabe-3.jpg',url:'https://bsvnordstern.de/media/stadionheft/2026-27-ausgabe-3',title:'Ausgabe 3 · Saison 2026/27'};
+ const issue={...snapshot,newsletter_settings:{stadiumIssue:cover.slug}};
+ const mail=renderEditorialNewsletter(issue,template,{stadiumCover:cover,preview:false});
+ const $=load(mail.html);
+ assert.equal($('[data-newsletter-stadium-cover] img').attr('src'),cover.photo_url);
+ assert.equal($('[data-newsletter-stadium-cover] a').attr('href'),cover.url);
+ assert.ok(mail.text.includes(cover.url));
+ assert.throws(()=>renderEditorialNewsletter(issue,template,{stadiumCover:{...cover,slug:'2026-27-ausgabe-5'}}),/gewählte Stadionheft/);
+ assert.throws(()=>renderEditorialNewsletter(issue,template),/gewählte Stadionheft/);
+ for(const stadiumIssue of ['https://example.org','../cover',true,'x'.repeat(101)]) assert.throws(()=>normalizeNewsletterSettings({...newsletterDefaults(snapshot),stadiumIssue}));
+ assert.equal(normalizeNewsletterSettings(newsletterDefaults(snapshot)).stadiumIssue,'');
+});
 
 test('newsletter settings reach HTML, text and email metadata in the wider framed layout', () => {
   const settings = {...newsletterDefaults(snapshot), name:'Sternenpost & Verein',number:'02 / 2026',headline:'Gemeinsam in den Herbst',intro:'Erste Zeile.\nZweite Zeile.',kicker:'UNSER VEREIN',subject:'Deine Oktoberpost',preheader:'Das erwartet dich im Oktober'};
@@ -166,8 +200,8 @@ test('newsletter settings reach HTML, text and email metadata in the wider frame
     assert.ok(output.includes(settings.kicker));
   }
   assert.match(mail.html, /Erste Zeile.<br \/>Zweite Zeile./);
-  assert.match(mail.html, /max-width:680px[^"]*box-shadow:0 10px 35px/);
-  assert.match(mail.html, /\[if mso\]><table[^>]*width="680"/);
+  assert.match(mail.html, /max-width:960px[^"]*box-shadow:0 10px 35px/);
+  assert.match(mail.html, /\[if mso\]><table[^>]*width="960"/);
   assert.ok(!mail.html.includes('{{BRAND}}'));
 });
 test('visibility settings remove header fields from HTML and text while stadium links remain', () => {

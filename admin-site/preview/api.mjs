@@ -369,6 +369,18 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       }
       break;
     }
+    case 'editorial_newsletter_stadium_archive': {
+      const response=await fetch('/preview-newsletter-stadium-archive');
+      if (!response.ok) throw new Error('Die Stadionhefte konnten nicht geladen werden.');
+      result={covers:await response.json()};
+      break;
+    }
+    case 'editorial_newsletter_stadium_cover': {
+      const response=await fetch('/preview-newsletter-stadium-cover?issue='+encodeURIComponent(body.stadiumIssue || ''));
+      if (!response.ok) throw new Error('Das aktuelle Stadionheft-Cover konnte nicht geladen werden.');
+      result={cover:await response.json()};
+      break;
+    }
     case "editorial_list":
       people = await localEditorialPeople();
       result = {
@@ -391,6 +403,12 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       break;
     case "editorial_save_issue": {
       const values = normalizeEditorialIssue(body);
+      let stadiumIssue;
+      if (values.kind === 'newsletter' && (!body.id || body.stadiumIssue !== undefined)) {
+        const response=await fetch('/preview-newsletter-stadium-cover?issue='+encodeURIComponent(body.stadiumIssue || ''));
+        if (!response.ok) throw new Error('Bitte ein verfügbares Stadionheft auswählen.');
+        stadiumIssue=(await response.json()).slug;
+      }
       let issue = state.issues.find((i) => i.id === body.id);
       if (body.id && !issue) throw new Error("Ausgabe nicht gefunden.");
       if (issue) {
@@ -399,9 +417,11 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
         if (issue.kind !== values.kind)
           throw new Error("Die Ausgabeart kann nicht geändert werden.");
         Object.assign(issue, values, { version: issue.version + 1 });
+        if (stadiumIssue) issue.newsletter_settings={...issue.newsletter_settings,stadiumIssue};
         if(issue.newsletter_delivery?.status==='scheduled')Object.assign(issue.newsletter_delivery,{status:'cancelled',last_error:'Ausgabe geändert. Erneute Freigabe erforderlich.'});
       } else {
         issue = { ...values, id: crypto.randomUUID(), version: 1 };
+        if (stadiumIssue) issue.newsletter_settings={stadiumIssue};
         state.issues.push(issue);
         for (const seed of editorialSeeds(issue.kind, teams)) {
           const saved = article(seed, issue.id);
@@ -434,7 +454,12 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
     case 'editorial_save_newsletter_settings': {
       const issue = state.issues.find(issue => issue.id === body.issueId);
       if (!issue || issue.kind !== 'newsletter' || issue.version !== body.version) throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
-      issue.newsletter_settings = normalizeNewsletterSettings(body.settings);
+      const settings=normalizeNewsletterSettings(body.settings);
+      if (settings.stadiumIssue && settings.stadiumIssue !== issue.newsletter_settings?.stadiumIssue) {
+        const response=await fetch('/preview-newsletter-stadium-cover?issue='+encodeURIComponent(settings.stadiumIssue));
+        if (!response.ok) throw new Error('Bitte ein verfügbares Stadionheft auswählen.');
+      }
+      issue.newsletter_settings = settings;
       touch(state, issue.id);
       result = {issue};
       break;
@@ -799,6 +824,11 @@ export async function editorialPreviewPublication(id, version = null) {
     .at(-1);
   if (!snapshot)
     throw new Error("Diese Ausgabe ist noch nicht veröffentlicht.");
+  if (snapshot.kind === 'newsletter') {
+    const response=await fetch('/preview-newsletter-stadium-cover?issue='+encodeURIComponent(snapshot.newsletter_settings?.stadiumIssue || ''));
+    if (!response.ok) throw new Error('Das aktuelle Stadionheft-Cover konnte nicht geladen werden.');
+    return localSnapshotGalleries(withPreviewAdvertisements({...structuredClone(snapshot),newsletter_stadium_cover:await response.json()}));
+  }
   return localSnapshotGalleries(withPreviewAdvertisements(structuredClone(snapshot)));
 }
 

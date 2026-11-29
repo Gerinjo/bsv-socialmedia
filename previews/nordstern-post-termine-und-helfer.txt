@@ -6,7 +6,7 @@ GEMEINSAM. STARK. SEIT 1956.
 
 Geschichten. Menschen. Nordstern.
 
-Layoutvorschau mit vier Wochen Terminausblick und höchstens vier Terminen. Kalenderstand 29.11.2026.
+Breitere, responsive Layoutvorschau mit vier Wochen Terminausblick und höchstens vier Terminen. Kalenderstand 29.11.2026.
 
 
 Liebe Nordstern-Familie!
@@ -19,30 +19,32 @@ Weiterlesen: #artikel-grusswort
 TERMINE IM BLICK · 4 WOCHEN
 29.11.2026 bis 26.12.2026
 
-SPORTEVENTS
-
+SPORTEVENT
 Weihnachtlicher Bambini Spieltag 2026
 12.12.2026
 Mehr zum Termin: #artikel-bambini
 
 Weihnachtliches Fußballmotiv (KI-generiert): https://bsvnordstern.de/images/email/tournaments/weihnachts-bambini.jpg
 
+SPORTEVENT
 Hallenbezirksmeisterschaft SBFV
 13.12.2026
 Mehr zum Termin: https://bsvnordstern.de/verein/termine/
 
 Zum Vereinskalender → https://bsvnordstern.de/verein/termine/
 
-BSV-Helferlisten findet ihr immer auf https://linktr.ee/bsvnevents
+BSV-Helferlisten findet ihr immer auf https://linktr.ee/bsvevents
 
 
 Was unseren Verein bewegt
 
 Ein gelungener Pass, ein gutes Gespräch am Spielfeldrand oder eine helfende Hand beim Aufbau: Es sind oft die kleinen Dinge, die unseren Verein ausmachen.
 
-Dieser Beispieltext zeigt, wie sich der kurze Termineinschub zwischen zwei Beiträgen einfügt. Die ausführlichen Geschichten bekommen weiterhin den meisten Platz.
+Dieser Beispieltext zeigt, wie sich die Terminkacheln zwischen zwei Beiträgen einfügen. Die ausführlichen Geschichten bekommen weiterhin den meisten Platz.
 
 Weiterlesen: #artikel-news
+
+Titelbild des Stadionhefts vom 28.11.2026: https://bsvnordstern.de/images/stadionheft/2026-27-ausgabe-5.jpg
 
 
 NORDSTERN NEWS · UNSERE STADIONHEFTE
@@ -50,6 +52,9 @@ NORDSTERN NEWS · UNSERE STADIONHEFTE
 Mannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.
 
 Digitales Stadionheft durchblättern: https://gerinjo.github.io/bsv-stadionheft-pages/
+
+Cover des aktuellen Stadionhefts: https://bsvnordstern.de/images/stadionheft/2026-27-ausgabe-5.jpg
+Stadionheft öffnen: https://bsvnordstern.de/media/stadionheft/2026-27-ausgabe-5
 
 
 BSV Nordstern e.V. Radolfzell

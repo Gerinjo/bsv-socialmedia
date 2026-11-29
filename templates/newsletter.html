@@ -11,14 +11,13 @@
       body { margin: 0; padding: 0; }
       table { border-collapse: collapse; }
       a { text-underline-offset: 3px; }
-      @media only screen and (max-width:480px) {
-        .newsletter-event-image-cell { width:52px !important; padding:8px 0 8px 12px !important; }
-        .newsletter-event-image-cell img { width:40px !important; max-height:48px !important; object-fit:contain; }
-      }
       .newsletter-shell { overflow-wrap:anywhere; }
       @media screen and (max-width: 620px) {
         .outer { padding: 12px 8px !important; }
         .section { padding: 28px 24px !important; }
+        .newsletter-event-column { display:block !important; width:100% !important; box-sizing:border-box !important; padding:6px 0 !important; }
+        .newsletter-event-empty { display:none !important; }
+        .newsletter-event-tile { height:116px !important; }
         .magazine-column { display:block !important; width:100% !important; }
         .magazine-gap { display:block !important; width:100% !important; height:16px !important; }
         .newsletter-sponsor-cell { display:block !important; width:100% !important; box-sizing:border-box !important; }
@@ -40,12 +39,12 @@
     <table role="presentation" width="100%" style="width:100%;background-color:#edf0e9;">
       <tr>
         <td class="outer" align="center" style="padding:32px 12px;">
-          <!--[if mso]><table role="presentation" width="680" align="center"><tr><td><![endif]-->
-          <table data-bsv-email-standard="1" class="newsletter-shell" role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:680px;background-color:#ffffff;border-collapse:collapse;box-shadow:0 10px 35px rgba(9,47,32,.10);">
+          <!--[if mso]><table role="presentation" width="960" align="center"><tr><td><![endif]-->
+          <table data-bsv-email-standard="1" class="newsletter-shell" role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:960px;background-color:#ffffff;border-collapse:collapse;box-shadow:0 10px 35px rgba(9,47,32,.10);">
 {{BRAND_RIBBON}}
 <!--newsletter-header:start-->
 <tr data-bsv-email-header><td bgcolor="#092f20" background="https://bsvnordstern.de/images/onboarding/email-header-organic.png" style="background-color:#092f20;background-image:url('https://bsvnordstern.de/images/onboarding/email-header-organic.png');background-size:cover;background-position:center;background-repeat:no-repeat;border-bottom:7px solid #f4d638;color:#ffffff;">
-<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:680px"><v:fill type="frame" src="https://bsvnordstern.de/images/onboarding/email-header-organic.png" color="#092f20"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->
+<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:960px"><v:fill type="frame" src="https://bsvnordstern.de/images/onboarding/email-header-organic.png" color="#092f20"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td class="event-header-gutter" style="padding:28px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;"><tr><td valign="top" style="vertical-align:top;overflow-wrap:anywhere;">
 <p style="margin:0 0 14px;font-size:11px;line-height:1.6;letter-spacing:1.5px;text-transform:uppercase;color:#f4d638;font-weight:700;">BSV Nordstern e.V.<br>Radolfzell · Seit 1956</p>
 {{BRAND}}<p style="margin:0 0 14px;color:#d7e5dc;font-size:12px;line-height:20px;">{{EDITION}}</p>{{KICKER}}{{HEADLINE}}{{INTRO}}{{THEME_CAPTION}}

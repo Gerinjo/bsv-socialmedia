@@ -1,4 +1,6 @@
 import {handleNewsletterDelivery} from './newsletter-delivery.ts';
+import {load as loadNewsletterArchiveHtml} from 'npm:cheerio@1.2.0';
+import {loadNewsletterStadiumCover,loadNewsletterStadiumArchive} from '../../../src/newsletter-stadium-cover.mjs';
 import { prepareEditorialTeamPhoto, resolveEditorialTeamPhoto, loadEditorialTeamPhotos } from '../_shared/editorial-team-photo.ts';
 import { prepareEditorialGalleries, withArticleGalleries, withNewsletterGalleryImages } from '../_shared/editorial-galleries.ts';
 import { loadEditorialPeople, prepareEditorialPeople, publicEditorialPeople, withEditorialPeople } from '../_shared/editorial-people.ts';
@@ -61,9 +63,11 @@ async function loadNewsletterSource(db: any, sourceIssueId: unknown, sourceVersi
   return newsletterSource(publication,{full});
 }
 
-export async function handleEditorial(db: any, userId: string, body: any) {
+export async function handleEditorial(db: any, userId: string, body: any, {loadStadiumCover=(stadiumIssue='')=>loadNewsletterStadiumCover({load:loadNewsletterArchiveHtml,stadiumIssue}),loadStadiumArchive=()=>loadNewsletterStadiumArchive({load:loadNewsletterArchiveHtml})}={}) {
   const action = body.action;
-  if(['editorial_approve_newsletter','editorial_cancel_newsletter','editorial_send_newsletter_now'].includes(action))return handleNewsletterDelivery(db,userId,body);
+  if (action === 'editorial_newsletter_stadium_archive') return {covers:await loadStadiumArchive()};
+  if (action === 'editorial_newsletter_stadium_cover') return {cover:await loadStadiumCover(body.stadiumIssue ?? '')};
+  if(['editorial_approve_newsletter','editorial_cancel_newsletter','editorial_send_newsletter_now'].includes(action))return handleNewsletterDelivery(db,userId,body,{loadStadiumCover});
   if(action==='editorial_complete_newsletter')fail('Bitte den Newsletter über „Zum Versand freigeben“ mit FREIGABE bestätigen.');
   if (action === 'editorial_delete_newsletter') {
     if (!Number.isInteger(body.version) || body.version < 1) fail('Bitte die Ausgabe neu laden.');
@@ -126,6 +130,11 @@ export async function handleEditorial(db: any, userId: string, body: any) {
   if (action === "editorial_save_issue") {
     const issue = normalizeEditorialIssue(body);
     if (!body.id) {
+      if (issue.kind === 'newsletter') {
+        const cover = await loadStadiumCover(body.stadiumIssue ?? '');
+        const created = await row(db.from('editorial_issues').insert({...issue,created_by:userId,newsletter_settings:{stadiumIssue:cover.slug}}).select().single());
+        return {issue:created};
+      }
       const teams = await row(
         db
           .from("social_teams")
@@ -146,10 +155,15 @@ export async function handleEditorial(db: any, userId: string, body: any) {
     );
     if (current.kind !== issue.kind)
       fail("Die Ausgabeart kann nach dem Anlegen nicht geändert werden.");
+    const updatedIssue: any = {...issue};
+    if (issue.kind === 'newsletter' && body.stadiumIssue !== undefined) {
+      const cover = await loadStadiumCover(body.stadiumIssue);
+      updatedIssue.newsletter_settings = {...current.newsletter_settings,stadiumIssue:cover.slug};
+    }
     const saved = await row(
       db
         .from("editorial_issues")
-        .update(issue)
+        .update(updatedIssue)
         .eq("id", body.id)
         .eq("version", body.version)
         .select()
@@ -184,6 +198,7 @@ export async function handleEditorial(db: any, userId: string, body: any) {
     const issue = await row(db.from('editorial_issues').select('*').eq('id', body.issueId).single());
     if (issue.kind !== 'newsletter') fail('Diese Angaben sind nur für Newsletter verfügbar.');
     if (issue.version !== body.version) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
+    if (settings.stadiumIssue && settings.stadiumIssue !== issue.newsletter_settings?.stadiumIssue) await loadStadiumCover(settings.stadiumIssue);
     const saved = await row(db.from('editorial_issues')
       .update({newsletter_settings: settings}).eq('id', issue.id).eq('version', body.version).select().maybeSingle());
     if (!saved) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
