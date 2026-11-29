@@ -106,6 +106,7 @@ export function editorialPublicSnapshot(issue, articles, teams = []) {
     cover_settings: settings,
     newsletter_selection: issue.newsletter_selection ? structuredClone(issue.newsletter_selection) : null,
     newsletter_settings: issue.newsletter_settings ? structuredClone(issue.newsletter_settings) : null,
+    newsletter_calendar: issue.newsletter_calendar ? structuredClone(issue.newsletter_calendar) : null,
     advertising: issue.advertising || null,
     coverMatches: editorialCoverMatches(issue, articles, teams),
     articles: visible.map(
@@ -127,6 +128,8 @@ export function editorialPublicSnapshot(issue, articles, teams = []) {
               date: event_snapshot.date,
               time: event_snapshot.time,
               location: event_snapshot.location,
+              ...(event_snapshot.end_date ? {end_date:event_snapshot.end_date} : {}),
+              ...(event_snapshot.category ? {category:event_snapshot.category} : {}),
             }
           : null,
       }),
@@ -155,12 +158,18 @@ export function normalizeEditorialEvent(value) {
     throw new Error("Bitte ein gültiges Veranstaltungsdatum angeben.");
   if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
     throw new Error("Bitte eine gültige Uhrzeit angeben.");
+  const end_date = String(value.end_date || '');
+  const category = String(value.category || 'auto');
+  if (end_date && (!/^\d{4}-\d{2}-\d{2}$/.test(end_date) || !Number.isFinite(Date.parse(end_date)) || new Date(end_date).toISOString().slice(0,10) !== end_date || end_date < date)) throw new Error('Bitte ein gültiges Enddatum ab dem ersten Veranstaltungstag angeben.');
+  if (!['auto','club','flea','sport'].includes(category)) throw new Error('Bitte eine gültige Veranstaltungskategorie auswählen.');
   return {
     title,
     description,
     location,
     date,
     time,
+    ...(end_date ? {end_date} : {}),
+    ...(category !== 'auto' ? {category} : {}),
     source_id: value.source_id ? String(value.source_id) : null,
   };
 }

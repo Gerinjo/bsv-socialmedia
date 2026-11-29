@@ -115,6 +115,32 @@ test('routes calculate both road legs, never trust browser durations, cache resu
  await assert.rejects(()=>handleResources(db,'actor',{action:'resource__route_put'}),/Unbekannte/);
 });
 
+test('venue lookup uses the Supabase-compatible Photon endpoint and caches the Volkertshausen address',async()=>{
+ const calls=[],cache=new Map();let external=0;
+ const db={rpc:async(_,{payload})=>{calls.push(payload);if(payload.action==='_route_get')return {data:{route:cache.get(payload.key)||null}};if(payload.action==='_route_put')cache.set(payload.key,payload.route);return {data:{ok:true}};}};
+ const input={resource:{id:'bus',coordinates:[8.9700514,47.7543133]},query:'Bärenloh 7A, 78269 Volkertshausen'};
+ const fetcher=async(url,{headers})=>{
+  external++;assert.equal(url.origin,'https://photon.dresel.systems');assert.equal(url.pathname,'/api');
+  assert.equal(url.searchParams.get('q'),input.query);assert.equal(url.searchParams.get('lat'),'47.7543133');assert.equal(url.searchParams.get('lon'),'8.9700514');
+  assert.equal(url.searchParams.get('limit'),'3');assert.equal(url.searchParams.get('lang'),'de');assert.match(headers['user-agent'],/BSV-Club-Suite.*bsvnordstern\.de/);
+  return Response.json({features:[{geometry:{type:'Point',coordinates:[8.8675295,47.8178569]},properties:{name:'Clubheim',street:'Bärenloh',housenumber:'7a',postcode:'78269',city:'Volkertshausen',country:'Deutschland'}}]});
+ };
+ const result=await resourceRoute(db,'actor',input,{fetcher});
+ assert.deepEqual(result.candidates,[{coordinates:[8.8675295,47.8178569],label:'Clubheim, Bärenloh 7a, 78269 Volkertshausen, Deutschland'}]);
+ assert.deepEqual(await resourceRoute(db,'actor',input,{fetcher}),result);assert.equal(external,1);
+ assert.equal(calls.filter(c=>c.action==='_provider'&&c.provider==='geocoding').length,1);
+});
+
+test('configured Photon services remain supported and rejected searches expose the provider status without caching a failure',async()=>{
+ const calls=[],db={rpc:async(_,{payload})=>{calls.push(payload);return {data:{ok:true}};}};
+ const input={resource:{id:'bus',coordinates:[8.97,47.75]},query:'Bärenloh 7A, 78269 Volkertshausen'};
+ for(const status of [403,429,503]){
+  const fetcher=async url=>{assert.equal(url.origin,'https://custom-photon.example.test');return new Response('Provider error',{status});};
+  await assert.rejects(()=>resourceRoute(db,'actor',input,{fetcher,geocoder:'https://custom-photon.example.test/api'}),error=>error.status===503&&error.message.includes(`HTTP ${status}`));
+ }
+ assert.ok(!calls.some(c=>c.action==='_route_put'));
+});
+
 test('reservation archive uses return time, retains ongoing trips and separates all months without mutating bookings',()=>{
  const now=Date.parse('2026-11-05T12:00:00Z');
  const booking=(id,startsAt,endsAt,extra={})=>({id,startsAt,endsAt,...extra});

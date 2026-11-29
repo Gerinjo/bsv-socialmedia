@@ -57,6 +57,8 @@ Zusätzliche Werkzeuge werden nur für bestimmte Aufgaben benötigt:
 
 ## Funktionsumfang
 
+Die geöffneten Bereiche und Unterseiten stehen in der Browseradresse, beispielsweise `/sponsoring/zuweisungen`, `/ehrenamtliche/jugendausschuss` oder `/social-media/stories`. Neuladen und kopierte Links öffnen dieselbe Ansicht nach der Anmeldung; die Browser-Tasten Zurück und Vorwärts wechseln zwischen besuchten Ansichten. Stadionheft und Newsletter merken auch die ausgewählte Ausgabe über `/redaktion/stadionheft/<id>` beziehungsweise `/redaktion/newsletter/<id>`. Bestehende Links mit `?area=…` funktionieren weiterhin und werden auf die passende Adresse umgestellt. Bereichsrechte und die Rückfragen bei ungespeicherten Eingaben gelten auch bei der Navigation über die URL.
+
 Die sichtbaren Menüpunkte richten sich nach den Bereichsrechten des angemeldeten Kontos.
 
 | Bereich | Aufgaben |

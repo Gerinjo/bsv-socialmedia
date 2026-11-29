@@ -2,6 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { paginateEditorial } from '../src/stadium-magazine/editorial-layout.mjs';
 const measure = page => (page.continuation ? 40 : 160) + page.blocks.reduce((height, block) => height + (block.type === 'paragraph' ? block.text.length : 1700), 0);
+test('candidate layouts reuse measurements of unchanged sports pages and free-space masks', () => {
+  const calls=new Map(),maskCalls=new Map();
+  const measureSports=page=>{calls.set(page.id,(calls.get(page.id)||0)+1);return 600;};
+  measureSports.contentMask=page=>{maskCalls.set(page.id,(maskCalls.get(page.id)||0)+1);return 0b111111;};
+  const articles=Array.from({length:14},(_,i)=>({id:'sports-'+i,blocks:[{type:'sports-overview',text:'Complete table '+i}]}));
+  const pages=paginateEditorial(articles,[{id:'ad',format:'1/2'}],measureSports);
+  assert.equal(calls.size,14);
+  assert.ok([...calls.values()].every(count=>count===1));
+  assert.ok([...maskCalls.values()].every(count=>count===1));
+  assert.deepEqual(pages.filter(page=>!page.advertising).map(page=>page.blocks),articles.map(article=>article.blocks));
+});
 test('layout preserves prose and bookings while packing up to three ads per page', () => {
   const body = 'Ein ausführlicher Bericht über unser Vereinsleben. '.repeat(110);
   const ads = ['1/2','1/3','1/6','1/4','1'].map((format, id) => ({id:String(id),format}));

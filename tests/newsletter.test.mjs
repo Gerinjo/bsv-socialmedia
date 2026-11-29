@@ -27,6 +27,80 @@ test('newsletter distinguishes preview from export and rejects wrong issue type'
   assert.throws(() => renderEditorialNewsletter({...snapshot,articles:[]}, template, {preview:false}), /freigeben/);
   assert.throws(() => renderEditorialNewsletter({...snapshot,kind:'stadium'}, template), /Newsletter-Ausgabe/);
 });
+test('announcements follow the greeting with helper links in every format and no substitute pictures', async () => {
+  const {load} = await import('cheerio');
+  const {renderNewsletterReader} = await import('../src/newsletter.mjs');
+  const issue = {...snapshot,articles:[
+    {id:'news',title:'Vereinsnachricht',body:'Neuigkeiten.',status:'ready'},
+    {id:'greeting',kind:'board',title:'Grußwort',body:'Herzlich willkommen!',status:'ready'},
+    {id:'end',title:'Abschluss',body:'Bis bald.',status:'ready'},
+  ]};
+  for (const mail of [renderEditorialNewsletter(issue,template),renderEditorialNewsletter(issue,template,{preview:false}),{html:renderNewsletterReader(issue,template)}]) {
+    const $ = load(mail.html);
+    assert.equal($('[data-newsletter-announcements]').length,1);
+    assert.equal($('#artikel-greeting').parent().next().find('[data-newsletter-announcements]').length,1);
+    assert.equal($('[data-newsletter-announcements] img').length,0);
+    assert.equal($('[data-newsletter-helpers] a').attr('href'),'https://linktr.ee/bsvnevents');
+    if (mail.text) {
+      assert.ok(mail.text.indexOf('Herzlich willkommen!') < mail.text.indexOf('TERMINE IM BLICK'));
+      assert.ok(mail.text.indexOf('TERMINE IM BLICK') < mail.text.indexOf('Bis bald.'));
+      assert.ok(mail.text.includes('https://linktr.ee/bsvnevents'));
+    }
+  }
+  for (const articles of [[],snapshot.articles]) {
+    assert.match(renderEditorialNewsletter({...snapshot,articles},template).html,/data-newsletter-announcements/);
+  }
+});
+test('announcements sort future selected events and retain pictures, date, time, location and reader links', async () => {
+  const {load} = await import('cheerio');
+  const event = (id,date,time='') => ({id,title:id,kind:'event',body:'Programm.',status:'ready',event:{date,time,location:'Sportplatz & Halle'}});
+  const issue = {...snapshot,id:'issue',version:3,newsletter_settings:{eventForecastWeeks:8},articles:[
+    {...snapshot.articles[0],id:'greeting',title:'Hallo Nordstern-Familie!'},
+    event('Später','2026-11-01'),event('Vergangen','2026-09-30'),event('Früher','2026-10-01','14:00'),event('Ungültig','2026-02-30'),
+  ]};
+  issue.articles[3].galleries = [{images:[{photo_url:'https://bsvnordstern.de/images/fest.jpg',alt:'Unser Fest'}]}];
+  const mail = renderEditorialNewsletter(issue,template,{preview:false});
+  const $ = load(mail.html), block = $('[data-newsletter-announcements]');
+  assert.ok(block.text().indexOf('Früher') < block.text().indexOf('Später'));
+  assert.doesNotMatch(block.text(),/Vergangen|Ungültig/);
+  assert.ok(block.text().includes('01.10.2026 · 14:00 Uhr · Sportplatz & Halle'));
+  assert.equal(block.find('img').length,1);
+  assert.equal(block.find('img').first().attr('src'),'https://bsvnordstern.de/images/fest.jpg');
+  assert.equal(block.find('img').first().attr('width'),'56');
+  assert.equal(block.find('[data-newsletter-event]').first().find('.newsletter-event-copy').next().find('img').length,1);
+  assert.equal(block.find('[data-newsletter-event]').last().find('td').length,1);
+  assert.equal(block.find('.newsletter-event-copy a').first().attr('href'),'https://suite.bsvnordstern.de/newsletter/issue?version=3#artikel-Fr%C3%BCher');
+  assert.equal($('#artikel-Früher img').length,0);
+  assert.ok(mail.text.includes('01.10.2026 · 14:00 Uhr · Sportplatz & Halle'));
+  const preview = load(renderEditorialNewsletter(issue,template,{readerUrl:'blob:local-reader'}).html);
+  assert.equal(preview('[data-newsletter-announcements] .newsletter-event-copy a').first().attr('href'),'blob:local-reader#artikel-Fr%C3%BCher');
+});
+test('homepage calendar events and editorial sports events have separate labelled groups in every format', async () => {
+  const {load} = await import('cheerio');
+  const {renderNewsletterReader} = await import('../src/newsletter.mjs');
+  const issue = {...snapshot,newsletter_calendar:{complete:true,events:[
+    {title:'Vereinssitzung',date:'2026-10-05',time:'19:00',location:'Clubheim',description:'Wir planen gemeinsam.',url:'https://bsvnordstern.de/verein/termine/'},
+    {title:'Alte Sitzung',date:'2026-09-30'},
+  ]},articles:[...snapshot.articles,{id:'sport',kind:'event',title:'Sportfest',body:'Ein Tag voller Sport.',status:'ready',event:{date:'2026-10-06'}}]};
+  for (const mail of [renderEditorialNewsletter(issue,template),renderEditorialNewsletter(issue,template,{preview:false}),{html:renderNewsletterReader(issue,template)}]) {
+    const $ = load(mail.html), club=$('[data-newsletter-club-events]'), sport=$('[data-newsletter-sport-events]');
+    assert.match(club.text(),/Vereinsveranstaltungen.*Vereinssitzung/);
+    assert.doesNotMatch(club.text(),/Sportfest|Alte Sitzung/);
+    assert.match(sport.text(),/Sportevents.*Sportfest/);
+    assert.doesNotMatch(sport.text(),/Vereinssitzung/);
+    assert.equal(club.find('img, .newsletter-event-image-cell').length,0);
+    if(mail.text) assert.match(mail.text,/VEREINSVERANSTALTUNGEN[\s\S]*Vereinssitzung[\s\S]*SPORTEVENTS[\s\S]*Sportfest/);
+  }
+});
+test('selected magazine events preserve their frozen dates for newsletter announcements', () => {
+  const article={id:'event',kind:'event',title:'Vereinsfest',body:'Einladung',status:'ready',event:{date:'2026-10-15',time:'15:00',location:'BSV'}};
+  const source=newsletterSource({...publication,snapshot:{...publication.snapshot,articles:[article]}});
+  const selection=newsletterSelection(source,['event']);
+  article.event.date='2020-01-01';
+  assert.equal(selection.articles[0].event.date,'2026-10-15');
+  const mail=renderEditorialNewsletter({...snapshot,articles:[],newsletter_selection:selection},template,{preview:false});
+  assert.match(mail.html,/15\.10\.2026 · 15:00 Uhr · BSV/);
+});
 test('untrusted editorial text and titles stay text in newsletter HTML', () => {
   const hostile = {...snapshot,title:'<script>alert(1)</script>',articles:[{title:'<img src=x onerror=alert(1)>',body:'<script>alert(1)</script>\n\njavascript:alert(1)',status:'ready'}]};
   const result = renderEditorialNewsletter(hostile, template, {preview:false});

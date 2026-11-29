@@ -40,7 +40,9 @@ export async function syncResourceMatches(db,actor,{parseFont,fetcher=fetch}={})
  }catch(error){warnings.push(team.name+': '+error.message);await resourceRpc(db,actor,{action:'_sync_state',teamId:team.id,error:error.message});}}};
  await Promise.all([worker(),worker(),worker()]);return {fetched,warnings};
 }
-export async function resourceRoute(db,actor,{resource,query,coordinates},{fetcher=fetch,geocoder='https://photon.komoot.io/api/',router='https://routing.openstreetmap.de/routed-car/route/v1/driving/'}={}){
+// The komoot demo rejects requests carrying Supabase's mandatory runtime User-Agent.
+// This Photon instance serves DE/AT/CH/LI and accepts the unchanged server identity.
+export async function resourceRoute(db,actor,{resource,query,coordinates},{fetcher=fetch,geocoder='https://photon.dresel.systems/api',router='https://routing.openstreetmap.de/routed-car/route/v1/driving/'}={}){
  query=String(query||'').trim();if(query.length<4||query.length>400)throw new Error('Bitte den Spielort mit Straße und Ort eingeben.');
  if(coordinates&&(!Array.isArray(coordinates)||coordinates.length!==2||!coordinates.every(Number.isFinite)||Math.abs(coordinates[0])>180||Math.abs(coordinates[1])>90))throw new Error('Ungültige Spielortkoordinaten.');
  const key=[resource.id,...resource.coordinates,query.toLocaleLowerCase('de'),...(coordinates||[])].join('|');
@@ -49,7 +51,7 @@ export async function resourceRoute(db,actor,{resource,query,coordinates},{fetch
  if(!coordinates){
   await resourceRpc(db,actor,{action:'_provider',provider:'geocoding'});
   const url=new URL(geocoder);url.search=new URLSearchParams({q:query,limit:'3',lang:'de',lat:String(resource.coordinates[1]),lon:String(resource.coordinates[0])}).toString();
-  const response=await fetcher(url,{headers,signal:AbortSignal.timeout(12000)});if(!response.ok)throw new Error('Die Spielortsuche ist vorübergehend nicht verfügbar.');
+  const response=await fetcher(url,{headers,signal:AbortSignal.timeout(12000)});if(!response.ok){await response.body?.cancel();throw Object.assign(new Error(`Die Spielortsuche ist vorübergehend nicht verfügbar (HTTP ${response.status}).`),{status:503});}
   const result=await response.json();const candidates=(result.features||[]).filter(feature=>feature.geometry?.type==='Point').map(feature=>({coordinates:feature.geometry.coordinates,label:[feature.properties.name,[feature.properties.street,feature.properties.housenumber].filter(Boolean).join(' '),[feature.properties.postcode,feature.properties.city||feature.properties.town||feature.properties.village].filter(Boolean).join(' '),feature.properties.country].filter(Boolean).join(', ')}));
   if(!candidates.length)throw new Error('Spielort nicht gefunden. Bitte eine genauere Adresse eingeben.');
   await resourceRpc(db,actor,{action:'_route_put',key,route:{candidates}});return {candidates};

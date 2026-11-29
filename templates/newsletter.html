@@ -11,6 +11,10 @@
       body { margin: 0; padding: 0; }
       table { border-collapse: collapse; }
       a { text-underline-offset: 3px; }
+      @media only screen and (max-width:480px) {
+        .newsletter-event-image-cell { width:52px !important; padding:8px 0 8px 12px !important; }
+        .newsletter-event-image-cell img { width:40px !important; max-height:48px !important; object-fit:contain; }
+      }
       .newsletter-shell { overflow-wrap:anywhere; }
       @media screen and (max-width: 620px) {
         .outer { padding: 12px 8px !important; }

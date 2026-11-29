@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {load} from 'cheerio';
+import {newsletterEventCategory,newsletterEventPlan,newsletterDefaults,normalizeNewsletterSettings,renderEditorialNewsletter,renderNewsletterReader} from '../src/newsletter.mjs';
+import {normalizeEditorialEvent,editorialPublicSnapshot} from '../src/editorial-publication.mjs';
+const template=await readFile(new URL('../templates/newsletter.html',import.meta.url),'utf8');
+
+test('event categories follow the occasion rather than the feed, with an explicit editorial override',()=>{
+  for (const [title,source,category] of [
+    ['Mitgliederversammlung','Jugendevents','club'],['Jahreshauptversammlung','editorial','club'],
+    ['Flohmarkt für Sportsachen','Jugendevents','flea'],['Kinderkleiderbörse','editorial','flea'],
+    ['Bodensee Indoor Girls Cup 2027','Meetings','sport'],['Hallenbezirksmeisterschaft SBFV','Meetings','sport'],
+  ]) assert.equal(newsletterEventCategory({title,source}),category);
+  assert.equal(newsletterEventCategory({title:'Cup-Planung',category:'club'}),'club');
+});
+
+test('forecast covers exactly the chosen number of calendar weeks including ongoing events, independently of DST',()=>{
+  const events=[
+    {title:'Läuft schon',date:'2026-10-23',end_date:'2026-10-25'},
+    {title:'Erster Tag',date:'2026-10-24'},{title:'Letzter Tag',date:'2026-11-20'},
+    {title:'Erst in Woche fünf',date:'2026-11-21'},{title:'Zu spät',date:'2026-12-19'},
+    {title:'Vergangen',date:'2026-10-22'},{title:'Ungültig',date:'2026-02-30'},
+  ];
+  const plan=newsletterEventPlan(events,'2026-10-24',{eventForecastWeeks:4,eventLimit:10});
+  assert.equal(plan.until,'2026-11-20');
+  assert.deepEqual(plan.events.map(event=>event.title),['Läuft schon','Erster Tag','Letzter Tag']);
+  const eight=newsletterEventPlan(events,'2026-10-24',{eventForecastWeeks:8,eventLimit:10});
+  assert.equal(eight.until,'2026-12-18');
+  assert.ok(eight.events.some(event=>event.title==='Erst in Woche fünf'));
+  assert.ok(!eight.events.some(event=>event.title==='Zu spät'));
+});
+
+test('Girls Cup days and source duplicates become one event with the selected picture and article link',()=>{
+  const events=[
+    {title:'Bodensee Indoor Girls Cup 2027 – E- und D-Juniorinnen',date:'2027-02-20',source:'Jugendevents',url:'https://bsvnordstern.de/verein/termine/'},
+    {title:'Bodensee Indoor Girls Cup 2027 – C- und B-Juniorinnen',date:'2027-02-21',source:'Jugendevents'},
+    {title:'Bodensee Indoor Girls Cup 2027 – E- und D-Juniorinnen',date:'2027-02-20',source:'editorial',url:'#artikel-cup',image:{photo_url:'https://bsvnordstern.de/cup.jpg'}},
+    {title:'Training',date:'2027-02-22',category:'sport'},{title:'Training',date:'2027-02-23',category:'sport'},
+  ];
+  const original=structuredClone(events);
+  const plan=newsletterEventPlan(events,'2027-02-01',{eventLimit:1});
+  assert.equal(plan.events.length,1);
+  assert.equal(plan.total,3);
+  assert.equal(plan.events[0].title,'Bodensee Indoor Girls Cup 2027');
+  assert.equal(plan.events[0].date,'2027-02-20');
+  assert.equal(plan.events[0].end_date,'2027-02-21');
+  assert.equal(plan.events[0].image.photo_url,'https://bsvnordstern.de/cup.jpg');
+  assert.equal(plan.events[0].url,'#artikel-cup');
+  assert.deepEqual(events,original);
+});
+
+test('the overall count takes the earliest events across categories, without merging recurring markets or separate venues',()=>{
+  const events=[
+    {title:'Fußballcup',date:'2027-02-04'},
+    {title:'Flohmarkt',date:'2027-02-02',location:'Halle'},
+    {title:'Flohmarkt',date:'2027-02-03',location:'Halle'},
+    {title:'Vorstandssitzung',date:'2027-02-01'},
+    {title:'Fußballcup',date:'2027-02-04',location:'Andere Stadt'},
+  ];
+  assert.deepEqual(newsletterEventPlan(events,'2027-02-01',{eventLimit:2}).events.map(event=>event.title),['Vorstandssitzung','Flohmarkt']);
+  const separated=newsletterEventPlan([{title:'Cup',date:'2027-02-04',location:'Halle A'},{title:'Cup',date:'2027-02-04',location:'Halle B'}],'2027-02-01');
+  assert.equal(separated.events.length,2);
+  assert.equal(newsletterEventPlan([{title:'Hallencup – Konstanz',date:'2027-02-04'},{title:'Hallencup – Singen',date:'2027-02-05'}],'2027-02-01').events.length,2);
+});
+
+test('forecast and count defaults support old editions and reject invalid UI/API settings',()=>{
+  const settings=newsletterDefaults({title:'Ausgabe'});
+  assert.equal(normalizeNewsletterSettings(settings).eventForecastWeeks,4);
+  assert.equal(normalizeNewsletterSettings(settings).eventLimit,4);
+  for (const field of ['eventForecastWeeks','eventLimit']) {
+    for (const value of [0,-1,1.5,'4',NaN,13]) assert.throws(()=>normalizeNewsletterSettings({...settings,[field]:value}));
+  }
+  assert.equal(normalizeNewsletterSettings({...settings,eventForecastWeeks:8,eventLimit:3}).eventForecastWeeks,8);
+});
+
+test('explicit multiday dates and category survive event normalization and snapshots',()=>{
+  const event=normalizeEditorialEvent({title:'Vereinswochenende',description:'Gemeinsam feiern',date:'2027-02-20',end_date:'2027-02-21',category:'club'});
+  const snapshot=editorialPublicSnapshot({kind:'newsletter'},[{id:'event',title:event.title,body:event.description,kind:'event',status:'ready',event_snapshot:event}]);
+  assert.equal(snapshot.articles[0].event.end_date,'2027-02-21');
+  assert.equal(snapshot.articles[0].event.category,'club');
+  for(const patch of [{end_date:'2027-02-19'},{end_date:'2027-02-30'},{category:'invalid'}]) assert.throws(()=>normalizeEditorialEvent({...event,...patch}));
+});
+
+test('mail has one compact insertion with merged days and category rows; event details stay in the full reader',()=>{
+  const issue={kind:'newsletter',title:'Februar',publishes_on:'2027-02-01',newsletter_calendar:{events:[
+    {title:'Mitgliederversammlung',date:'2027-02-02',source:'Meetings'},
+    {title:'Flohmarkt',date:'2027-02-03',source:'Jugendevents'},
+    {title:'Bodensee Indoor Girls Cup 2027 – E- und D-Juniorinnen',date:'2027-02-20',source:'Jugendevents'},
+    {title:'Bodensee Indoor Girls Cup 2027 – C- und B-Juniorinnen',date:'2027-02-21',source:'Jugendevents'},
+  ]},articles:[
+    {id:'hello',kind:'board',title:'Grußwort',body:'Herzlich willkommen!',status:'ready'},
+    {id:'cup',kind:'event',title:'Bodensee Indoor Girls Cup 2027 – E- und D-Juniorinnen',event:{date:'2027-02-20'},body:'Ausführlicher Turnierbericht zum Weiterlesen.',status:'ready'},
+    {id:'later',kind:'event',title:'Außerhalb des Ausblicks',event:{date:'2027-04-01'},body:'Dieser Text darf nicht in die E-Mail gelangen.',status:'ready'},
+    {id:'news',kind:'free',title:'Vereinsgeschichte',body:'Danach geht es mit den Geschichten weiter.',status:'ready'},
+  ]};
+  const mail=renderEditorialNewsletter(issue,template,{preview:false});
+  const $=load(mail.html),block=$('[data-newsletter-announcements]');
+  assert.equal(block.find('[data-newsletter-event]').length,3);
+  for(const group of ['club','flea','sport']) assert.equal(block.find(`[data-newsletter-${group}-events]`).length,1);
+  assert.ok(block.text().includes('20.–21.02.2027'));
+  assert.equal(block.text().split('Bodensee Indoor Girls Cup 2027').length-1,1);
+  assert.equal(block.find('h2,h3').length,0);
+  assert.equal($('#artikel-hello').parent().next().next().find('#artikel-news').length,1);
+  for(const output of [mail.html,mail.text]) assert.doesNotMatch(output,/Ausführlicher Turnierbericht|Außerhalb des Ausblicks|Dieser Text darf nicht/);
+  const reader=renderNewsletterReader(issue,template);
+  assert.ok(reader.includes('Ausführlicher Turnierbericht zum Weiterlesen.'));
+  const eventsOnly=renderEditorialNewsletter({...issue,newsletter_calendar:{events:[]},articles:[issue.articles[2]]},template,{preview:false});
+  assert.doesNotMatch(eventsOnly.html+eventsOnly.text+eventsOnly.preheader,/Außerhalb des Ausblicks|Dieser Text darf nicht/);
+});

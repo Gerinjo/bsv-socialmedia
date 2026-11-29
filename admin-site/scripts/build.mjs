@@ -40,6 +40,7 @@ for (const name of await readdir(resolve(adminDir, 'assets/portraits'))) {
 for (const size of [192,512]) cashbookAssets[`/kassenbuch/icon-${size}.png`] = {type:'image/png',base64:true,body:(await readFile(resolve(adminDir,`assets/cashbook-icon-${size}.png`))).toString('base64')};
 let html = await readFile(resolve(adminDir, 'admin-page.html'), 'utf8');
 for (const [placeholder, source] of [
+  ['__SUITE_NAVIGATION_MODEL__', await readFile(resolve(repoDir, 'src/suite-navigation.mjs'), 'utf8')],
   ['__BSV_LOGO_DATA_URL__', `data:image/png;base64,${logo.toString('base64')}`],
   ['__SUITE_LOGO_DATA_URL__', `data:image/svg+xml;base64,${suiteLogo.toString('base64')}`],
   ['__SUITE_WORDMARK_DATA_URL__', `data:image/svg+xml;base64,${suiteWordmark.toString('base64')}`],
@@ -146,8 +147,6 @@ export default {
     if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
     const path = new URL(request.url).pathname;
     if(path==='/suite-brand.json'){try{const result=await fetch('https://maejihwjzxkmthjavgnx.supabase.co/rest/v1/social_brand_settings?select=color_scheme,theme_key,updated_at&id=eq.true',{headers:{apikey:'sb_publishable_a3DnmtbBycRR4mWV4Jmz-w_RJobGli9'},signal:AbortSignal.timeout(5000)});if(!result.ok)throw new Error('Brand unavailable');const rows=await result.json();return Response.json(rows[0]||{},{headers:{'cache-control':'public,max-age=60'}})}catch{return Response.json({},{status:503})}}
-    if (path === '/hallentraining' || path === '/hallentraining/') return Response.redirect(new URL('/?area=hall_training',request.url),302);
-    if (path === '/kassenbuch' || path === '/kassenbuch/') return Response.redirect(new URL('/?area=cashbook',request.url),302);
     const asset = cashbookAssets[path];
     if (asset) return new Response(asset.base64 ? Uint8Array.from(atob(asset.body),char=>char.charCodeAt(0)) : asset.body,{headers:{'content-type':asset.type,'cache-control':path.endsWith('.png')?'public, max-age=86400':'no-cache','x-content-type-options':'nosniff',...(asset.cors?{'access-control-allow-origin':'*'}:{})}});
     if (new URL(request.url).pathname === '/newsletter/abmelden') return new Response(unsubscribeHtml,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src about:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});

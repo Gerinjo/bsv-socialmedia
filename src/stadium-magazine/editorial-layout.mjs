@@ -3,6 +3,19 @@ import { packAdvertisements } from './ad-layout.mjs';
 // Compare several text densities against the entire advertising inventory.
 // Short articles share sheets; long paragraphs continue without losing text.
 export function paginateEditorial(articles, ads, measure) {
+  // Candidate layouts revisit the same sports pages and text fragments.
+  // Measure each distinct page once instead of repeatedly forcing DOM layout.
+  const measureContent = measure, heights = new Map(), masks = new Map();
+  measure = page => {
+    const key = JSON.stringify(page);
+    if (!heights.has(key)) heights.set(key, measureContent(page));
+    return heights.get(key);
+  };
+  if (measureContent.contentMask) measure.contentMask = page => {
+    const key = JSON.stringify(page);
+    if (!masks.has(key)) masks.set(key, measureContent.contentMask(page));
+    return masks.get(key);
+  };
   const pageHeight = 1040 * 841.89 / 595.276;
   const sources = articles.filter(article => article.blocks.length);
   function flow(targetRows, maxSections = Infinity) {

@@ -423,7 +423,7 @@ Deno.test('a Groq rate limit leaves the saved input in place without a second wr
 
 Deno.test('newsletter settings are kind-checked, validated and saved with optimistic concurrency', async () => {
   const issue={id:'newsletter',kind:'newsletter',version:5,title:'Herbstpost'};
-  const settings={...newsletterDefaults(issue),name:'Sternenpost',number:'02'};
+  const settings={...newsletterDefaults(issue),name:'Sternenpost',number:'02',eventForecastWeeks:8,eventLimit:3};
   const request={action:'editorial_save_newsletter_settings',issueId:issue.id,version:5,settings};
   const saved={...issue,version:6,newsletter_settings:settings};
   const result=database([issue,saved]);
@@ -491,18 +491,27 @@ Deno.test('newsletter draft previews stay private and public portrait copies req
  const photo={name:'Anna',role:'Vorstand',photo_path:'issue/frozen.png'};
  const draft={kind:'newsletter',articles:[{title:'Beitrag',body:'Unser Text',status:'review',people:[photo]}]};
  const request={action:'editorial_preview_issue',issueId:'issue',version:1,forExport:true};
- const setup=(snapshot:any)=>database([{id:'issue',kind:'newsletter',version:1,advertising:{newsletterSponsors:{general:[],youth:[]}}},[],{}, {version:2},snapshot]);
+ const calendar={sourceUrl:'https://bsvnordstern.de/verein/termine/',complete:true,events:[]};
+ const setup=(snapshot:any)=>database([{id:'issue',kind:'newsletter',version:1,newsletter_calendar:calendar,advertising:{newsletterSponsors:{general:[],youth:[]}}},[],{}, {version:2},snapshot]);
  let copies=0,signs=0;
  const storage={from:(bucket:string)=>({copy:async()=>{copies++;return {error:null};},getPublicUrl:()=>({data:{publicUrl:'https://example.org/public/frozen.png'}}),createSignedUrl:async()=>{signs++;return {data:{signedUrl:'https://example.org/sign/frozen.png?token=private'},error:null};}})};
  const blocked=setup(draft);(blocked.db as any).storage=storage;
  await assert.rejects(()=>handleEditorial(blocked.db,'actor',request),/alle Newsletter-Beiträge/);
  assert.equal(copies,0);
  const preview=setup(draft);(preview.db as any).storage=storage;
- const privatePreview=await handleEditorial(preview.db,'actor',{...request,forExport:false});
+ const oldFetch=globalThis.fetch;
+ let privatePreview:any;
+ try {
+  globalThis.fetch=async()=>new Response('<main><div class="calendar-content"><div class="empty">Momentan sind keine kommenden Termine eingetragen.</div></div></main>');
+  privatePreview=await handleEditorial(preview.db,'actor',{...request,forExport:false});
+ } finally {globalThis.fetch=oldFetch;}
  assert.equal(copies,0);assert.equal(signs,1);assert.ok(privatePreview.snapshot.articles[0].people[0].photo_url.includes('token=private'));
  const ready=setup({...draft,articles:[{...draft.articles[0],status:'ready'}]});(ready.db as any).storage=storage;
  const exported=await handleEditorial(ready.db,'actor',request);
  assert.equal(copies,1);assert.equal(exported.snapshot.articles[0].people[0].photo_url,'https://example.org/public/frozen.png');
+ assert.deepEqual(ready.calls.find(call=>call.update?.newsletter_calendar).update.newsletter_calendar,calendar);
+ const missing=database([{id:'issue',kind:'newsletter',version:1},[],{}]);
+ await assert.rejects(()=>handleEditorial(missing.db,'actor',request),/Vorschau mit den Vereinsterminen/);
 });
 
 Deno.test('newsletter dispatch validates the exact confirmation before any database change',async()=>{

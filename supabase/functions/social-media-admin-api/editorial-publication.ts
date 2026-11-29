@@ -1,4 +1,6 @@
 import {prepareNewsletterSponsors} from '../_shared/newsletter-sponsors.ts';
+import {load as loadCalendarHtml} from 'npm:cheerio@1.2.0';
+import {loadNewsletterCalendar} from '../../../src/newsletter-calendar.mjs';
 import {withEditorialContacts} from '../_shared/editorial-contacts.ts';
 import { withEditorialTeamPhotos } from '../_shared/editorial-team-photo.ts';
 import { withEditorialGalleries, withArticleGalleries } from '../_shared/editorial-galleries.ts';
@@ -206,7 +208,12 @@ export async function handleEditorialPublication(
       }
       version = saved.version;
     } else {
-      const saved = await row(db.from('editorial_issues').update({brand_settings:brand,advertising:await prepareNewsletterSponsors(db,issue)}).eq('id',issue.id).eq('version',version).select().maybeSingle());
+      // Refresh only during preview. Exports and deliveries retain the reviewed
+      // calendar in the same immutable issue snapshot as all other content.
+      if (body.forExport === true && !issue.newsletter_calendar) throw new Error('Bitte zuerst die aktuelle E-Mail-Vorschau mit den Vereinsterminen öffnen.');
+      const newsletter_calendar = body.forExport === true
+        ? issue.newsletter_calendar : await loadNewsletterCalendar({load:loadCalendarHtml});
+      const saved = await row(db.from('editorial_issues').update({brand_settings:brand,newsletter_calendar,advertising:await prepareNewsletterSponsors(db,issue)}).eq('id',issue.id).eq('version',version).select().maybeSingle());
       if (!saved) throw new Error('Die Ausgabe wurde geändert. Bitte erneut öffnen.');
       version = saved.version;
     }

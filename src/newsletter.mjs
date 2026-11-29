@@ -8,7 +8,7 @@ export function newsletterDefaults(issue) {
     name: 'NORDSTERN POST', number: '', headline: issue.title,
     kicker: 'GEMEINSAM. STARK. SEIT 1956.',
     intro: 'Neuigkeiten, Menschen und Geschichten aus dem BSV Nordstern Radolfzell.',
-    subject: '', preheader: '', maxWords: 120,
+    subject: '', preheader: '', maxWords: 120, eventForecastWeeks: 4, eventLimit: 4,
     showName: true, showNumber: true, showDate: true,
     showHeadline: true, showKicker: true, showIntro: true,
     ...issue.newsletter_settings,
@@ -27,6 +27,10 @@ export function normalizeNewsletterSettings(value) {
   }
   settings.maxWords = value.maxWords ?? 120;
   if (!Number.isInteger(settings.maxWords) || settings.maxWords < 20 || settings.maxWords > 500) throw new Error('Bitte ein Wortlimit zwischen 20 und 500 eingeben.');
+  settings.eventForecastWeeks = value.eventForecastWeeks ?? 4;
+  settings.eventLimit = value.eventLimit ?? 4;
+  if (!Number.isInteger(settings.eventForecastWeeks) || settings.eventForecastWeeks < 1 || settings.eventForecastWeeks > 12) throw new Error('Bitte einen Terminausblick zwischen 1 und 12 Wochen eingeben.');
+  if (!Number.isInteger(settings.eventLimit) || settings.eventLimit < 1 || settings.eventLimit > 10) throw new Error('Bitte eine Terminanzahl zwischen 1 und 10 eingeben.');
   if (settings.showName && !settings.name) throw new Error('Bitte einen Newsletter-Namen eingeben oder die Anzeige ausschalten.');
   return settings;
 }
@@ -67,7 +71,7 @@ export function newsletterSource(publication, {full = false} = {}) {
     issue_id: publication.issue_id, issue_version: publication.issue_version,
     title: snapshot.title, published_at: publication.published_at,
     articles: (snapshot.articles || []).filter(article => article.status === 'ready' && article.body?.trim()).map(article => ({
-      id: article.id, kind: article.kind, department_group: article.department_group, team_slug: article.team_slug, title: article.title, author: article.author || '', ...(full ? {body:article.body} : {}), excerpt: newsletterExcerpt(article.body),
+      id: article.id, kind: article.kind, department_group: article.department_group, team_slug: article.team_slug, title: article.title, author: article.author || '', ...(article.event ? {event:structuredClone(article.event)} : {}), ...(full ? {body:article.body} : {}), excerpt: newsletterExcerpt(article.body),
       images: (article.galleries || []).flatMap(group => group.images || []).filter(durableNewsletterPhoto).map(image => ({photo_url:image.photo_url,alt:image.alt || article.title})),
       people: (article.people || []).filter(durableNewsletterPhoto).map(person => ({name:person.name,role:person.role,photo_url:person.photo_url})),
     })),
@@ -80,6 +84,59 @@ export function newsletterSelection(source, articleIds) {
 }
 export function newsletterArticleUrl(selection, article, origin = 'https://suite.bsvnordstern.de') {
   return `${origin}/stadionheft/${encodeURIComponent(selection.issue_id)}?version=${encodeURIComponent(selection.issue_version)}#artikel/${encodeURIComponent(article.id)}`;
+}
+
+export function newsletterEventCategory(event) {
+  if (['club','flea','sport'].includes(event.category)) return event.category;
+  const title = String(event.title || '');
+  if (/flohmarkt|trödel|basar|kleider(?:markt|börse)|tauschbörse/i.test(title)) return 'flea';
+  if (/versammlung|sitzung|vereinsrat|vorstands|\bjhv\b/i.test(title)) return 'club';
+  if (/cup|turnier|meisterschaft|fu[ßs]s?ball|futsal|bambini|sport(?:fest|tag|event)|\bcamp\b/i.test(title)) return 'sport';
+  return /jugend|youth|spieltag|sport|editorial/i.test(`${event.sourceId || ''} ${event.source || ''}`) ? 'sport' : 'club';
+}
+
+// Combine source duplicates and adjacent days before applying the time window
+// and the total limit. The saved issue date makes archived editions repeatable.
+export function newsletterEventPlan(events, publishesOn, {eventForecastWeeks = 4,eventLimit = 4} = {}) {
+  const validDate = date => /^\d{4}-\d{2}-\d{2}$/.test(date || '') && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10) === date;
+  if (!validDate(publishesOn)) throw new Error('Bitte das Erscheinungsdatum für den Terminausblick prüfen.');
+  const addDays = (date,days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0,10);
+  const until = addDays(publishesOn,eventForecastWeeks * 7 - 1);
+  const canonicalTitle = title => {
+    const parts = String(title).split(/\s+[–—]\s+/);
+    return parts.length > 1 && /junior|bambini|\bu\d|\b[a-g]-|tag\s*[12]/i.test(parts.slice(1).join(' ')) ? parts[0].trim() : String(title);
+  };
+  const key = title => String(title).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  const grouped = [];
+  const sorted = events.filter(event => event.title && validDate(event.date))
+    .map(event => ({...event,category:newsletterEventCategory(event),explicitCategory:['club','flea','sport'].includes(event.category),end_date:validDate(event.end_date) && event.end_date >= event.date ? event.end_date : event.date}))
+    .sort((a,b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
+  for (const event of sorted) {
+    // A sporting event may use age-group subtitles on its separate day entries.
+    // Meetings and markets on neighbouring days remain separate appointments.
+    const base = event.category === 'sport' && /cup|turnier|camp/i.test(event.title) ? canonicalTitle(event.title) : event.title;
+    const previous = grouped.find(candidate => candidate.key === key(base) &&
+      (!candidate.location || !event.location || key(candidate.location) === key(event.location)) &&
+      (event.date <= candidate.end_date && event.end_date >= candidate.date && (!event.time || !candidate.time || event.time === candidate.time) ||
+        candidate.category === event.category && event.category === 'sport' && /cup|turnier|camp|sporttage/i.test(base) && event.date === addDays(candidate.end_date,1)));
+    if (!previous) {
+      grouped.push({...event,key:key(base)});
+      continue;
+    }
+    if (previous.date !== event.date && previous.title !== event.title) previous.title = base;
+    const differentTimes = previous.date !== event.date && previous.time && event.time && previous.time !== event.time;
+    if (event.explicitCategory) previous.category = event.category;
+    previous.end_date = previous.end_date > event.end_date ? previous.end_date : event.end_date;
+    previous.image ||= event.image;
+    previous.location ||= event.location;
+    previous.time ||= event.time;
+    if (differentTimes) previous.time = '';
+    previous.draft ||= event.draft;
+    // Prefer an explicitly selected article as the destination for more details.
+    if (event.source === 'editorial') previous.url = event.url;
+  }
+  const inWindow = grouped.filter(event => event.date <= until && event.end_date >= publishesOn);
+  return {from:publishesOn,until,events:inWindow.slice(0,eventLimit).map(({key:_key,explicitCategory:_explicit,...event}) => event),total:inWindow.length};
 }
 
 // The mail shell is derived from the Nordstern Post website edition.
@@ -103,7 +160,7 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const month = new Date(`${snapshot.publishes_on}T12:00:00Z`).toLocaleDateString('de-DE', {month:'long',year:'numeric', timeZone:'Europe/Berlin'});
   const settings = normalizeNewsletterSettings(newsletterDefaults(snapshot));
   const title = settings.subject || snapshot.title;
-  const preheader = settings.preheader || articles.find(article => article.body?.trim())?.body.trim().replace(/\s+/g, ' ').slice(0, 160) || imported[0]?.excerpt.slice(0, 160) || settings.intro;
+  const preheader = settings.preheader || articles.find(article => article.kind !== 'event' && article.body?.trim())?.body.trim().replace(/\s+/g, ' ').slice(0, 160) || imported.find(article => article.kind !== 'event')?.excerpt.slice(0, 160) || settings.intro;
   const edition = [settings.showNumber && settings.number ? `Ausgabe ${settings.number}` : '', settings.showDate ? month : ''].filter(Boolean).join(' · ');
   const text = [settings.showName ? `✦ ${settings.name}` : '', edition,
     settings.showKicker ? settings.kicker : '', settings.showHeadline ? settings.headline : '', settings.showIntro ? settings.intro : ''].filter(Boolean);
@@ -124,9 +181,59 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   };
   const rows = [];
   const combined = [...articles.map(article => ({...article, imported:false})), ...imported.map(article => ({...article, imported:true}))];
+  const articleUrl = (article, index) => {
+    const id = article.id || `beitrag-${index + 1}`;
+    return readerUrl ? `${readerUrl}#artikel-${encodeURIComponent(id)}` : snapshot.id ? newsletterReaderUrl(snapshot,id,stadiumOrigin) : article.imported ? newsletterArticleUrl(selection,article,stadiumOrigin) : '#artikel-' + encodeURIComponent(id);
+  };
+  // Keep announcements beside the greeting, independent of sponsor placement.
+  const bodyArticles = full ? combined : combined.filter(article => article.kind !== 'event');
+  const greetingIndex = bodyArticles.findIndex(article => article.kind === 'board' || /gru[ßs]s?wort|begrüßung|^hallo\b|^willkommen\b/i.test(article.title || ''));
+  const announcementsAfter = greetingIndex < 0 ? 0 : greetingIndex;
+  const renderAnnouncements = () => {
+    const calendarUrl = 'https://bsvnordstern.de/verein/termine/';
+    const safeUrl = value => {
+      try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) && !url.username && !url.password ? url.href : calendarUrl; }
+      catch { return calendarUrl; }
+    };
+    const editorialEvents = combined.map((article,index) => ({article,index})).filter(({article}) => article.kind === 'event' && article.event).map(({article,index}) => ({
+      ...article.event,title:article.title,source:'editorial',
+      image:(article.imported ? article.images || [] : (article.galleries || []).flatMap(group => group.images || [])).find(image => /^https?:\/\//.test(image.photo_url || '')),
+      url:articleUrl(article,index),draft:preview && !article.imported && article.status !== 'ready',
+    }));
+    const plan = newsletterEventPlan([...(snapshot.newsletter_calendar?.events || []),...editorialEvents],snapshot.publishes_on,settings);
+    const dateLabel = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Berlin'});
+    const dateRange = event => {
+      if (event.date === event.end_date) return dateLabel(event.date);
+      const first = event.date.slice(0,7) === event.end_date.slice(0,7) ? event.date.slice(-2) + '.' : dateLabel(event.date);
+      return `${first}–${dateLabel(event.end_date)}`;
+    };
+    text.push(`\nTERMINE IM BLICK · ${settings.eventForecastWeeks} WOCHEN\n${dateLabel(plan.from)} bis ${dateLabel(plan.until)}`);
+    const renderGroup = (category,heading,marker) => {
+      const events = plan.events.filter(event => event.category === category);
+      if (!events.length) return '';
+      text.push(heading.toUpperCase());
+      const cards = events.map(event => {
+        const details = [dateRange(event),event.time ? `${event.time} Uhr` : '',event.location].filter(Boolean).join(' · ');
+        const photo = event.image && /^https?:\/\//.test(event.image.photo_url || '') ? event.image : null;
+        const url = String(event.url || '').startsWith('blob:') || String(event.url || '').startsWith('#artikel-') ? event.url : safeUrl(event.url);
+        text.push(`${event.title}\n${details}\nMehr zum Termin: ${url}`);
+        const picture = photo ? `<td class="newsletter-event-image-cell" width="68" valign="middle" style="width:68px;padding:8px 0 8px 12px;vertical-align:middle;">${imageMarkup(photo,event.title,56).replace('height:auto;','height:auto;max-height:56px;object-fit:contain;')}</td>` : '';
+        const draft = event.draft ? '<span style="color:#865700;font-size:11px;"> · Entwurf</span>' : '';
+        return `<tr data-newsletter-event><td class="newsletter-event-copy" valign="middle" style="padding:8px 0;vertical-align:middle;border-top:1px solid #dce4d9;overflow-wrap:anywhere;"><p style="margin:0 0 2px;font-size:12px;line-height:18px;color:#17613a;">${escape(details)}${draft}</p><p style="margin:0;font-size:14px;line-height:20px;"><a href="${escape(url)}" target="_blank" rel="noopener" style="color:#193c2c;font-weight:bold;text-decoration:none;">${escape(event.title)} ↗</a></p></td>${picture}</tr>`;
+      }).join('');
+      return `<tr><td ${marker} style="padding:12px 0 0;"><p style="margin:0 0 4px;color:#17613a;font-size:11px;line-height:16px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;">${heading}</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;">${cards}</table></td></tr>`;
+    };
+    const groups = renderGroup('club','Vereinsveranstaltungen','data-newsletter-club-events') + renderGroup('flea','Flohmärkte','data-newsletter-flea-events') + renderGroup('sport','Sportevents','data-newsletter-sport-events');
+    const helpersUrl = 'https://linktr.ee/bsvnevents';
+    const warning = preview && snapshot.newsletter_calendar?.complete === false ? '<p style="margin:0 0 8px;color:#865700;font-size:12px;">Kalenderabruf unvollständig – bitte die Termine prüfen.</p>' : '';
+    const more = plan.total > plan.events.length ? 'Weitere Termine im Kalender →' : 'Zum Vereinskalender →';
+    text.push(`${more} ${calendarUrl}`,'BSV-Helferlisten findet ihr immer auf '+helpersUrl);
+    rows.push(`<tr><td class="section" data-newsletter-announcements style="padding:20px 40px;background-color:#f3f6f3;border-top:2px solid #f4d638;border-bottom:1px solid #dce4d9;">${warning}<p style="margin:0;color:#17613a;font-size:16px;line-height:22px;font-weight:bold;">Termine im Blick</p><p style="margin:2px 0 0;color:#52665a;font-size:11px;line-height:17px;">Die nächsten ${settings.eventForecastWeeks} Wochen · ${dateLabel(plan.from)}–${dateLabel(plan.until)}</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0">${groups}</table>${plan.events.length ? '' : '<p style="margin:12px 0 0;font-size:13px;line-height:20px;">Für diesen Zeitraum sind keine Termine angekündigt.</p>'}<p style="margin:12px 0 0;font-size:12px;line-height:19px;"><a href="${calendarUrl}" target="_blank" rel="noopener" style="color:#17613a;">${more}</a></p><p data-newsletter-helpers style="margin:8px 0 0;padding-top:8px;border-top:1px solid #dce4d9;font-size:12px;line-height:19px;">Mit anpacken? Die aktuellen BSV-Helferlisten findet ihr immer auf <a href="${helpersUrl}" target="_blank" rel="noopener" style="color:#17613a;font-weight:bold;">linktr.ee/bsvnevents ↗</a>.</p></td></tr>`);
+  };
+  if (!bodyArticles.length) renderAnnouncements();
   let youthInBlock = false;
   const sponsorPools = snapshot.advertising?.newsletterSponsors;
-  for (const [index, article] of combined.entries()) {
+  for (const [index, article] of bodyArticles.entries()) {
     const state = preview && !article.imported && article.status !== 'ready' ? '<p style="color:#865700;font-size:13px;">Entwurf · noch nicht freigegeben</p>' : '';
     const content = article.imported ? (full ? article.body || article.excerpt : article.excerpt) : article.body;
     const excerpt = full ? content : newsletterWordExcerpt(content, settings.maxWords);
@@ -134,15 +241,17 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
     const images = article.imported ? article.images || [] : (article.galleries || []).flatMap(group => group.images || []);
     const photos = renderPhotos(images,article.title);
     const portraits = renderPortraits(article.people);
-    const id = article.id || `beitrag-${index + 1}`;
-    const url = readerUrl ? `${readerUrl}#artikel-${encodeURIComponent(id)}` : snapshot.id ? newsletterReaderUrl(snapshot,id,stadiumOrigin) : article.imported ? newsletterArticleUrl(selection,article,stadiumOrigin) : '#artikel-' + encodeURIComponent(id);
+    const originalIndex = combined.indexOf(article);
+    const id = article.id || `beitrag-${originalIndex + 1}`;
+    const url = articleUrl(article,originalIndex);
     const button = full ? '' : `<p style="clear:both;margin:20px 0 0;font-size:16px;line-height:26px;"><a href="${escape(url)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 20px;background-color:#17613a;color:#ffffff;font-weight:bold;text-decoration:none;border-radius:4px;">Weiterlesen →</a></p>`;
     const source = article.imported ? `<p style="margin:0 0 12px;color:#17613a;font-size:12px;line-height:18px;font-weight:bold;">AUS DEM STADIONHEFT · ${escape(selection.title)}</p>` : '';
     rows.push(`<tr><td class="section" id="artikel-${escape(id)}" ${article.imported ? `data-newsletter-excerpt="${escape(id)}"` : 'data-newsletter-article'} style="padding:36px 40px;background-color:${index % 2 ? '#edf0e9' : '#ffffff'};">${source}${state}<h2 style="margin:0 0 18px;color:#17613a;font-size:28px;line-height:34px;">${escape(article.title)}</h2>${article.author ? `<p style="font-size:13px;">${escape(article.author)}</p>` : ''}${portraits}${body}<div style="clear:both;"></div>${photos}${button}</td></tr>`);
     text.push(`\n${article.imported ? 'AUS DEM STADIONHEFT · ' + selection.title + '\n\n' : ''}${article.title}\n${article.author ? article.author + '\n' : ''}\n${excerpt || ''}${full ? '' : '\n\nWeiterlesen: ' + url}`);
+    if (index === announcementsAfter) renderAnnouncements();
     youthInBlock ||= newsletterYouthArticle(article);
     // A final single youth article also receives its youth partner block.
-    if ((index + 1) % 2 === 0 || index === combined.length - 1 && youthInBlock) {
+    if ((index + 1) % 2 === 0 || index === bodyArticles.length - 1 && youthInBlock) {
       const slot = youthInBlock ? 'youth' : 'general';
       const sponsors = newsletterSponsorSelection(sponsorPools?.[slot], `${snapshot.id}:${Math.floor(index / 2)}:${slot}`);
       if (!preview && sponsorPools && sponsors.length < 4) throw new Error(`Für diesen Block werden vier freigegebene ${youthInBlock ? 'Jugendsponsoren' : 'Sponsoren'} benötigt. Bitte die Zuordnungen prüfen.`);

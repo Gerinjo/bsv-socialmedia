@@ -2,6 +2,9 @@
 import { renderNewsletterUnsubscribePage } from "../src/newsletter-unsubscribe.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import {load as loadCalendarHtml} from 'cheerio';
+import {loadNewsletterCalendar} from '../src/newsletter-calendar.mjs';
+import { isSuiteRoutePath } from '../src/suite-navigation.mjs';
 
 import {PDFDocument,rgb} from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
@@ -120,6 +123,11 @@ const server = createServer(async (request, response) => {
   }
   const path = new URL(request.url, "http://localhost").pathname;
   try {
+    if (path === '/preview-newsletter-calendar') {
+      response.setHeader('Content-Type','application/json');
+      response.end(JSON.stringify(await loadNewsletterCalendar({load:loadCalendarHtml})));
+      return;
+    }
     if (path === '/preview-club-crest.png') {response.setHeader('Content-Type','image/png');response.end(await readFile(new URL('admin-site/assets/bsv-nordstern.png',root)));return;}
     if (path === '/newsletter/abmelden') {
       response.setHeader('Content-Type','text/html; charset=utf-8');
@@ -168,7 +176,6 @@ const server = createServer(async (request, response) => {
     if (path === '/preview-referee-receipt.png') {
       response.setHeader('Content-Type','image/png');response.end(await readFile(new URL('admin-site/preview/receipt-example.png',root)));return;
     }
-    if (path === '/kassenbuch' || path === '/kassenbuch/') {response.writeHead(302,{Location:'/?area=cashbook&previewUser=trainer'});response.end();return;}
     if (path.startsWith('/kassenbuch/') || path.startsWith('/brand/themes/') || path === '/suite-sw.js') {
       const assets=JSON.parse(await readFile(new URL('.preview/cashbook-assets.json',root),'utf8'));
       const asset=assets[path];if(asset){response.setHeader('Content-Type',asset.type);response.end(asset.base64?Buffer.from(asset.body,'base64'):asset.body);return;}
@@ -182,7 +189,7 @@ const server = createServer(async (request, response) => {
       response.end(html);
       return;
     }
-    if (path === "/") {
+    if (isSuiteRoutePath(path)) {
       response.setHeader("Content-Type", "text/html; charset=utf-8");
       response.end(await previewHtml());
       return;

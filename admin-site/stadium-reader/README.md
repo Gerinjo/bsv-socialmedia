@@ -1,5 +1,7 @@
 # Gemeinsame Heftdarstellung
 
+Auf Touchscreens lässt sich direkt auf Titelseite, Inhaltsverzeichnis und Heftseiten blättern: von rechts nach links zur nächsten Seite, umgekehrt zurück. Senkrechtes Scrollen, Zwei-Finger-Zoom und normale Links bleiben verfügbar. Geöffnete Bild- und Anzeigendialoge sowie markierter Text lösen keinen Seitenwechsel aus. An der ersten und letzten Seite bleibt das Heft stehen. Die Gesten gelten für veröffentlichte Hefte und die private Vorschau.
+
 Diese Dateien übernehmen den vorhandenen Reader aus dem Schwesterprojekt `bsv-stadionheft` (Stand 20.09.2026: `index.html`, `style.css`, `app.js`, `assets/wappen.svg`). Sie werden hier mitversioniert, damit Vorschau und veröffentlichte Ausgaben ohne benachbarten Checkout oder externes Frontend funktionieren.
 
 Die Anpassungen in `app.js` erlauben stabile Redaktions-IDs statt ausschließlich Saison-/Heftnummern, maskieren Bildadressen in HTML und ermöglichen das Blättern innerhalb einer privaten, abgeschotteten Blob-Vorschau. `scripts/build-stadium-reader.mjs` bettet Layout, Wappen und Reader ein und ersetzt die ursprünglichen Demo-Hinweise durch Vorschau-/Veröffentlichungshinweise. Es schreibt `src/stadium-reader-assets.mjs`. Der Adapter `src/stadium-reader.mjs` übersetzt den freigegebenen Inhaltsstand in das Ausgabeformat des Readers.

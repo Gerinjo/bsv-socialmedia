@@ -650,6 +650,18 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
         issue.advertising = {issueDate:issue.publishes_on,ads:[],newsletterSponsors:previewNewsletterSponsors};
         touch(state,issue.id);
       }
+      if (issue.kind === 'newsletter') {
+        if (body.forExport && !issue.newsletter_calendar) throw new Error('Bitte zuerst die aktuelle E-Mail-Vorschau mit den Vereinsterminen öffnen.');
+        if (!body.forExport) {
+          const response = await fetch('/preview-newsletter-calendar');
+          if (!response.ok) throw new Error('Der Vereinskalender konnte nicht geladen werden. Bitte die Vorschau erneut öffnen.');
+          const calendar = await response.json();
+          if (JSON.stringify(calendar) !== JSON.stringify(issue.newsletter_calendar)) {
+            issue.newsletter_calendar = calendar;
+            touch(state,issue.id);
+          }
+        }
+      }
       issue.brand_settings=previewSuiteBrand();
       issue.previewed_version = issue.version;
       result = {

@@ -3,6 +3,7 @@ import {createSponsorEditor} from '../admin-site/sponsor-editor.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import {resolveSuiteRoute} from '../src/suite-navigation.mjs';
 
 const adminSource = readFileSync(new URL('../admin-site/admin-page.html', import.meta.url), 'utf8');
 const apiSource = readFileSync(new URL('../supabase/functions/social-media-admin-api/index.ts', import.meta.url), 'utf8');
@@ -28,7 +29,8 @@ test('sponsor type display weight is maintained by the backend and exported to t
 });
 
 test('opening Sponsoring defaults to the sponsor overview section', () => {
-  assert.match(adminSource, /area==='sponsoring'\?'sponsors'/);
+  assert.equal(resolveSuiteRoute('sponsoring').adminSection,'sponsors');
+  assert.equal(resolveSuiteRoute('sponsoring',{adminSection:'assignments'}).adminSection,'assignments');
 });
 
 test('sponsor overview prioritizes incomplete partners and collapses approved partners', () => {

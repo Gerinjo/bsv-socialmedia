@@ -11,6 +11,7 @@ const catalog = JSON.parse(await readFile(new URL('config/bsv-catalog.json', roo
 const contacts = {sourceUrl:'https://bsvnordstern.de/',groups:[],teams:Object.fromEntries(catalog.teams.filter(team=>team.websitePath).map(team=>[team.slug,'https://bsvnordstern.de/'+team.websitePath.replace(/^\/+|\/+$/g,'')+'/']))};
 const advertisingScript = (await readFile(new URL('src/stadium-magazine/platform-sponsors.mjs', root), 'utf8')).replaceAll('export ', '') + '\n' +
   (await readFile(new URL('src/stadium-magazine/ad-layout.mjs', root), 'utf8')).replace(/^import .*;\n/, '').replaceAll('export ', '') + '\n' +
+  (await readFile(new URL('src/stadium-magazine/swipe-navigation.mjs', root), 'utf8')).replaceAll('export ', '') + '\n' +
   (await readFile(new URL('src/stadium-magazine/editorial-layout.mjs', root), 'utf8')).replace(/^import .*;\n/, '').replaceAll('export ', '') + `
   async function prepareEditorialTeamImages() {
     const photos = editions[0].editorialPages.flatMap(page => page.blocks.flatMap(block => [block.photo, ...(block.teams || []).map(team => team.photo)]).filter(Boolean));
@@ -54,7 +55,20 @@ const advertisingScript = (await readFile(new URL('src/stadium-magazine/platform
     } finally { measure.remove(); }
   }
 `;
-script = script.replace('renderArchive();\nroute();', "document.querySelector('#main').hidden=true;prepareEditorialTeamImages().then(()=>{layoutEditorialMagazine();document.querySelector('#main').hidden=false;renderArchive();route();editorialLabels();});");
+script = script.replace('renderArchive();\nroute();', `
+function notifyEditorialPreview(status) {
+  if (parent !== window) parent.postMessage({type:'bsv-editorial-preview',url:location.href.split('#')[0],status}, '*');
+}
+document.querySelector('#main').hidden=true;
+prepareEditorialTeamImages().then(()=>{
+  layoutEditorialMagazine();
+  document.querySelector('#main').hidden=false;
+  renderArchive();route();editorialLabels();
+  notifyEditorialPreview('ready');
+}).catch(error=>{
+  console.error('Heftvorschau:',error);
+  notifyEditorialPreview('error');
+});`);
 
 template = template
   .replace(/<script\b[^>]*src=[^>]*><\/script>/g, "")
@@ -74,7 +88,16 @@ script += `\nfunction editorialLabels(){
   document.querySelectorAll('.archive-meta span:last-child').forEach(el=>el.textContent=edition.editorialPreview?'VORSCHAU':'VERÖFFENTLICHT');
   if(edition.editorialPreview){const active=edition.pages?.find(a=>(embeddedPath || location.hash).endsWith('artikel/'+a.id)||a.articleIds?.some(id=>(embeddedPath||location.hash).endsWith('artikel/'+id)));if(active)document.querySelector('#article-meta').textContent+=(active.approved?(active.automaticSports?' · Automatisch freigegeben':' · Freigegeben'):' · Noch nicht freigegeben');}
 }
-window.addEventListener('hashchange',editorialLabels);window.addEventListener('editorialnavigate',editorialLabels);\n`;
+window.addEventListener('hashchange',editorialLabels);window.addEventListener('editorialnavigate',editorialLabels);
+installReaderSwipes(document.querySelector('#main'), {
+  blocked: () => Boolean(document.querySelector('dialog[open]')) || window.getSelection()?.isCollapsed === false,
+  navigate: direction => {
+    const destination = pageLinks[direction];
+    if (!destination || destination === '#archiv') return false;
+    navigateEditorialReader(destination);
+    return true;
+  },
+});\n`;
 await writeFile(
   new URL("src/stadium-reader-assets.mjs", root),
   `// Generated from the existing bsv-stadionheft reader by scripts/build-stadium-reader.mjs.\nexport const stadiumReaderAssets=${JSON.stringify({ template, css, script, advertisingScript, contacts }).replaceAll("<", "\\u003c")};\n`,
