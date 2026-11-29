@@ -118,13 +118,10 @@ test('expiring article images cannot escape into sendable mail exports', () => {
   assert.match(result.text, /https:\/\/bsvnordstern.de\/images\/foto.png/);
 });
 
-test('every newsletter has the fixed stadium section in HTML and text, even without published issues', () => {
+test('newsletters without published Suite issues have no stadium section or external fallback', () => {
   for (const mail of [renderEditorialNewsletter(snapshot, template, {preview:false}), renderEditorialNewsletter({...snapshot,articles:[]}, template)]) {
-    assert.equal((mail.html.match(/data-newsletter-stadium-magazines/g) || []).length, 1);
-    assert.ok(mail.html.includes('Unsere Stadionhefte'));
-    assert.ok(mail.text.includes('UNSERE STADIONHEFTE'));
-    assert.ok(mail.html.includes('href="https://gerinjo.github.io/bsv-stadionheft-pages/"'));
-    assert.ok(mail.text.includes('https://gerinjo.github.io/bsv-stadionheft-pages/'));
+    assert.doesNotMatch(mail.html,/data-newsletter-stadium-magazines/);
+    assert.doesNotMatch(mail.html+mail.text,/bsv-stadionheft|github\.io|media\/stadionheft/);
   }
 });
 test('newsletter links published stadium issues newest first, including editions with newer drafts', () => {
@@ -152,39 +149,26 @@ test('newsletter links published stadium issues newest first, including editions
   }
 });
 
-test('stadium section displays the full latest homepage cover in mail, text and the reader',async()=>{
+test('the selected Suite cover is used in mail, text and the reader, never a newer draft',async()=>{
  const {load}=await import('cheerio');
  const {renderNewsletterReader}=await import('../src/newsletter.mjs');
- const stadiumCover={photo_url:'https://bsvnordstern.de/images/stadionheft/2026-27-ausgabe-5.jpg',url:'https://bsvnordstern.de/media/stadionheft/2026-27-ausgabe-5',title:'Ausgabe 5 · Saison 2026/27',alt:'Titelbild vom 28.11.2026',date:'2026-11-28'};
- const stadiumIssues=[{id:'20000000-0000-4000-8000-000000000002',kind:'stadium',published_at:'2026-09-15T12:00:00Z',published_version:3,version:4,cover_url:'https://example.org/PRIVATE-DRAFT.jpg'}];
- for(const mail of [renderEditorialNewsletter(snapshot,template,{stadiumIssues,stadiumCover}),renderEditorialNewsletter(snapshot,template,{stadiumIssues,stadiumCover,preview:false}),{html:renderNewsletterReader({...snapshot,newsletter_stadium_cover:stadiumCover},template,{stadiumIssues})}]){
-  const $=load(mail.html),cover=$('[data-newsletter-stadium-cover]');
-  assert.equal(cover.length,1);
-  assert.equal(cover.find('img').attr('src'),stadiumCover.photo_url);
-  assert.equal(cover.find('img').attr('width'),'220');
-  assert.equal(cover.find('a').attr('href'),stadiumCover.url);
-  assert.doesNotMatch(mail.html,/PRIVATE-DRAFT/);
-  if(mail.text)assert.ok(mail.text.includes(stadiumCover.photo_url));
+ const id='10000000-0000-4000-8000-000000000001';
+ const cover={id,slug:id,version:3,photo_url:'https://suite.bsvnordstern.de/covers/published.jpg',url:`https://suite.bsvnordstern.de/stadionheft/${id}?version=3`,title:'Veröffentlichte Ausgabe'};
+ const issue={...snapshot,newsletter_settings:{stadiumIssue:id}};
+ for(const mail of [renderEditorialNewsletter(issue,template,{stadiumCover:cover,preview:false}),{html:renderNewsletterReader({...issue,newsletter_stadium_cover:cover},template)}]){
+  const $=load(mail.html);
+  assert.equal($('[data-newsletter-stadium-cover] img').attr('src'),cover.photo_url);
+  assert.equal($('[data-newsletter-stadium-cover] a').attr('href'),cover.url);
+  assert.doesNotMatch(mail.html,/bsv-stadionheft|media\/stadionheft|PRIVATE/);
+  if(mail.text)assert.ok(mail.text.includes(cover.url));
  }
- for(const invalid of [{...stadiumCover,url:'javascript:alert(1)'},{...stadiumCover,photo_url:'https://example.org/sign/cover.jpg?token=private'}]){
-  const mail=renderEditorialNewsletter(snapshot,template,{stadiumCover:invalid,preview:false});
-  assert.ok(!load(mail.html)('[data-newsletter-stadium-cover]').length);
- }
-});
-
-test('a selected stadium edition controls cover, caption and link and cannot silently become the latest',async()=>{
- const {load}=await import('cheerio');
- const cover={slug:'2026-27-ausgabe-3',photo_url:'https://bsvnordstern.de/images/stadionheft/2026-27-ausgabe-3.jpg',url:'https://bsvnordstern.de/media/stadionheft/2026-27-ausgabe-3',title:'Ausgabe 3 · Saison 2026/27'};
- const issue={...snapshot,newsletter_settings:{stadiumIssue:cover.slug}};
- const mail=renderEditorialNewsletter(issue,template,{stadiumCover:cover,preview:false});
- const $=load(mail.html);
- assert.equal($('[data-newsletter-stadium-cover] img').attr('src'),cover.photo_url);
- assert.equal($('[data-newsletter-stadium-cover] a').attr('href'),cover.url);
- assert.ok(mail.text.includes(cover.url));
- assert.throws(()=>renderEditorialNewsletter(issue,template,{stadiumCover:{...cover,slug:'2026-27-ausgabe-5'}}),/gewählte Stadionheft/);
+ assert.throws(()=>renderEditorialNewsletter(issue,template,{stadiumCover:{...cover,id:'20000000-0000-4000-8000-000000000002'}}),/gewählte Stadionheft/);
  assert.throws(()=>renderEditorialNewsletter(issue,template),/gewählte Stadionheft/);
+ for(const invalid of [{...cover,url:'https://example.org/external'},{...cover,photo_url:'https://example.org/sign/cover.jpg?token=private'}]){
+  assert.ok(!load(renderEditorialNewsletter(issue,template,{stadiumCover:invalid}).html)('[data-newsletter-stadium-cover]').length);
+ }
  for(const stadiumIssue of ['https://example.org','../cover',true,'x'.repeat(101)]) assert.throws(()=>normalizeNewsletterSettings({...newsletterDefaults(snapshot),stadiumIssue}));
- assert.equal(normalizeNewsletterSettings(newsletterDefaults(snapshot)).stadiumIssue,'');
+ assert.equal(normalizeNewsletterSettings({...newsletterDefaults(snapshot),stadiumIssue:'2026-27-ausgabe-5'}).stadiumIssue,'');
 });
 
 test('newsletter settings reach HTML, text and email metadata in the wider framed layout', () => {
@@ -209,7 +193,7 @@ test('visibility settings remove header fields from HTML and text while stadium 
   const mail = renderEditorialNewsletter({...snapshot,newsletter_settings:settings}, template, {preview:false});
   for (const output of [mail.html,mail.text]) {
     for (const hidden of ['HiddenName','HiddenNumber','HiddenHeadline','HiddenKicker','HiddenIntro','Oktober 2026']) assert.ok(!output.includes(hidden), hidden);
-    assert.ok(output.includes('https://gerinjo.github.io/bsv-stadionheft-pages/'));
+    assert.ok(!output.includes('github.io'));
   }
 });
 test('newsletter settings validation rejects malformed fields and does not accept unrelated data', () => {
@@ -267,7 +251,7 @@ test('a newsletter can export selected magazine teasers alone with pinned articl
     assert.ok(!output.includes('Nur im vollständigen Heft.'));
   }
   assert.equal(mail.preheader,selection.articles[0].excerpt.slice(0,160));
-  assert.match(mail.html,/data-newsletter-stadium-magazines/);
+  assert.doesNotMatch(mail.html,/bsv-stadionheft|github\.io/);
   assert.throws(()=>renderEditorialNewsletter({...snapshot,articles:[{title:'Offen',body:'Text',status:'draft'}],newsletter_selection:selection},template,{preview:false}),/freigeben/);
   selection.title='<script>bad()</script>';
   selection.articles[0].excerpt='<img src=x onerror=bad()>';

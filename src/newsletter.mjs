@@ -1,4 +1,5 @@
 import {buildClubSponsorFooter} from './club-email.mjs';
+import {renderNewsletterSports} from './newsletter-sports.mjs';
 import {suiteBrandColors,suiteBrandRibbon,suiteBrandBackgroundText,SUITE_BRAND_DEFAULT} from './suite-brand.mjs';
 import {suiteBrandTheme} from './brand-themes.mjs';
 import {BRAND_THEME_VERSIONS} from './brand-theme-versions.mjs';
@@ -12,6 +13,7 @@ export function newsletterDefaults(issue) {
     showName: true, showNumber: true, showDate: true,
     showHeadline: true, showKicker: true, showIntro: true,
     ...issue.newsletter_settings,
+    stadiumIssue:/^\d{4}-\d{2}-ausgabe-\d+$/.test(issue.newsletter_settings?.stadiumIssue || '') ? '' : issue.newsletter_settings?.stadiumIssue || '',
   };
 }
 export function normalizeNewsletterSettings(value) {
@@ -32,7 +34,8 @@ export function normalizeNewsletterSettings(value) {
   if (!Number.isInteger(settings.eventForecastWeeks) || settings.eventForecastWeeks < 1 || settings.eventForecastWeeks > 12) throw new Error('Bitte einen Terminausblick zwischen 1 und 12 Wochen eingeben.');
   if (!Number.isInteger(settings.eventLimit) || settings.eventLimit < 1 || settings.eventLimit > 10) throw new Error('Bitte eine Terminanzahl zwischen 1 und 10 eingeben.');
   settings.stadiumIssue = value.stadiumIssue ?? '';
-  if (typeof settings.stadiumIssue !== 'string' || settings.stadiumIssue.length > 100 || settings.stadiumIssue && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(settings.stadiumIssue)) throw new Error('Bitte ein gültiges Stadionheft auswählen.');
+  if (typeof settings.stadiumIssue === 'string' && /^\d{4}-\d{2}-ausgabe-\d+$/.test(settings.stadiumIssue)) settings.stadiumIssue = '';
+  if (typeof settings.stadiumIssue !== 'string' || settings.stadiumIssue && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(settings.stadiumIssue)) throw new Error('Bitte ein gültiges Stadionheft auswählen.');
   if (settings.showName && !settings.name) throw new Error('Bitte einen Newsletter-Namen eingeben oder die Anzeige ausschalten.');
   return settings;
 }
@@ -73,7 +76,7 @@ export function newsletterSource(publication, {full = false} = {}) {
     issue_id: publication.issue_id, issue_version: publication.issue_version,
     title: snapshot.title, published_at: publication.published_at,
     articles: (snapshot.articles || []).filter(article => article.status === 'ready' && article.body?.trim()).map(article => ({
-      id: article.id, kind: article.kind, department_group: article.department_group, team_slug: article.team_slug, title: article.title, author: article.author || '', ...(article.event ? {event:structuredClone(article.event)} : {}), ...(full ? {body:article.body} : {}), excerpt: newsletterExcerpt(article.body),
+      id: article.id, kind: article.kind, department_group: article.department_group, team_slug: article.team_slug, title: article.title, author: article.author || '', ...(article.event ? {event:structuredClone(article.event)} : {}), ...(article.kind === 'sports' ? {sports_body:article.body} : {}), ...(full ? {body:article.body} : {}), excerpt: newsletterExcerpt(article.body),
       images: (article.galleries || []).flatMap(group => group.images || []).filter(durableNewsletterPhoto).map(image => ({photo_url:image.photo_url,alt:image.alt || article.title})),
       people: (article.people || []).filter(durableNewsletterPhoto).map(person => ({name:person.name,role:person.role,photo_url:person.photo_url})),
     })),
@@ -159,7 +162,7 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const selection = snapshot.newsletter_selection;
   const imported = selection?.articles || [];
   if (!preview && ((!articles.length && !imported.length) || articles.some(article => article.status !== 'ready' || !article.body?.trim()))) {
-    throw new Error('Bitte alle Newsletter-Beiträge ausfüllen und freigeben, bevor du die Versanddateien exportierst.');
+    throw new Error('Bitte alle Newsletter-Beiträge ausfüllen und freigeben, bevor du den Newsletter zum Versand freigibst.');
   }
   const linkText = value => String(value ?? '').split(/(https?:\/\/[^\s<>"']+)/g).map(part => {
     if (!/^https?:\/\//.test(part)) return escape(part).replaceAll('\n', '<br />');
@@ -263,9 +266,10 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const sponsorPools = snapshot.advertising?.newsletterSponsors;
   for (const [index, article] of bodyArticles.entries()) {
     const state = preview && !article.imported && article.status !== 'ready' ? '<p style="color:#865700;font-size:13px;">Entwurf · noch nicht freigegeben</p>' : '';
-    const content = article.imported ? (full ? article.body || article.excerpt : article.excerpt) : article.body;
-    const excerpt = full ? content : newsletterWordExcerpt(content, settings.maxWords);
-    const body = String(excerpt || '').split(/\n\s*\n/).map(paragraph => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;">${linkText(paragraph)}</p>`).join('');
+    const sports = article.kind === 'sports';
+    const content = sports ? article.sports_body || article.body || article.excerpt : article.imported ? (full ? article.body || article.excerpt : article.excerpt) : article.body;
+    const excerpt = full || sports ? content : newsletterWordExcerpt(content, settings.maxWords);
+    const body = sports ? renderNewsletterSports(content) : String(excerpt || '').split(/\n\s*\n/).map(paragraph => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;">${linkText(paragraph)}</p>`).join('');
     const images = article.imported ? article.images || [] : (article.galleries || []).flatMap(group => group.images || []);
     const photos = renderPhotos(images,article.title);
     const portraits = renderPortraits(article.people);
@@ -298,20 +302,22 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
       youthInBlock = false;
     }
   }
-  // This section is mandatory, even for an empty draft. Use publication dates
+  // Only published Club Suite editions belong here. Use publication dates
   // instead of editable issue titles so later draft changes stay out of the mail.
   const published = publishedNewsletterStadiumIssues(stadiumIssues);
-  if (settings.stadiumIssue && stadiumCover?.slug !== settings.stadiumIssue) throw new Error('Bitte das gewählte Stadionheft erneut für die Newsletter-Vorschau laden.');
+  if (settings.stadiumIssue && stadiumCover?.id !== settings.stadiumIssue) throw new Error('Bitte das gewählte Stadionheft erneut für die Newsletter-Vorschau laden.');
   const coverUrl = stadiumCover?.url || '';
-  const coverMarkup = durableNewsletterPhoto(stadiumCover) && /^https:\/\/bsvnordstern\.de\/media\/stadionheft\/[a-z0-9-]+\/?$/.test(coverUrl)
+  const suiteCoverUrl = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(stadiumCover?.id || '') && Number.isInteger(stadiumCover.version) && stadiumCover.version > 0 ? `${stadiumOrigin}/stadionheft/${stadiumCover.id}?version=${stadiumCover.version}` : '';
+  const previewCover = snapshot.demo && preview && (/^https?:\/\//.test(stadiumCover?.photo_url || '') || /^data:image\/(jpeg|png|webp);base64,/.test(stadiumCover?.photo_url || ''));
+  const coverMarkup = coverUrl && coverUrl === suiteCoverUrl && (durableNewsletterPhoto(stadiumCover) || previewCover)
     ? `<p data-newsletter-stadium-cover style="margin:0 0 16px;"><a href="${escape(coverUrl)}" target="_blank" rel="noopener" style="display:inline-block;color:#17613a;">${imageMarkup(stadiumCover,stadiumCover.alt,220)}</a></p><p style="margin:0 0 24px;font-size:16px;line-height:24px;"><a href="${escape(coverUrl)}" target="_blank" rel="noopener" style="color:#17613a;font-weight:bold;">${escape(stadiumCover.title || 'Aktuelles Stadionheft')} ansehen →</a></p>` : '';
   const magazineLinks = published.map(issue => ({
     title: `Stadionheft · veröffentlicht am ${new Date(issue.published_at).toLocaleDateString('de-DE', {timeZone:'Europe/Berlin'})}`,
     url: `https://suite.bsvnordstern.de/stadionheft/${issue.id}`,
   }));
-  magazineLinks.push({title:'Digitales Stadionheft durchblättern',url:'https://gerinjo.github.io/bsv-stadionheft-pages/'});
-  rows.push(`<tr><td class="section" data-newsletter-stadium-magazines style="padding:36px 40px;background-color:#edf0e9;"><p style="margin:0 0 12px;color:#17613a;font-size:12px;line-height:18px;font-weight:bold;letter-spacing:2px;">NORDSTERN NEWS</p><h2 style="margin:0 0 18px;color:#17613a;font-size:28px;line-height:34px;">Unsere Stadionhefte</h2><p style="margin:0 0 20px;font-size:16px;line-height:26px;">Mannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.</p>${coverMarkup}${magazineLinks.map(link => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;"><a href="${escape(link.url)}" style="color:#17613a;font-weight:bold;">${escape(link.title)} →</a></p>`).join('')}</td></tr>`);
-  text.push('\nNORDSTERN NEWS · UNSERE STADIONHEFTE\n\nMannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.\n\n' + magazineLinks.map(link => `${link.title}: ${link.url}`).join('\n'));
+
+  if (coverMarkup || magazineLinks.length) rows.push(`<tr><td class="section" data-newsletter-stadium-magazines style="padding:36px 40px;background-color:#edf0e9;"><p style="margin:0 0 12px;color:#17613a;font-size:12px;line-height:18px;font-weight:bold;letter-spacing:2px;">NORDSTERN NEWS</p><h2 style="margin:0 0 18px;color:#17613a;font-size:28px;line-height:34px;">Unsere Stadionhefte</h2><p style="margin:0 0 20px;font-size:16px;line-height:26px;">Mannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.</p>${coverMarkup}${magazineLinks.map(link => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;"><a href="${escape(link.url)}" style="color:#17613a;font-weight:bold;">${escape(link.title)} →</a></p>`).join('')}</td></tr>`);
+  if (coverMarkup || magazineLinks.length) text.push('\nNORDSTERN NEWS · UNSERE STADIONHEFTE\n\nMannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.\n\n' + magazineLinks.map(link => `${link.title}: ${link.url}`).join('\n'));
   if (coverMarkup) text.push('Cover des aktuellen Stadionhefts: ' + stadiumCover.photo_url + '\nStadionheft öffnen: ' + coverUrl);
   const unsubscribeUrl = preview ? unsubscribePreviewUrl : NEWSLETTER_UNSUBSCRIBE_LINK;
   text.push('\nBSV Nordstern e.V. Radolfzell\nSchlesierstraße 43 · 78315 Radolfzell\ninfo@bsvnordstern.de\nImpressum https://bsvnordstern.de/impressum\nDatenschutz https://bsvnordstern.de/datenschutz\nNewsletter abmelden: ' + unsubscribeUrl);

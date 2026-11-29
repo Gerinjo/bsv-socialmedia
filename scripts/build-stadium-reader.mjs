@@ -100,5 +100,5 @@ installReaderSwipes(document.querySelector('#main'), {
 });\n`;
 await writeFile(
   new URL("src/stadium-reader-assets.mjs", root),
-  `// Generated from the existing bsv-stadionheft reader by scripts/build-stadium-reader.mjs.\nexport const stadiumReaderAssets=${JSON.stringify({ template, css, script, advertisingScript, contacts }).replaceAll("<", "\\u003c")};\n`,
+  `// Generated from the local Club Suite stadium reader by scripts/build-stadium-reader.mjs.\nexport const stadiumReaderAssets=${JSON.stringify({ template, css, script, advertisingScript, contacts }).replaceAll("<", "\\u003c")};\n`,
 );

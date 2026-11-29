@@ -1,47 +1,39 @@
-export const NEWSLETTER_STADIUM_ARCHIVE = 'https://bsvnordstern.de/media/stadionheft/';
+export const NEWSLETTER_STADIUM_ORIGIN = 'https://suite.bsvnordstern.de';
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-// The public archive provides complete cover pages, rather than the separate
-// background photo uploaded for a Suite edition's cover design.
-export function parseNewsletterStadiumArchive(html,load) {
-  const $ = load(html);
-  const covers = $('main .archive .issue').map((index,node) => {
-    const issue=$(node),date=issue.find('time').attr('datetime') || '';
-    const image=issue.find('.cover img').first();
-    let photo_url=new URL(image.attr('src') || '',NEWSLETTER_STADIUM_ARCHIVE).href;
-    // The website's build rewrites images to WebP derivatives. Use the stable
-    // original cover for email clients, including older Outlook versions.
-    const optimized=photo_url.match(/^https:\/\/bsvnordstern\.de\/images\/optimized\/(stadionheft\/[^/?#]+\.(jpe?g|png|webp))\.w\d+\.webp$/i);
-    if (optimized) photo_url='https://bsvnordstern.de/images/'+optimized[1];
-    const url=new URL(issue.find('a.read').attr('href') || '',NEWSLETTER_STADIUM_ARCHIVE).href;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date ||
-      !/^https:\/\/bsvnordstern\.de\/images\/stadionheft\/[^?#]+\.(jpe?g|png|webp)$/i.test(photo_url) ||
-      !/^https:\/\/bsvnordstern\.de\/media\/stadionheft\/[a-z0-9-]+\/?$/.test(url)) return null;
-    return {slug:new URL(url).pathname.split('/').filter(Boolean).at(-1),photo_url,alt:image.attr('alt') || 'Cover des Stadionhefts',url,date,
-      title:[issue.find('h3').text().trim(),issue.find('.season').text().trim()].filter(Boolean).join(' · ')};
-  }).get().filter(Boolean).sort((a,b) => b.date.localeCompare(a.date) || b.url.localeCompare(a.url));
-  if (!covers.length) throw new Error('Das aktuelle Stadionheft-Cover konnte nicht aus dem Homepage-Archiv geladen werden. Bitte die Vorschau erneut öffnen.');
-  return covers;
+// Migrate the old website slugs to the latest internal edition. An unavailable
+// internal selection is kept explicit and never silently replaced.
+export function normalizeNewsletterStadiumIssue(value = '') {
+  if (typeof value !== 'string') throw new Error('Bitte ein Stadionheft aus der Club Suite auswählen.');
+  if (/^\d{4}-\d{2}-ausgabe-\d+$/.test(value)) return '';
+  if (value && !uuid.test(value)) throw new Error('Bitte ein Stadionheft aus der Club Suite auswählen.');
+  return value;
+}
+
+export function newsletterStadiumUrl(id,version,origin=NEWSLETTER_STADIUM_ORIGIN) {
+  return `${origin}/stadionheft/${id}?version=${version}`;
+}
+
+export function newsletterStadiumArchive(publications,origin=NEWSLETTER_STADIUM_ORIGIN) {
+  const latest = new Map();
+  for (const publication of publications || []) {
+    const {issue_id,issue_version,published_at,snapshot} = publication;
+    if (!uuid.test(issue_id || '') || !Number.isInteger(issue_version) || issue_version < 1 || !published_at || !Number.isFinite(Date.parse(published_at)) || snapshot?.kind !== 'stadium') continue;
+    if (snapshot.id && snapshot.id !== issue_id) continue;
+    const prior = latest.get(issue_id);
+    if (!prior || issue_version > prior.issue_version) latest.set(issue_id,publication);
+  }
+  return [...latest.values()].sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at)||a.issue_id.localeCompare(b.issue_id)).map(({issue_id,issue_version,published_at,snapshot})=>({
+    id:issue_id,version:issue_version,published_at,
+    title:snapshot.title || 'Stadionheft',date:snapshot.publishes_on || published_at.slice(0,10),
+    url:newsletterStadiumUrl(issue_id,issue_version,origin),
+  }));
 }
 
 export function selectNewsletterStadiumCover(covers,stadiumIssue='') {
-  if (typeof stadiumIssue!=='string' || stadiumIssue.length>100 || stadiumIssue && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(stadiumIssue)) throw new Error('Bitte ein gültiges Stadionheft auswählen.');
-  const selected=stadiumIssue ? covers.find(cover=>cover.slug===stadiumIssue) : covers[0];
-  if (!selected) throw new Error('Das gewählte Stadionheft ist nicht mehr im Homepage-Archiv verfügbar. Bitte die Auswahl prüfen.');
+  const id=normalizeNewsletterStadiumIssue(stadiumIssue);
+  if (!id) return covers[0] || null;
+  const selected=covers.find(cover=>cover.id===id);
+  if (!selected) throw new Error('Das gewählte Stadionheft ist nicht als veröffentlichte Ausgabe in der Club Suite verfügbar. Bitte die Auswahl prüfen.');
   return selected;
-}
-
-export function parseNewsletterStadiumCover(html,load,stadiumIssue='') {
-  return selectNewsletterStadiumCover(parseNewsletterStadiumArchive(html,load),stadiumIssue);
-}
-
-export async function loadNewsletterStadiumArchive({load,fetcher=fetch}) {
-  const response=await fetcher(NEWSLETTER_STADIUM_ARCHIVE,{redirect:'error',signal:AbortSignal.timeout(10000)});
-  if (!response.ok) throw new Error('Das Stadionheft-Archiv ist gerade nicht erreichbar. Bitte die Vorschau erneut öffnen.');
-  const html=await response.text();
-  if (html.length>2000000) throw new Error('Die Antwort des Stadionheft-Archivs ist zu groß.');
-  return parseNewsletterStadiumArchive(html,load);
-}
-
-export async function loadNewsletterStadiumCover({load,fetcher=fetch,stadiumIssue=''}) {
-  return selectNewsletterStadiumCover(await loadNewsletterStadiumArchive({load,fetcher}),stadiumIssue);
 }

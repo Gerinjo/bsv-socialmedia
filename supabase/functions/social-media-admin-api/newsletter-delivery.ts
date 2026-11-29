@@ -6,10 +6,9 @@ import {NEWSLETTER_UNSUBSCRIBE_LINK} from '../../../src/newsletter-unsubscribe.m
 import {withEditorialPeople} from '../_shared/editorial-people.ts';
 import {withNewsletterGalleryImages} from '../_shared/editorial-galleries.ts';
 import {withEditorialTeamPhotos} from '../_shared/editorial-team-photo.ts';
-import {load as loadNewsletterArchiveHtml} from 'npm:cheerio@1.2.0';
-import {loadNewsletterStadiumCover} from '../../../src/newsletter-stadium-cover.mjs';
+import {loadNewsletterStadiumCover} from '../_shared/newsletter-stadium.ts';
 
-export async function handleNewsletterDelivery(db:any,actor:string,body:any,{deliver=deliverNewsletters,loadStadiumCover=(stadiumIssue='')=>loadNewsletterStadiumCover({load:loadNewsletterArchiveHtml,stadiumIssue})}={}){
+export async function handleNewsletterDelivery(db:any,actor:string,body:any,{deliver=deliverNewsletters,loadStadiumCover=(stadiumIssue='')=>loadNewsletterStadiumCover(db,stadiumIssue)}={}){
  const rpc=async(payload:any)=>{const {data,error}=await db.rpc('newsletter_delivery_request',{actor,payload});if(error)throw error;return data;};
  if(body.action==='editorial_cancel_newsletter')return rpc({action:'cancel',issueId:body.issueId,version:body.version});
  const immediate=body.action==='editorial_send_newsletter_now';

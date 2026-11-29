@@ -4,7 +4,6 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import {load as loadCalendarHtml} from 'cheerio';
 import {loadNewsletterCalendar} from '../src/newsletter-calendar.mjs';
-import {loadNewsletterStadiumCover,loadNewsletterStadiumArchive} from '../src/newsletter-stadium-cover.mjs';
 import { isSuiteRoutePath } from '../src/suite-navigation.mjs';
 
 import {PDFDocument,rgb} from 'pdf-lib';
@@ -85,6 +84,7 @@ const files = new Map([
   ['/preview-newsletter-sponsors.mjs','admin-site/preview/newsletter-sponsors.mjs'],
   ["/club-email.mjs", "src/club-email.mjs"],
   ["/newsletter.mjs", "src/newsletter.mjs"],
+  ['/newsletter-stadium-cover.mjs','src/newsletter-stadium-cover.mjs'],
   ['/newsletter-delivery.mjs','src/newsletter-delivery.mjs'],
   ["/newsletter-example.mjs", "src/newsletter-example.mjs"],
   ["/preview-team-photos.mjs", "admin-site/preview/team-photos.mjs"],
@@ -124,16 +124,6 @@ const server = createServer(async (request, response) => {
   }
   const path = new URL(request.url, "http://localhost").pathname;
   try {
-    if (path === '/preview-newsletter-stadium-cover') {
-      response.setHeader('Content-Type','application/json');
-      response.end(JSON.stringify(await loadNewsletterStadiumCover({load:loadCalendarHtml,stadiumIssue:new URL(request.url,'http://localhost').searchParams.get('issue') || ''})));
-      return;
-    }
-    if (path === '/preview-newsletter-stadium-archive') {
-      response.setHeader('Content-Type','application/json');
-      response.end(JSON.stringify(await loadNewsletterStadiumArchive({load:loadCalendarHtml})));
-      return;
-    }
     if (path === '/preview-newsletter-calendar') {
       response.setHeader('Content-Type','application/json');
       response.end(JSON.stringify(await loadNewsletterCalendar({load:loadCalendarHtml})));
@@ -174,7 +164,7 @@ const server = createServer(async (request, response) => {
     }
     if (/^\/newsletter\/[a-z0-9-]+$/.test(path)) {
       response.setHeader('Content-Type','text/html; charset=utf-8');
-      response.end(`<!doctype html><html lang="de"><meta charset="utf-8"><title>Newsletter</title><body><p id="message">Newsletter wird geladen …</p><script type="module">import {editorialPreviewPublication} from '/preview-api.mjs';import {renderNewsletterReader} from '/newsletter.mjs';try{const snapshot=await editorialPreviewPublication(location.pathname.split('/').pop(),new URLSearchParams(location.search).get('version'));if(snapshot.kind!=='newsletter')throw new Error('Newsletter nicht gefunden.');const template=await (await fetch('/newsletter-template.html')).text();document.open();document.write(renderNewsletterReader(snapshot,template));document.close();}catch(error){document.querySelector('#message').textContent=error.message;}</script></body></html>`);
+      response.end(`<!doctype html><html lang="de"><meta charset="utf-8"><title>Newsletter</title><body><p id="message">Newsletter wird geladen …</p><script type="module">import {editorialPreviewPublication} from '/preview-api.mjs';import {renderNewsletterReader} from '/newsletter.mjs';try{const snapshot=await editorialPreviewPublication(location.pathname.split('/').pop(),new URLSearchParams(location.search).get('version'));if(snapshot.kind!=='newsletter')throw new Error('Newsletter nicht gefunden.');const template=await (await fetch('/newsletter-template.html')).text();document.open();document.write(renderNewsletterReader(snapshot,template,{stadiumOrigin:location.origin}));document.close();}catch(error){document.querySelector('#message').textContent=error.message;}</script></body></html>`);
       return;
     }
     if (/^\/stadionheft\/[a-z0-9-]+$/.test(path)) {

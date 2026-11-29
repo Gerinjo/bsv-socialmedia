@@ -1,3 +1,4 @@
+import {newsletterStadiumArchive,selectNewsletterStadiumCover} from '/newsletter-stadium-cover.mjs';
 import {trainerFinancePreviewApi} from '/preview-trainer-finances.mjs';
 import {contractPortalPreviewApi} from '/preview-trainer-contract-portal.mjs';
 import {trainerContractsPreviewApi} from '/preview-trainer-contracts.mjs';
@@ -370,15 +371,11 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       break;
     }
     case 'editorial_newsletter_stadium_archive': {
-      const response=await fetch('/preview-newsletter-stadium-archive');
-      if (!response.ok) throw new Error('Die Stadionhefte konnten nicht geladen werden.');
-      result={covers:await response.json()};
+      result={covers:localStadiumArchive(state)};
       break;
     }
     case 'editorial_newsletter_stadium_cover': {
-      const response=await fetch('/preview-newsletter-stadium-cover?issue='+encodeURIComponent(body.stadiumIssue || ''));
-      if (!response.ok) throw new Error('Das aktuelle Stadionheft-Cover konnte nicht geladen werden.');
-      result={cover:await response.json()};
+      result={cover:localStadiumCover(state,body.stadiumIssue || '')};
       break;
     }
     case "editorial_list":
@@ -405,9 +402,7 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       const values = normalizeEditorialIssue(body);
       let stadiumIssue;
       if (values.kind === 'newsletter' && (!body.id || body.stadiumIssue !== undefined)) {
-        const response=await fetch('/preview-newsletter-stadium-cover?issue='+encodeURIComponent(body.stadiumIssue || ''));
-        if (!response.ok) throw new Error('Bitte ein verfügbares Stadionheft auswählen.');
-        stadiumIssue=(await response.json()).slug;
+        stadiumIssue=localStadiumCover(state,body.stadiumIssue || '')?.id || '';
       }
       let issue = state.issues.find((i) => i.id === body.id);
       if (body.id && !issue) throw new Error("Ausgabe nicht gefunden.");
@@ -417,11 +412,11 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
         if (issue.kind !== values.kind)
           throw new Error("Die Ausgabeart kann nicht geändert werden.");
         Object.assign(issue, values, { version: issue.version + 1 });
-        if (stadiumIssue) issue.newsletter_settings={...issue.newsletter_settings,stadiumIssue};
+        if (stadiumIssue !== undefined) issue.newsletter_settings={...issue.newsletter_settings,stadiumIssue};
         if(issue.newsletter_delivery?.status==='scheduled')Object.assign(issue.newsletter_delivery,{status:'cancelled',last_error:'Ausgabe geändert. Erneute Freigabe erforderlich.'});
       } else {
         issue = { ...values, id: crypto.randomUUID(), version: 1 };
-        if (stadiumIssue) issue.newsletter_settings={stadiumIssue};
+        if (stadiumIssue !== undefined) issue.newsletter_settings={stadiumIssue};
         state.issues.push(issue);
         for (const seed of editorialSeeds(issue.kind, teams)) {
           const saved = article(seed, issue.id);
@@ -455,10 +450,7 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       const issue = state.issues.find(issue => issue.id === body.issueId);
       if (!issue || issue.kind !== 'newsletter' || issue.version !== body.version) throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
       const settings=normalizeNewsletterSettings(body.settings);
-      if (settings.stadiumIssue && settings.stadiumIssue !== issue.newsletter_settings?.stadiumIssue) {
-        const response=await fetch('/preview-newsletter-stadium-cover?issue='+encodeURIComponent(settings.stadiumIssue));
-        if (!response.ok) throw new Error('Bitte ein verfügbares Stadionheft auswählen.');
-      }
+      if (settings.stadiumIssue && settings.stadiumIssue !== issue.newsletter_settings?.stadiumIssue) localStadiumCover(state,settings.stadiumIssue);
       issue.newsletter_settings = settings;
       touch(state, issue.id);
       result = {issue};
@@ -812,6 +804,19 @@ export function createClient() {
   };
 }
 
+function localStadiumPublications(state) {
+  return state.publications.map(snapshot=>({issue_id:snapshot.id,issue_version:snapshot.version,published_at:snapshot.published_at,snapshot}));
+}
+function localStadiumArchive(state) {
+  return newsletterStadiumArchive(localStadiumPublications(state),location.origin);
+}
+function localStadiumCover(state,issueId='') {
+  const selected=selectNewsletterStadiumCover(localStadiumArchive(state),issueId);
+  if (!selected) return null;
+  const snapshot=state.publications.find(snapshot=>snapshot.id===selected.id && snapshot.version===selected.version);
+  return {...selected,photo_url:snapshot.cover_url || null,alt:snapshot.cover_alt || `Cover · ${selected.title}`};
+}
+
 function localNewsletterSource(state, id, version, full = false) {
   if (version !== undefined && (!Number.isInteger(version) || version < 1)) throw new Error('Ungültige Heftfassung.');
   const snapshot = state.publications.filter(p => p.id === id && (version === undefined || p.version === version)).at(-1);
@@ -825,9 +830,7 @@ export async function editorialPreviewPublication(id, version = null) {
   if (!snapshot)
     throw new Error("Diese Ausgabe ist noch nicht veröffentlicht.");
   if (snapshot.kind === 'newsletter') {
-    const response=await fetch('/preview-newsletter-stadium-cover?issue='+encodeURIComponent(snapshot.newsletter_settings?.stadiumIssue || ''));
-    if (!response.ok) throw new Error('Das aktuelle Stadionheft-Cover konnte nicht geladen werden.');
-    return localSnapshotGalleries(withPreviewAdvertisements({...structuredClone(snapshot),newsletter_stadium_cover:await response.json()}));
+    return localSnapshotGalleries(withPreviewAdvertisements({...structuredClone(snapshot),newsletter_stadium_cover:localStadiumCover(load(),snapshot.newsletter_settings?.stadiumIssue || '')}));
   }
   return localSnapshotGalleries(withPreviewAdvertisements(structuredClone(snapshot)));
 }

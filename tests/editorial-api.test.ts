@@ -53,18 +53,18 @@ const request = {
   body: "Neu",
   status: "draft",
 };
-Deno.test('newsletter cover action loads the public archive server-side and ignores caller-supplied images',async()=>{
- const cover={photo_url:'https://bsvnordstern.de/images/stadionheft/2026-27-ausgabe-5.jpg',url:'https://bsvnordstern.de/media/stadionheft/2026-27-ausgabe-5'};
+Deno.test('newsletter cover action loads the Suite publication server-side and ignores caller-supplied images',async()=>{
+ const cover={photo_url:'https://suite.bsvnordstern.de/covers/20000000-0000-4000-8000-000000000002.jpg',url:'https://suite.bsvnordstern.de/stadionheft/20000000-0000-4000-8000-000000000002?version=3'};
  const {db,calls}=database([]);
  assert.deepEqual(await handleEditorial(db,'actor',{action:'editorial_newsletter_stadium_cover',cover_url:'https://example.org/draft.jpg'},{loadStadiumCover:async()=>cover}),{cover});
  assert.equal(calls.length,0);
 });
 Deno.test('newsletter creation stores the selected or latest stadium edition in the same insert',async()=>{
  const fields={action:'editorial_save_issue',kind:'newsletter',title:'Neue Post',starts_on:'2026-11-01',closes_on:'2026-11-20',publishes_on:'2026-11-29'};
- for(const chosen of [undefined,'2026-27-ausgabe-3']){
-  const slug=chosen||'2026-27-ausgabe-5';
+ for(const chosen of [undefined,'10000000-0000-4000-8000-000000000001']){
+  const slug=chosen||'20000000-0000-4000-8000-000000000002';
   const {db,calls}=database([{id:'created',newsletter_settings:{stadiumIssue:slug}}]);
-  const result=await handleEditorial(db,'actor',{...fields,...(chosen?{stadiumIssue:chosen}:{})},{loadStadiumCover:async(value='')=>{assert.equal(value,chosen||'');return {slug};}});
+  const result=await handleEditorial(db,'actor',{...fields,...(chosen?{stadiumIssue:chosen}:{})},{loadStadiumCover:async(value='')=>{assert.equal(value,chosen||'');return {id:slug,slug};}});
   assert.equal(result.issue.newsletter_settings.stadiumIssue,slug);
   assert.equal(calls.length,1);
   assert.equal(calls[0].table,'editorial_issues');
@@ -74,12 +74,15 @@ Deno.test('newsletter creation stores the selected or latest stadium edition in 
  const unavailable=database([]);
  await assert.rejects(()=>handleEditorial(unavailable.db,'actor',fields,{loadStadiumCover:async()=>{throw Error('Nicht verfügbar');}}),/Nicht verfügbar/);
  assert.equal(unavailable.calls.length,0);
+ const empty=database([{id:'created',newsletter_settings:{stadiumIssue:''}}]);
+ await handleEditorial(empty.db,'actor',fields,{loadStadiumCover:async()=>null});
+ assert.deepEqual(empty.calls[0].insert.newsletter_settings,{stadiumIssue:''});
 });
 Deno.test('planning changes retain other newsletter settings while changing the selected stadium edition',async()=>{
- const issue={id:'newsletter',kind:'newsletter',version:7,newsletter_settings:{maxWords:80,stadiumIssue:'2026-27-ausgabe-5'}};
+ const issue={id:'newsletter',kind:'newsletter',version:7,newsletter_settings:{maxWords:80,stadiumIssue:'20000000-0000-4000-8000-000000000002'}};
  const {db,calls}=database([issue,{...issue,version:8}]);
- await handleEditorial(db,'actor',{action:'editorial_save_issue',id:issue.id,version:7,kind:'newsletter',title:'Post',starts_on:'2026-11-01',closes_on:'2026-11-20',publishes_on:'2026-11-29',stadiumIssue:'2026-27-ausgabe-3'},{loadStadiumCover:async(slug='')=>({slug})});
- assert.deepEqual(calls[1].update.newsletter_settings,{maxWords:80,stadiumIssue:'2026-27-ausgabe-3'});
+ await handleEditorial(db,'actor',{action:'editorial_save_issue',id:issue.id,version:7,kind:'newsletter',title:'Post',starts_on:'2026-11-01',closes_on:'2026-11-20',publishes_on:'2026-11-29',stadiumIssue:'10000000-0000-4000-8000-000000000001'},{loadStadiumCover:async(slug='')=>({id:slug,slug})});
+ assert.deepEqual(calls[1].update.newsletter_settings,{maxWords:80,stadiumIssue:'10000000-0000-4000-8000-000000000001'});
  assert.ok(calls[1].filters.some(([key,value]:any[])=>key==='version'&&value===7));
 });
 Deno.test('newsletter deletion uses a service-only versioned RPC; legacy completion cannot bypass dispatch approval', async () => {
@@ -556,14 +559,14 @@ Deno.test('newsletter dispatch validates the exact confirmation before any datab
 Deno.test('newsletter approval freezes server-rendered mail after versioned preparation and never calls Resend',async()=>{
  const previous=Deno.env.get('RESEND_API_KEY');Deno.env.set('RESEND_API_KEY','local-test-only');
  try{
-  const snapshot={id:'newsletter',version:7,kind:'newsletter',title:'Approved edition',publishes_on:'2030-07-01',articles:[{id:'article',title:'News',status:'ready',body:'The approved body'}]};
+  const snapshot={id:'newsletter',version:7,kind:'newsletter',title:'Approved edition',newsletter_settings:{stadiumIssue:'10000000-0000-4000-8000-000000000001'},publishes_on:'2030-07-01',articles:[{id:'article',title:'News',status:'ready',body:'The approved body'}]};
   const {db,calls}=database([{snapshot,recipient:'jerome.ernsberger@gmail.com',scheduledAt:'2030-07-01T16:00:00Z'},[],{delivery:{status:'scheduled'}}]);
-  const r=await handleEditorial(db,'actor',{action:'editorial_approve_newsletter',issueId:'newsletter',version:7,confirmation:'FREIGABE',to:['bad@example.com'],html:'INJECTED',actor:'spoofed'},{loadStadiumCover:async()=>({photo_url:'https://bsvnordstern.de/images/stadionheft/2026-27-ausgabe-5.jpg',url:'https://bsvnordstern.de/media/stadionheft/2026-27-ausgabe-5',title:'Ausgabe 5'})});
+  const r=await handleEditorial(db,'actor',{action:'editorial_approve_newsletter',issueId:'newsletter',version:7,confirmation:'FREIGABE',to:['bad@example.com'],html:'INJECTED',actor:'spoofed'},{loadStadiumCover:async(slug='')=>{assert.equal(slug,'10000000-0000-4000-8000-000000000001');return {id:slug,slug,version:3,photo_url:'https://suite.bsvnordstern.de/covers/10000000-0000-4000-8000-000000000001.jpg',url:'https://suite.bsvnordstern.de/stadionheft/10000000-0000-4000-8000-000000000001?version=3',title:'Ausgabe 3'};}});
   assert.equal(r.delivery.status,'scheduled');assert.equal(calls[0].args.actor,'actor');assert.equal(calls[0].args.payload.action,'prepare');
   assert.equal(calls[2].args.payload.action,'approve');assert.equal(calls[2].args.payload.version,7);
   const mail=calls[2].args.payload.email;
   assert.match(mail.html,/The approved body/);assert.doesNotMatch(mail.html,/INJECTED|\{\{\{RESEND/);
-  assert.ok(mail.html.includes('2026-27-ausgabe-5.jpg'));
+  assert.ok(mail.html.includes('10000000-0000-4000-8000-000000000001.jpg'));
   assert.match(mail.text,/abmelden\?vorschau=1/);assert.equal(mail.to,undefined);assert.equal(mail.bcc,undefined);
  }finally{if(previous===undefined)Deno.env.delete('RESEND_API_KEY');else Deno.env.set('RESEND_API_KEY',previous);}
 });

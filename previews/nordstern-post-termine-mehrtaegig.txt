@@ -49,18 +49,6 @@ Dieser Beispieltext zeigt, wie sich die Terminkacheln zwischen zwei Beiträgen e
 
 Weiterlesen: #artikel-news
 
-Titelbild des Stadionhefts vom 28.11.2026: https://bsvnordstern.de/images/stadionheft/2026-27-ausgabe-5.jpg
-
-
-NORDSTERN NEWS · UNSERE STADIONHEFTE
-
-Mannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.
-
-Digitales Stadionheft durchblättern: https://gerinjo.github.io/bsv-stadionheft-pages/
-
-Cover des aktuellen Stadionhefts: https://bsvnordstern.de/images/stadionheft/2026-27-ausgabe-5.jpg
-Stadionheft öffnen: https://bsvnordstern.de/media/stadionheft/2026-27-ausgabe-5
-
 
 BSV Nordstern e.V. Radolfzell
 Schlesierstraße 43 · 78315 Radolfzell

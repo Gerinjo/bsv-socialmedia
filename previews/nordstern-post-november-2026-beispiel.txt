@@ -16,6 +16,16 @@ Wenn die Tage kürzer werden, rücken wir im Verein ein Stück näher zusammen. 
 
 Mit dieser Nordstern Post nehmen wir euch mit auf eine kleine Runde durch unseren Verein. Es geht um die Freude am Fußball, um Menschen, die mit anpacken, und um die vielen kleinen Momente, die aus einem Sportplatz ein Zuhause machen. Viel Spaß beim Lesen!
 
+Weiterlesen: #artikel-example-0
+
+
+TERMINE IM BLICK · 4 WOCHEN
+06.11.2026 bis 03.12.2026
+
+Zum Vereinskalender → https://bsvnordstern.de/verein/termine/
+
+BSV-Helferlisten findet ihr immer auf https://linktr.ee/bsvevents
+
 
 Junge Sterne: Mut wächst mit jedem Ballkontakt
 Nordstern-Redaktion (Beispiel)
@@ -25,6 +35,8 @@ Ein gelungener Pass, ein mutiges Dribbling oder das erste Tor im Training: Für 
 Stellt euch einen Trainingsnachmittag vor, an dem die Älteren den Jüngeren ihre Lieblingsübung zeigen. Es wird ausprobiert, gelacht und gegenseitig angefeuert. Genau solche Geschichten möchten wir hier künftig erzählen – nah an den Kindern und mit einem Dank an alle, die sie begleiten.
 
 Euer Kind möchte den Fußball kennenlernen? Die aktuellen Ansprechpartner und Angebote findet ihr auf unserer Vereinswebsite: https://gerinjo.github.io/bsv-website/
+
+Weiterlesen: #artikel-example-1
 
 
 Dabei sein: Ein Heimspiel ist mehr als 90 Minuten
@@ -36,6 +48,8 @@ Unser Vorschlag für euren nächsten freien Spieltag: Bringt jemanden mit, der s
 
 Welche Partien als Nächstes anstehen, könnt ihr über die Mannschaftsseiten auf unserer Website nachsehen. Für diese Beispielausgabe nennen wir bewusst noch keine konkreten Spieltermine.
 
+Weiterlesen: #artikel-example-2
+
 
 Gemeinsam mehr ermöglichen: Deine Stunde zählt
 Nordstern-Redaktion (Beispiel)
@@ -45,6 +59,8 @@ Nicht jede helfende Hand muss gleich ein ganzes Ehrenamt übernehmen. Manchmal r
 Mit dieser Rubrik möchten wir künftig kleine, überschaubare Aufgaben sichtbar machen. Dazu gehört jeweils eine klare Ansprechperson – und die einfache Frage: Wer hat Lust, dabei zu sein?
 
 Auch der Förderverein und unsere Partner gehören in diesen Blick aufs Miteinander. Was ihre Unterstützung konkret ermöglicht, erzählen wir am besten an einem echten Beispiel aus dem Vereinsalltag. Für die fertige Ausgabe ergänzen wir hier eine abgestimmte Aktion mit Kontakt und Termin.
+
+Weiterlesen: #artikel-example-3
 
 
 Zum Schluss: Eure Geschichten gehören hierher
@@ -59,12 +75,7 @@ Eure Nordstern-Redaktion
 
 Redaktioneller Hinweis: Diese Ausgabe ist ein Gestaltungsvorschlag mit erfundenen Texten. Vor einem Versand werden Berichte, Ansprechpartner und Termine durch echte, freigegebene Inhalte ersetzt.
 
-
-NORDSTERN NEWS · UNSERE STADIONHEFTE
-
-Mannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.
-
-Digitales Stadionheft durchblättern: https://gerinjo.github.io/bsv-stadionheft-pages/
+Weiterlesen: #artikel-example-4
 
 
 BSV Nordstern e.V. Radolfzell

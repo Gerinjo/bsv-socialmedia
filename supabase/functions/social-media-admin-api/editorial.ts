@@ -1,6 +1,5 @@
 import {handleNewsletterDelivery} from './newsletter-delivery.ts';
-import {load as loadNewsletterArchiveHtml} from 'npm:cheerio@1.2.0';
-import {loadNewsletterStadiumCover,loadNewsletterStadiumArchive} from '../../../src/newsletter-stadium-cover.mjs';
+import {loadNewsletterStadiumCover,loadNewsletterStadiumArchive} from '../_shared/newsletter-stadium.ts';
 import { prepareEditorialTeamPhoto, resolveEditorialTeamPhoto, loadEditorialTeamPhotos } from '../_shared/editorial-team-photo.ts';
 import { prepareEditorialGalleries, withArticleGalleries, withNewsletterGalleryImages } from '../_shared/editorial-galleries.ts';
 import { loadEditorialPeople, prepareEditorialPeople, publicEditorialPeople, withEditorialPeople } from '../_shared/editorial-people.ts';
@@ -63,7 +62,7 @@ async function loadNewsletterSource(db: any, sourceIssueId: unknown, sourceVersi
   return newsletterSource(publication,{full});
 }
 
-export async function handleEditorial(db: any, userId: string, body: any, {loadStadiumCover=(stadiumIssue='')=>loadNewsletterStadiumCover({load:loadNewsletterArchiveHtml,stadiumIssue}),loadStadiumArchive=()=>loadNewsletterStadiumArchive({load:loadNewsletterArchiveHtml})}={}) {
+export async function handleEditorial(db: any, userId: string, body: any, {loadStadiumCover=(stadiumIssue='')=>loadNewsletterStadiumCover(db,stadiumIssue),loadStadiumArchive=()=>loadNewsletterStadiumArchive(db)}={}) {
   const action = body.action;
   if (action === 'editorial_newsletter_stadium_archive') return {covers:await loadStadiumArchive()};
   if (action === 'editorial_newsletter_stadium_cover') return {cover:await loadStadiumCover(body.stadiumIssue ?? '')};
@@ -132,7 +131,9 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     if (!body.id) {
       if (issue.kind === 'newsletter') {
         const cover = await loadStadiumCover(body.stadiumIssue ?? '');
-        const created = await row(db.from('editorial_issues').insert({...issue,created_by:userId,newsletter_settings:{stadiumIssue:cover.slug}}).select().single());
+        // Newsletters have no seeded articles or cover template. Keep the new
+        // issue and its initial stadium choice together in one atomic insert.
+        const created = await row(db.from('editorial_issues').insert({...issue,created_by:userId,newsletter_settings:{stadiumIssue:cover?.id || ''}}).select().single());
         return {issue:created};
       }
       const teams = await row(
@@ -158,7 +159,7 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     const updatedIssue: any = {...issue};
     if (issue.kind === 'newsletter' && body.stadiumIssue !== undefined) {
       const cover = await loadStadiumCover(body.stadiumIssue);
-      updatedIssue.newsletter_settings = {...current.newsletter_settings,stadiumIssue:cover.slug};
+      updatedIssue.newsletter_settings = {...current.newsletter_settings,stadiumIssue:cover?.id || ''};
     }
     const saved = await row(
       db

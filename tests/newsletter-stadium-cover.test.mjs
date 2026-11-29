@@ -1,38 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {load} from 'cheerio';
-import {parseNewsletterStadiumCover,parseNewsletterStadiumArchive,selectNewsletterStadiumCover,loadNewsletterStadiumCover,NEWSLETTER_STADIUM_ARCHIVE} from '../src/newsletter-stadium-cover.mjs';
-const card=(issue,date)=>`<article class="issue"><a class="cover"><img src="/images/stadionheft/${issue}.jpg" alt="Cover ${issue}"></a><span class="season">Saison 2026/27</span><h3>Ausgabe ${issue}</h3><time datetime="${date}"></time><a class="read" href="/media/stadionheft/${issue}">Lesen</a></article>`;
-const page=cards=>`<main><section class="archive">${cards}</section></main>`;
-test('archive import selects the newest complete cover even when entries are unsorted',()=>{
- const cover=parseNewsletterStadiumCover(page(card('3','2026-10-24')+card('1','2026-09-26')+card('5','2026-11-28')),load);
- assert.equal(cover.photo_url,'https://bsvnordstern.de/images/stadionheft/5.jpg');
- assert.equal(cover.url,'https://bsvnordstern.de/media/stadionheft/5');
- assert.equal(cover.title,'Ausgabe 5 · Saison 2026/27');
- assert.equal(cover.date,'2026-11-28');
-  const optimized=parseNewsletterStadiumCover(page(card('5','2026-11-28').replace('/images/stadionheft/5.jpg','/images/optimized/stadionheft/5.jpg.w1800.webp')),load);
-  assert.equal(optimized.photo_url,'https://bsvnordstern.de/images/stadionheft/5.jpg');
+import {newsletterStadiumArchive,selectNewsletterStadiumCover,normalizeNewsletterStadiumIssue} from '../src/newsletter-stadium-cover.mjs';
+const older='10000000-0000-4000-8000-000000000001';
+const latest='20000000-0000-4000-8000-000000000002';
+const publication=(id,version,published_at,title)=>({issue_id:id,issue_version:version,published_at,snapshot:{id,kind:'stadium',title,publishes_on:published_at.slice(0,10),cover_path:id+'/cover.jpg',articles:[{body:'PRIVATE BODY'}]}});
+const source=[publication(older,1,'2026-09-01T12:00:00Z','Älteres Heft'),publication(latest,1,'2026-10-01T12:00:00Z','Alte Fassung'),publication(latest,3,'2026-11-01T12:00:00Z','Veröffentlichte Ausgabe')];
+test('only published Suite stadium editions enter the selector, newest first and once per issue',()=>{
+ const covers=newsletterStadiumArchive([...source,{...source[0],published_at:null},{...source[0],issue_id:'draft'}, {...source[0],snapshot:{...source[0].snapshot,kind:'newsletter'}}]);
+ assert.deepEqual(covers.map(cover=>[cover.id,cover.version]),[[latest,3],[older,1]]);
+ assert.equal(covers[0].url,`https://suite.bsvnordstern.de/stadionheft/${latest}?version=3`);
+ assert.equal(covers[0].title,'Veröffentlichte Ausgabe');
+ assert.doesNotMatch(JSON.stringify(covers),/PRIVATE BODY|cover_path|Homepage|github/);
 });
-test('archive import rejects incomplete pages, invalid dates and images outside the public cover directory',()=>{
- for(const html of ['<h1>Error</h1>',page(card('5','2026-02-30')),page(card('5','2026-11-28').replace('/images/stadionheft/5.jpg','https://example.org/private.jpg'))]){
-  assert.throws(()=>parseNewsletterStadiumCover(html,load),/Cover konnte nicht/);
- }
+test('the latest Suite issue is the default and older selected issues stay explicit',()=>{
+ const covers=newsletterStadiumArchive(source);
+ assert.equal(selectNewsletterStadiumCover(covers).id,latest);
+ assert.equal(selectNewsletterStadiumCover(covers,older).id,older);
+ assert.equal(selectNewsletterStadiumCover([]),null);
+ assert.throws(()=>selectNewsletterStadiumCover(covers,'30000000-0000-4000-8000-000000000003'),/nicht als veröffentlichte Ausgabe/);
+ for(const value of ['https://example.org','../private',true])assert.throws(()=>selectNewsletterStadiumCover(covers,value),/Club Suite/);
 });
-test('cover fetch uses the public archive without redirects or private storage links',async()=>{
- const cover=await loadNewsletterStadiumCover({load,fetcher:async(url,options)=>{
-  assert.equal(url,NEWSLETTER_STADIUM_ARCHIVE);assert.equal(options.redirect,'error');assert.ok(options.signal instanceof AbortSignal);
-  return new Response(page(card('5','2026-11-28')));
- }});
- assert.ok(cover.photo_url.endsWith('/5.jpg'));
- await assert.rejects(loadNewsletterStadiumCover({load,fetcher:async()=>new Response('',{status:503})}),/nicht erreichbar/);
-});
-test('archive offers all published editions and retains an explicitly chosen older edition',async()=>{
- const html=page(card('3','2026-10-24')+card('5','2026-11-28')+card('1','2026-09-26'));
- const covers=parseNewsletterStadiumArchive(html,load);
- assert.deepEqual(covers.map(cover=>cover.slug),['5','3','1']);
- assert.equal(selectNewsletterStadiumCover(covers).slug,'5');
- assert.equal(parseNewsletterStadiumCover(html,load,'3').photo_url,'https://bsvnordstern.de/images/stadionheft/3.jpg');
- const selected=await loadNewsletterStadiumCover({load,stadiumIssue:'3',fetcher:async()=>new Response(html)});
- assert.equal(selected.slug,'3');
- for(const slug of ['missing','https://example.org/cover','../private',true]) assert.throws(()=>selectNewsletterStadiumCover(covers,slug),/gewählte Stadionheft|gültiges Stadionheft/);
+test('old website issue slugs migrate to the latest internal edition without external lookups',()=>{
+ const covers=newsletterStadiumArchive(source);
+ assert.equal(normalizeNewsletterStadiumIssue('2026-27-ausgabe-5'),'');
+ assert.equal(selectNewsletterStadiumCover(covers,'2026-27-ausgabe-5').id,latest);
+ assert.equal(selectNewsletterStadiumCover([],'2026-27-ausgabe-5'),null);
 });
