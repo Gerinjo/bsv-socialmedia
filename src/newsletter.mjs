@@ -1,5 +1,5 @@
 import {BSV_EMAIL_CSS,BSV_EMAIL_HEADER,bsvEmailHeader,buildClubSponsorFooter} from './club-email.mjs';
-import {BSV_CHRISTMAS_HEADER} from './christmas-header.mjs';
+import {BSV_CHRISTMAS_HEADER,BSV_LIGHT_HEADER} from './christmas-header.mjs';
 import {renderNewsletterSports} from './newsletter-sports.mjs';
 import {suiteBrandColors,suiteBrandRibbon,suiteBrandBackgroundText,suiteBrandPalette,suiteBrandTextOn,SUITE_BRAND_DEFAULT} from './suite-brand.mjs';
 import {suiteBrandTheme} from './brand-themes.mjs';
@@ -425,9 +425,7 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const hero=suiteBrandBackgroundText(colors);
   const theme = suiteBrandTheme(snapshot.brand?.theme_key || 'football');
   const neutral=suiteBrandPalette(colors)?.key==='bsv_white';
-  const headerColors=theme==='christmas' ? BSV_CHRISTMAS_HEADER : neutral
-    ? {background:colors.background,ink:colors.ink,muted:colors.panel,accent:colors.accent}
-    : BSV_EMAIL_HEADER;
+  const headerColors=neutral ? BSV_LIGHT_HEADER : theme==='christmas' ? BSV_CHRISTMAS_HEADER : BSV_EMAIL_HEADER;
   if(!newsletterLayoutHidden(snapshot,'sponsor:club')&&!rows.some(row=>row.includes('data-newsletter-sponsors'))){const rowStart=rows.length,textStart=text.length;const partners=newsletterSponsorSelection(sponsorPools?.general,`${snapshot.id}:footer:general`);if(partners.length){const footer=buildClubSponsorFooter(partners.map(p=>({...p,width:112,height:64,website:p.website||'https://bsvnordstern.de/werbepartner'})),{whiteBackground:true});rows.push(footer.html);text.push(footer.text);}remember('sponsor:club',rowStart,textStart);}
   const planned=newsletterLayout(snapshot,{full,includeStadium:Boolean(coverMarkup || magazineLinks.length)});
   const ordered=planned.map(item=>blocks.get(item.layoutKey)).filter(Boolean);
@@ -456,10 +454,10 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
     .replace(/bgcolor="#092f20"/g,`bgcolor="${colors.background}"`) : generated;
 
   const headerPattern=/<!--newsletter-header:start-->[\s\S]*?<!--newsletter-header:end-->/;
-  const metadata=values.BRAND+`<p style="margin:0 0 14px;color:${headerColors.muted};font-size:12px;line-height:20px;">${values.EDITION}</p>`+values.KICKER;
-  const header=bsvEmailHeader({colors:headerColors,width:960,gutter:'28px',compact:!values.HEADLINE,
-    leadingHtml:values.HEADLINE ? metadata : '',
-    contentHtml:(values.HEADLINE || metadata)+values.INTRO+values.THEME_CAPTION,
+  const metadata=`<p style="margin:0 0 14px;color:${headerColors.muted};font-size:12px;line-height:20px;">${values.EDITION}</p>`+values.KICKER;
+  const header=bsvEmailHeader({colors:headerColors,width:960,gutter:'28px',compact:Boolean(values.BRAND) || !values.HEADLINE,
+    contentHtml:values.BRAND || values.HEADLINE,
+    followingHtml:metadata+(values.BRAND ? values.HEADLINE : '')+values.INTRO+values.THEME_CAPTION,
   });
   const emailHtml=html.replace(headerPattern,()=>`<!--newsletter-header:start-->${header}<!--newsletter-header:end-->`);
   // Calendar type colors and photo contrast stay fixed across issue palettes.

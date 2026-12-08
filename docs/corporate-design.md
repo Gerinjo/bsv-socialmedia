@@ -21,7 +21,7 @@ Das Vereinswappen steht bevorzugt oben links. Rund um das Wappen bleibt mindeste
 
 Für eine 1080 × 1920 Story beträgt die empfohlene Wappenbreite 104 bis 140 Pixel. Auf unruhigen Fotos wird das Wappen auf einer ruhigen grünen oder cremefarbenen Fläche platziert.
 
-In Vereinsmails, Newslettern und auf dem digitalen Stadionheft-Titelblatt sitzt das BSV-Wappen rechts. Seine sichtbare Oberkante liegt auf der Oberkante der großen Buchstaben des Titels links daneben. Bei ausgeblendeter Newsletter-Überschrift richtet sich das Wappen am ersten sichtbaren Titeltext aus.
+In Vereinsmails, Newslettern und auf dem digitalen Stadionheft-Titelblatt sitzt das BSV-Wappen rechts oben. Seine sichtbare Oberkante liegt auf der Oberkante der ersten großen Titelzeile links daneben. Im Newsletter steht dort der Name, sofern er eingeblendet ist. Bei ausgeblendetem Namen steht dort die Überschrift.
 
 ## 3. Farbpalette
 

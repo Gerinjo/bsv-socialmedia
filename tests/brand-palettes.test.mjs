@@ -5,6 +5,7 @@ import {SUITE_BRAND_DEFAULT,SUITE_BRAND_PALETTES,SUITE_PRIDE_RIBBON,suiteBrandCo
 import {BRAND_PREVIEWS,brandPreviewSvg,brandLetterHtml} from '../src/brand-preview.mjs';
 import {renderEditorialNewsletter} from '../src/newsletter.mjs';
 import {renderEditorialMagazine} from '../src/stadium-reader.mjs';
+import {BSV_LIGHT_HEADER} from '../src/christmas-header.mjs';
 const template=await readFile(new URL('../templates/newsletter.html',import.meta.url),'utf8');
 test('seasonal suggestions and BSV schemes provide validated colors with readable text pairs',()=>{
  assert.equal(SUITE_BRAND_PALETTES.length,10);assert.equal(new Set(SUITE_BRAND_PALETTES.map(p=>p.key)).size,10);
@@ -27,10 +28,13 @@ test('white BSV palette uses neutral surfaces and a readable dark-green accent a
  assert.equal(colors.background,'#ffffff');assert.equal(colors.accent,'#164f32');assert.equal(suiteBrandTextOn(colors.accent,colors.ink),'#ffffff');
  for(const media of BRAND_PREVIEWS){const svg=brandPreviewSvg(media.key,colors);assert.ok(svg.includes('#164f32'));assert.match(svg,/(?:#ffffff|fill="white")/);assert.ok(!svg.includes('#f4d638'));}
  const mail=renderEditorialNewsletter({kind:'newsletter',title:'Weiß & Dunkelgrün',publishes_on:'2027-04-01',brand:{color_scheme:colors,theme_key:'football'},articles:[{title:'Neuigkeiten',body:'Ein weißes Farbschema mit dunkelgrünen Akzenten.',status:'ready'}]},template,{preview:false});
- const header=mail.html.match(/<!--newsletter-header:start-->[\s\S]*?<!--newsletter-header:end-->/)?.[0];assert.ok(header);assert.match(header,/bgcolor="#ffffff"/);assert.match(header,/color:#26332c/);assert.match(header,/solid #164f32/);assert.doesNotMatch(header,/email-header-organic|#f4d638|background-image/);assert.doesNotMatch(mail.html,/<svg|<script/);
+ const header=mail.html.match(/<!--newsletter-header:start-->[\s\S]*?<!--newsletter-header:end-->/)?.[0];assert.ok(header);assert.match(header,/bgcolor="#ffffff"/);assert.match(header,/color:#26332c/);assert.match(header,/solid #164f32/);assert.doesNotMatch(header,/email-header-organic|#f4d638/);assert.doesNotMatch(mail.html,/<svg|<script/);
+ assert.ok(header.includes(`background="${BSV_LIGHT_HEADER.image}"`));
+ assert.ok(header.includes(`src="${BSV_LIGHT_HEADER.image}"`));
  assert.match(brandLetterHtml(colors),/background:#164f32/);
  const magazine=renderEditorialMagazine({kind:'stadium',title:'Unser Verein',publishes_on:'2027-04-01',brand:{color_scheme:colors},articles:[]},false);
  assert.match(magazine,/#cover\{background:#ffffff;color:#26332c\}/);assert.match(magazine,/\.cover-headline,\.cover-headline em\{color:#f5f6f5\}/);assert.match(magazine,/\.cover-edition\{color:#ffffff\}/);
+ assert.match(magazine,/#cover\.light-cover \.masthead\{background:#ffffff url\("data:image\/svg\+xml,/);
 });
 test('CSD rainbow is retained by all preview and download formats and by frozen newsletter and magazine colors',()=>{
  const colors=SUITE_BRAND_PALETTES.find(p=>p.key==='pride').colors;

@@ -1,7 +1,7 @@
 import {suiteBrandColors,suiteBrandRibbon,suiteBrandPalette,suiteBrandTextOn} from './suite-brand.mjs';
 import { stadiumReaderAssets } from "./stadium-reader-assets.mjs";
 import {stadiumArticleKey, stadiumBlockHidden, stadiumCompactSport, stadiumLayoutEntries, stadiumLayoutSettings, stadiumVisibleArticles} from './stadium-layout.mjs';
-import {BSV_CHRISTMAS_HEADER,BSV_CHRISTMAS_HEADER_SVG} from './christmas-header.mjs';
+import {BSV_CHRISTMAS_HEADER,BSV_CHRISTMAS_HEADER_SVG,BSV_LIGHT_HEADER,BSV_LIGHT_HEADER_SVG} from './christmas-header.mjs';
 export function renderEditorialMagazine(snapshot, preview = true) {
   const layout = stadiumLayoutSettings(snapshot);
   const hidden = new Set(layout.hidden);
@@ -212,21 +212,24 @@ export function renderEditorialMagazine(snapshot, preview = true) {
   const emptyArticles = articles.filter(article => !article.hasContent).length;
   if (preview && emptyArticles) edition.note += ` ${emptyArticles} Beiträge sind noch ohne Inhalt und erhalten keine eigene Heftseite.`;
   let brandStyle='';
+  let neutral=false;
   if(snapshot.brand?.color_scheme){
     const c=suiteBrandColors(snapshot.brand.color_scheme);
+    neutral=suiteBrandPalette(c)?.key==='bsv_white';
     brandStyle=`:root{--green:${c.panel};--yellow:${c.accent};--paper:${c.surface};--ink:${c.ink};--muted:${c.panel};--rule:${c.muted}}.photo-shade{background:linear-gradient(0deg,${c.panel} 1%,${c.panel}bc 25%,${c.panel}00 65%)}.cover-stories span{color:${c.accent}}`;
-    if(suiteBrandPalette(c)?.key==='bsv_white')brandStyle+=`#cover{background:${c.background};color:${c.ink}}.cover-topline,.cover-meta{border-color:${c.muted}}.masthead,.cover-stories{background:${c.primary}}.cover-bottom{color:${c.panel}}.cover-headline,.cover-headline em{color:${c.surface}}.cover-edition{color:${suiteBrandTextOn(c.accent,c.ink)}}.cover-stories a{border-color:${c.muted}}.cover-fixture{border-color:${c.muted}}.graphic-cover .cover-photo-wrap::before{color:${c.muted}}.cover-matches{background:${c.accent};color:${suiteBrandTextOn(c.accent,c.ink)}}.scoreboard>div>span{color:${c.surface}}.goal-score{color:${suiteBrandTextOn(c.accent,c.ink)}}.cover-stories span{color:${c.accent}}`;
+    if(neutral)brandStyle+=`#cover{background:${c.background};color:${c.ink}}.cover-topline,.cover-meta{border-color:${c.muted}}.masthead,.cover-stories{background:${c.primary}}.cover-bottom{color:${c.panel}}.cover-headline,.cover-headline em{color:${c.surface}}.cover-edition{color:${suiteBrandTextOn(c.accent,c.ink)}}.cover-stories a{border-color:${c.muted}}.cover-fixture{border-color:${c.muted}}.graphic-cover .cover-photo-wrap::before{color:${c.muted}}.cover-matches{background:${c.accent};color:${suiteBrandTextOn(c.accent,c.ink)}}.scoreboard>div>span{color:${c.surface}}.goal-score{color:${suiteBrandTextOn(c.accent,c.ink)}}.cover-stories span{color:${c.accent}}`;
     const ribbon=suiteBrandRibbon(c);
     if(ribbon.length)brandStyle+=`#cover{border-top:8px solid transparent;border-image:linear-gradient(90deg,${ribbon.map((color,i)=>`${color} ${i*100/6}% ${(i+1)*100/6}%`).join(',')}) 1}`;
   }
   const christmas = snapshot.brand?.theme_key === 'christmas';
-  if (christmas) {
-    const art = `data:image/svg+xml,${encodeURIComponent(BSV_CHRISTMAS_HEADER_SVG)}`;
-    const {background,ink,accent} = BSV_CHRISTMAS_HEADER;
-    brandStyle += `#cover.christmas-cover .masthead{background:${background} url("${art}") right center/100% 100% no-repeat;color:${ink}}#cover.christmas-cover .masthead strong{color:${accent}}`;
+  const coverClass = neutral ? 'light-cover' : 'christmas-cover';
+  if (neutral || christmas) {
+    const art = `data:image/svg+xml,${encodeURIComponent(neutral ? BSV_LIGHT_HEADER_SVG : BSV_CHRISTMAS_HEADER_SVG)}`;
+    const {background,ink,accent} = neutral ? BSV_LIGHT_HEADER : BSV_CHRISTMAS_HEADER;
+    brandStyle += `#cover.${coverClass} .masthead{background:${background} url("${art}") right center/100% 100% no-repeat;color:${ink}}#cover.${coverClass} .masthead strong{color:${accent}}`;
   }
   const boot = `const editions=[${safeJson(edition)}];const editionSponsorships={};\n${stadiumReaderAssets.advertisingScript}\n${stadiumReaderAssets.script}`;
-  const template = christmas ? stadiumReaderAssets.template.replace('class="cover paper"','class="cover paper christmas-cover"') : stadiumReaderAssets.template;
+  const template = neutral || christmas ? stadiumReaderAssets.template.replace('class="cover paper"',`class="cover paper ${coverClass}"`) : stadiumReaderAssets.template;
   return template
     .replace(
       "%%READER_STYLE%%",

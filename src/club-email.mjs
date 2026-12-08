@@ -6,19 +6,20 @@ const emailText=v=>String(v??'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g
 export const BSV_EMAIL_HEADER = {background:'#092f20',ink:'#ffffff',muted:'#d7e5dc',accent:'#f4d638',image:'https://bsvnordstern.de/images/onboarding/email-header-organic.png'};
 export const BSV_EMAIL_CSS='@media only screen and (max-width:480px){.event-header-gutter{padding:26px 20px 32px!important}.event-header-title{font-size:27px!important;line-height:1.2!important}.event-header-logo{width:82px!important;height:auto!important}.event-header-logo-cell{width:96px!important;padding:6px 0 0 12px!important}.event-header-logo-cell-compact{padding-top:5px!important}.bsv-email-content{padding:24px 20px!important}.bsv-email-sponsors{padding:20px 12px!important}}';
 
-export function bsvEmailHeader({title,subtitle='',contentHtml,leadingHtml='',colors=BSV_EMAIL_HEADER,width=680,gutter='34px 28px 40px',compact=false}={}) {
+export function bsvEmailHeader({title,subtitle='',contentHtml,followingHtml='',colors=BSV_EMAIL_HEADER,width=680,gutter='34px 28px 40px',compact=false}={}) {
   const {background,ink,muted,accent,image,position='center'} = colors;
   const backgroundAttribute = image ? ` background="${image}"` : '';
   const backgroundStyle = image ? `background-image:url('${image}');background-size:cover;background-position:${position};background-repeat:no-repeat;` : '';
   const outlookImage = image ? ` type="frame" src="${image}"` : '';
-  const content = contentHtml ?? `<h1 class="event-header-title" style="margin:0 0 14px;font-size:34px;line-height:1.15;color:${ink};overflow-wrap:anywhere;">${emailEscape(title).replaceAll('\n','<br>')}</h1>${subtitle?`<p style="margin:0;color:${muted};font-size:15px;line-height:1.6;overflow-wrap:anywhere;">${emailEscape(subtitle).replaceAll('\n','<br>')}</p>`:''}`;
+  const heading = contentHtml ?? `<h1 class="event-header-title" style="margin:0 0 14px;font-size:34px;line-height:1.15;color:${ink};overflow-wrap:anywhere;">${emailEscape(title).replaceAll('\n','<br>')}</h1>`;
+  const description = contentHtml == null && subtitle ? `<p style="margin:0;color:${muted};font-size:15px;line-height:1.6;overflow-wrap:anywhere;">${emailEscape(subtitle).replaceAll('\n','<br>')}</p>` : '';
+  const identity = `<p style="margin:0 0 14px;font-size:11px;line-height:1.6;letter-spacing:1.5px;text-transform:uppercase;color:${accent};font-weight:700;">BSV Nordstern e.V.<br>Radolfzell · Seit 1956</p>`;
   return `<tr data-bsv-email-header><td bgcolor="${background}"${backgroundAttribute} style="background-color:${background};${backgroundStyle}border-bottom:7px solid ${accent};color:${ink};">
 <!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:${width}px"><v:fill${outlookImage} color="${background}"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td class="event-header-gutter" style="padding:${gutter};">
-<div style="overflow-wrap:anywhere;"><p style="margin:0 0 14px;font-size:11px;line-height:1.6;letter-spacing:1.5px;text-transform:uppercase;color:${accent};font-weight:700;">BSV Nordstern e.V.<br>Radolfzell · Seit 1956</p>${leadingHtml}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;">
-<tr><td valign="top" style="vertical-align:top;overflow-wrap:anywhere;">${content}</td>
-<td class="event-header-logo-cell${compact?' event-header-logo-cell-compact':''}" width="132" align="right" valign="top" style="width:132px;padding:${compact?5:8}px 0 0 20px;text-align:right;vertical-align:top;"><a href="https://bsvnordstern.de/" style="text-decoration:none;"><img class="event-header-logo newsletter-crest" src="https://bsvnordstern.de/images/verein/wappen/bsv-nordstern.png" width="112" height="106" alt="BSV Nordstern Radolfzell" style="display:block;width:112px;max-width:100%;height:auto;margin:0 0 0 auto;border:0;"></a></td></tr>
+<tr><td valign="top" style="vertical-align:top;overflow-wrap:anywhere;">${heading}${identity}${followingHtml}${description}</td>
+<td class="event-header-logo-cell${compact?' event-header-logo-cell-compact':''}" width="132" align="right" valign="top" style="width:132px;padding:${compact?6:8}px 0 0 20px;text-align:right;vertical-align:top;"><a href="https://bsvnordstern.de/" style="text-decoration:none;"><img class="event-header-logo newsletter-crest" src="https://bsvnordstern.de/images/verein/wappen/bsv-nordstern.png" width="112" height="106" alt="BSV Nordstern Radolfzell" style="display:block;width:112px;max-width:100%;height:auto;margin:0 0 0 auto;border:0;"></a></td></tr>
 </table></td></tr></table>
 <!--[if gte mso 9]></v:textbox></v:rect><![endif]--></td></tr>`;
 }

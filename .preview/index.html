@@ -2399,22 +2399,37 @@ export const BSV_CHRISTMAS_HEADER = {
   position:'right center',
 };
 
-export const BSV_CHRISTMAS_VIEWBOX = '0 0 1440 560';
+export const BSV_LIGHT_HEADER = {
+  background:'#ffffff',
+  ink:'#26332c',
+  muted:'#164f32',
+  accent:'#164f32',
+  image:'https://suite.bsvnordstern.de/brand/headers/light-v1.png',
+  position:'right center',
+};
 
-export const BSV_CHRISTMAS_SHAPES = `
-  <rect width="1440" height="560" fill="${BSV_CHRISTMAS_HEADER.background}"/>
-  <path d="M0 0H1440V216C1220 336 1118 118 885 137C585 162 390 324 0 179Z" fill="#164f32" opacity=".55"/>
-  <path d="M0 383C262 248 397 365 663 401C947 440 1097 263 1440 344V560H0Z" fill="#061f15" opacity=".8"/>
-  <path d="M0 501C279 575 411 413 722 460C981 499 1188 593 1440 451V560H0Z" fill="#236342" opacity=".45"/>
-  <g fill="none" stroke="${BSV_CHRISTMAS_HEADER.accent}" stroke-width="2">
+export const BSV_ORGANIC_HEADER_VIEWBOX = '0 0 1440 560';
+
+function organicHeaderShapes(background,[upper,middle,lower],stroke) {
+  return `
+  <rect width="1440" height="560" fill="${background}"/>
+  <path d="M0 0H1440V216C1220 336 1118 118 885 137C585 162 390 324 0 179Z" fill="${upper}" opacity=".55"/>
+  <path d="M0 383C262 248 397 365 663 401C947 440 1097 263 1440 344V560H0Z" fill="${middle}" opacity=".8"/>
+  <path d="M0 501C279 575 411 413 722 460C981 499 1188 593 1440 451V560H0Z" fill="${lower}" opacity=".45"/>
+  <g fill="none" stroke="${stroke}" stroke-width="2">
     <path d="M-30 190C335 345 589 151 889 132C1113 117 1265 331 1470 196" opacity=".22"/>
     <path d="M-30 499C222 587 432 405 729 453C970 492 1226 586 1470 432" opacity=".34"/>
     <circle cx="1222" cy="65" r="142" opacity=".26"/>
     <circle cx="1222" cy="65" r="220" opacity=".19"/>
     <circle cx="1222" cy="65" r="302" opacity=".13"/>
   </g>`;
+}
 
-export const BSV_CHRISTMAS_HEADER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="560" viewBox="${BSV_CHRISTMAS_VIEWBOX}">${BSV_CHRISTMAS_SHAPES}</svg>`;
+const organicHeaderSvg = shapes => `<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="560" viewBox="${BSV_ORGANIC_HEADER_VIEWBOX}">${shapes}</svg>`;
+export const BSV_CHRISTMAS_SHAPES = organicHeaderShapes(BSV_CHRISTMAS_HEADER.background,['#164f32','#061f15','#236342'],BSV_CHRISTMAS_HEADER.accent);
+export const BSV_LIGHT_SHAPES = organicHeaderShapes(BSV_LIGHT_HEADER.background,['#e7e9e8','#f1f2f1','#cfd4d2'],'#87928c');
+export const BSV_CHRISTMAS_HEADER_SVG = organicHeaderSvg(BSV_CHRISTMAS_SHAPES);
+export const BSV_LIGHT_HEADER_SVG = organicHeaderSvg(BSV_LIGHT_SHAPES);
 
 
 export const BRAND_PREVIEWS = [{key:'homepage',label:'Homepage',detail:'Startseite · Desktop & Mobil'}, {key:'stadium',label:'Stadionheft',detail:'Titelblatt · A4'}, {key:'newsletter',label:'Newsletter',detail:'Nordstern Post · E-Mail'}, {key:'letter',label:'Briefpapier',detail:'A4 · mit Kopf- und Fußzeile'}];
@@ -2426,23 +2441,24 @@ export function brandPreviewSvg(kind, colors, theme='football', crest='') {
   const lines=(x,y,width,count=3)=>Array.from({length:count},(_,i)=>`<rect x="${x}" y="${y+i*14}" width="${width-(i===count-1?45:0)}" height="4" rx="2" fill="${c.ink}" opacity=".18"/>`).join('');
   const star=(x,y)=>`<path transform="translate(${x} ${y})" d="m0-13 4 9 9 4-9 4-4 9-4-9-9-4 9-4Z" fill="${c.accent}"/>`;
   const christmas = theme === 'christmas';
-  const headingInk = christmas ? BSV_CHRISTMAS_HEADER.ink : onPanel;
-  const headingAccent = christmas ? BSV_CHRISTMAS_HEADER.accent : c.accent;
-  const headingMuted = christmas ? BSV_CHRISTMAS_HEADER.muted : muted;
-  const holidayHeader = (x,y,width,height) => christmas ? `<svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="${BSV_CHRISTMAS_VIEWBOX}" preserveAspectRatio="none" aria-hidden="true">${BSV_CHRISTMAS_SHAPES}</svg>` : '';
+  const heading = neutral ? BSV_LIGHT_HEADER : christmas ? BSV_CHRISTMAS_HEADER : null;
+  const headingInk = heading?.ink ?? onPanel;
+  const headingAccent = heading?.accent ?? c.accent;
+  const headingMuted = heading?.muted ?? muted;
+  const headerArt = (x,y,width,height) => heading ? `<svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="${BSV_ORGANIC_HEADER_VIEWBOX}" preserveAspectRatio="none" aria-hidden="true">${neutral ? BSV_LIGHT_SHAPES : BSV_CHRISTMAS_SHAPES}</svg>` : '';
   const crestImage = (x,y,width) => /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(crest)
     ? `<image href="${crest}" x="${x}" y="${y}" width="${width}" height="${width*501/530}" aria-label="BSV-Wappen"/>` : '';
   let body;
   if(kind==='homepage')body=`<rect width="680" height="420" fill="${c.surface}"/><rect width="680" height="52" fill="${panel}"/>${star(26,26)}${text(49,31,'BSV NORDSTERN',15,onPanel,800)}${text(432,30,'Verein    Fußball    Termine',10,onPanel)}<rect y="52" width="680" height="276" fill="${c.background}"/><path d="M345 55v272m110-272v272m110-272v272M335 166h345" stroke="${c.muted}" opacity=".12" fill="none"/>${text(32,98,'GEMEINSAM. STARK. SEIT 1956.',11,hero.accent,700)}${text(32,145,'Mehr als',38,hero.ink,800)}${text(32,188,'nur ein Verein.',38,hero.ink,800)}${text(34,217,'Seit 1956 bewegen wir Radolfzell.',12,hero.muted)}<rect x="32" y="242" width="153" height="39" rx="5" fill="${c.accent}"/>${text(46,266,'Mitglied werden  ↗',13,onAccent,700)}<g transform="translate(397 71) scale(.75)">${motif}</g>${text(32,367,'Immer im Einsatz.',23,c.panel,800)}<rect x="32" y="384" width="185" height="22" rx="4" fill="${c.primary}"/><rect x="231" y="384" width="185" height="22" rx="4" fill="${c.muted}"/><rect x="430" y="384" width="217" height="22" rx="4" fill="${c.panel}"/>`;
   if(kind==='stadium')body=`<rect width="680" height="420" fill="${c.surface}"/><rect x="204" y="16" width="272" height="388" fill="${panel}"/>
-    ${holidayHeader(204,40,272,77)}<path d="M217 38h246" stroke="${c.muted}"/>${text(219,31,'RADOLFZELL · SEIT 1956',8,muted,600)}
+    ${headerArt(204,40,272,77)}<path d="M217 38h246" stroke="${c.muted}"/>${text(219,31,'RADOLFZELL · SEIT 1956',8,muted,600)}
     ${text(218,75,'NORDSTERN',29,headingInk,900)}${text(219,105,'Stadionheft',29,headingAccent,700)}${crestImage(417,54,44)}
     ${text(219,127,'HEIMSPIEL · AUSGABE 01',8,muted)}<rect x="204" y="139" width="272" height="170" fill="${c.background}"/><g transform="translate(288 136) scale(.54)">${motif}</g>
     ${text(219,328,'Unser Verein.',27,onPanel,700)}${text(219,355,'Unsere Geschichten.',22,c.accent,700)}<rect x="204" y="369" width="272" height="35" fill="${c.primary}"/>${text(219,391,'AKTIVE  ·  JUNGE STERNE  ·  VEREINSLEBEN',8,c.ink,700)}`;
   if(kind==='newsletter')body=`<rect width="680" height="420" fill="${c.surface}"/><rect x="122" y="16" width="436" height="388" fill="white"/><rect x="122" y="16" width="436" height="202" fill="${panel}"/>
-    ${holidayHeader(122,16,436,202)}<rect x="122" y="16" width="436" height="5" fill="${headingAccent}"/>
-    ${text(146,48,'✦ NORDSTERN POST',17,headingAccent,800)}${text(146,68,'NEUES AUS DEM VEREIN',8,headingMuted,600)}
-    ${text(146,119,'Gemeinsam',29,headingInk,800)}${text(146,151,'mehr erleben.',29,headingInk,800)}${crestImage(480,98,52)}${text(146,183,'Menschen. Mannschaften. Geschichten.',9,headingInk)}
+    ${headerArt(122,16,436,202)}<rect x="122" y="16" width="436" height="5" fill="${headingAccent}"/>
+    ${text(146,48,'✦ NORDSTERN POST',17,headingAccent,800)}${crestImage(480,36,52)}${text(146,68,'NEUES AUS DEM VEREIN',8,headingMuted,600)}
+    ${text(146,119,'Gemeinsam',29,headingInk,800)}${text(146,151,'mehr erleben.',29,headingInk,800)}${text(146,183,'Menschen. Mannschaften. Geschichten.',9,headingInk)}
     <g transform="translate(424 230) scale(.35)">${motif}</g>${text(146,249,'Ein Blick ins Vereinsleben',19,c.panel,700)}${lines(146,270,260,4)}<rect x="146" y="334" width="130" height="27" rx="3" fill="${c.primary}"/>${text(157,352,'Zum Stadionheft  →',10,c.ink,700)}
     <rect x="122" y="379" width="436" height="25" fill="${c.background}"/>${text(146,395,'BSV Nordstern  ·  Impressum  ·  Datenschutz  ·  Abmelden',8,hero.muted)}`;
   if(kind==='letter')body=`<rect width="680" height="420" fill="${c.surface}"/><rect x="204" y="16" width="272" height="388" fill="white"/><rect x="204" y="16" width="272" height="7" fill="${c.panel}"/>${star(226,49)}${text(245,45,'BSV NORDSTERN',12,c.panel,800)}${text(245,59,'RADOLFZELL · SEIT 1956',6,c.ink)}<g transform="translate(420 28) scale(.13)">${motif}</g><path d="M219 80h241" stroke="${c.primary}"/>${text(219,94,'BSV Nordstern · Schlesierstraße 43 · 78315 Radolfzell',5,c.panel)}${text(219,116,'Vorname Nachname',8)}${text(219,129,'Straße und Hausnummer',8)}${text(219,142,'PLZ Ort',8)}${text(219,178,'Dein Verein. Deine Gemeinschaft.',11,c.panel,700)}${text(219,206,'Liebe Mitglieder,',8)}${lines(219,222,235,5)}${text(219,308,'Mit sportlichen Grüßen',8)}${text(219,329,'BSV Nordstern Radolfzell',9,c.panel,700)}<path d="M219 365h241" stroke="${c.panel}"/>${text(219,380,'BSV Nordstern e.V. Radolfzell',7,c.panel,700)}${text(219,391,'bsvnordstern.de · info@bsvnordstern.de',6)}<rect x="204" y="399" width="272" height="5" fill="${c.accent}"/>`;
@@ -4880,21 +4896,24 @@ export const stadiumReaderAssets={"template":"\u003c!doctype html>\n\u003chtml l
   const emptyArticles = articles.filter(article => !article.hasContent).length;
   if (preview && emptyArticles) edition.note += ` ${emptyArticles} Beiträge sind noch ohne Inhalt und erhalten keine eigene Heftseite.`;
   let brandStyle='';
+  let neutral=false;
   if(snapshot.brand?.color_scheme){
     const c=suiteBrandColors(snapshot.brand.color_scheme);
+    neutral=suiteBrandPalette(c)?.key==='bsv_white';
     brandStyle=`:root{--green:${c.panel};--yellow:${c.accent};--paper:${c.surface};--ink:${c.ink};--muted:${c.panel};--rule:${c.muted}}.photo-shade{background:linear-gradient(0deg,${c.panel} 1%,${c.panel}bc 25%,${c.panel}00 65%)}.cover-stories span{color:${c.accent}}`;
-    if(suiteBrandPalette(c)?.key==='bsv_white')brandStyle+=`#cover{background:${c.background};color:${c.ink}}.cover-topline,.cover-meta{border-color:${c.muted}}.masthead,.cover-stories{background:${c.primary}}.cover-bottom{color:${c.panel}}.cover-headline,.cover-headline em{color:${c.surface}}.cover-edition{color:${suiteBrandTextOn(c.accent,c.ink)}}.cover-stories a{border-color:${c.muted}}.cover-fixture{border-color:${c.muted}}.graphic-cover .cover-photo-wrap::before{color:${c.muted}}.cover-matches{background:${c.accent};color:${suiteBrandTextOn(c.accent,c.ink)}}.scoreboard>div>span{color:${c.surface}}.goal-score{color:${suiteBrandTextOn(c.accent,c.ink)}}.cover-stories span{color:${c.accent}}`;
+    if(neutral)brandStyle+=`#cover{background:${c.background};color:${c.ink}}.cover-topline,.cover-meta{border-color:${c.muted}}.masthead,.cover-stories{background:${c.primary}}.cover-bottom{color:${c.panel}}.cover-headline,.cover-headline em{color:${c.surface}}.cover-edition{color:${suiteBrandTextOn(c.accent,c.ink)}}.cover-stories a{border-color:${c.muted}}.cover-fixture{border-color:${c.muted}}.graphic-cover .cover-photo-wrap::before{color:${c.muted}}.cover-matches{background:${c.accent};color:${suiteBrandTextOn(c.accent,c.ink)}}.scoreboard>div>span{color:${c.surface}}.goal-score{color:${suiteBrandTextOn(c.accent,c.ink)}}.cover-stories span{color:${c.accent}}`;
     const ribbon=suiteBrandRibbon(c);
     if(ribbon.length)brandStyle+=`#cover{border-top:8px solid transparent;border-image:linear-gradient(90deg,${ribbon.map((color,i)=>`${color} ${i*100/6}% ${(i+1)*100/6}%`).join(',')}) 1}`;
   }
   const christmas = snapshot.brand?.theme_key === 'christmas';
-  if (christmas) {
-    const art = `data:image/svg+xml,${encodeURIComponent(BSV_CHRISTMAS_HEADER_SVG)}`;
-    const {background,ink,accent} = BSV_CHRISTMAS_HEADER;
-    brandStyle += `#cover.christmas-cover .masthead{background:${background} url("${art}") right center/100% 100% no-repeat;color:${ink}}#cover.christmas-cover .masthead strong{color:${accent}}`;
+  const coverClass = neutral ? 'light-cover' : 'christmas-cover';
+  if (neutral || christmas) {
+    const art = `data:image/svg+xml,${encodeURIComponent(neutral ? BSV_LIGHT_HEADER_SVG : BSV_CHRISTMAS_HEADER_SVG)}`;
+    const {background,ink,accent} = neutral ? BSV_LIGHT_HEADER : BSV_CHRISTMAS_HEADER;
+    brandStyle += `#cover.${coverClass} .masthead{background:${background} url("${art}") right center/100% 100% no-repeat;color:${ink}}#cover.${coverClass} .masthead strong{color:${accent}}`;
   }
   const boot = `const editions=[${safeJson(edition)}];const editionSponsorships={};\n${stadiumReaderAssets.advertisingScript}\n${stadiumReaderAssets.script}`;
-  const template = christmas ? stadiumReaderAssets.template.replace('class="cover paper"','class="cover paper christmas-cover"') : stadiumReaderAssets.template;
+  const template = neutral || christmas ? stadiumReaderAssets.template.replace('class="cover paper"',`class="cover paper ${coverClass}"`) : stadiumReaderAssets.template;
   return template
     .replace(
       "%%READER_STYLE%%",
@@ -5104,19 +5123,20 @@ const emailText=v=>String(v??'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g
 const BSV_EMAIL_HEADER = {background:'#092f20',ink:'#ffffff',muted:'#d7e5dc',accent:'#f4d638',image:'https://bsvnordstern.de/images/onboarding/email-header-organic.png'};
 const BSV_EMAIL_CSS='@media only screen and (max-width:480px){.event-header-gutter{padding:26px 20px 32px!important}.event-header-title{font-size:27px!important;line-height:1.2!important}.event-header-logo{width:82px!important;height:auto!important}.event-header-logo-cell{width:96px!important;padding:6px 0 0 12px!important}.event-header-logo-cell-compact{padding-top:5px!important}.bsv-email-content{padding:24px 20px!important}.bsv-email-sponsors{padding:20px 12px!important}}';
 
-function bsvEmailHeader({title,subtitle='',contentHtml,leadingHtml='',colors=BSV_EMAIL_HEADER,width=680,gutter='34px 28px 40px',compact=false}={}) {
+function bsvEmailHeader({title,subtitle='',contentHtml,followingHtml='',colors=BSV_EMAIL_HEADER,width=680,gutter='34px 28px 40px',compact=false}={}) {
   const {background,ink,muted,accent,image,position='center'} = colors;
   const backgroundAttribute = image ? ` background="${image}"` : '';
   const backgroundStyle = image ? `background-image:url('${image}');background-size:cover;background-position:${position};background-repeat:no-repeat;` : '';
   const outlookImage = image ? ` type="frame" src="${image}"` : '';
-  const content = contentHtml ?? `<h1 class="event-header-title" style="margin:0 0 14px;font-size:34px;line-height:1.15;color:${ink};overflow-wrap:anywhere;">${emailEscape(title).replaceAll('\n','<br>')}</h1>${subtitle?`<p style="margin:0;color:${muted};font-size:15px;line-height:1.6;overflow-wrap:anywhere;">${emailEscape(subtitle).replaceAll('\n','<br>')}</p>`:''}`;
+  const heading = contentHtml ?? `<h1 class="event-header-title" style="margin:0 0 14px;font-size:34px;line-height:1.15;color:${ink};overflow-wrap:anywhere;">${emailEscape(title).replaceAll('\n','<br>')}</h1>`;
+  const description = contentHtml == null && subtitle ? `<p style="margin:0;color:${muted};font-size:15px;line-height:1.6;overflow-wrap:anywhere;">${emailEscape(subtitle).replaceAll('\n','<br>')}</p>` : '';
+  const identity = `<p style="margin:0 0 14px;font-size:11px;line-height:1.6;letter-spacing:1.5px;text-transform:uppercase;color:${accent};font-weight:700;">BSV Nordstern e.V.<br>Radolfzell · Seit 1956</p>`;
   return `<tr data-bsv-email-header><td bgcolor="${background}"${backgroundAttribute} style="background-color:${background};${backgroundStyle}border-bottom:7px solid ${accent};color:${ink};">
 <!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:${width}px"><v:fill${outlookImage} color="${background}"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td class="event-header-gutter" style="padding:${gutter};">
-<div style="overflow-wrap:anywhere;"><p style="margin:0 0 14px;font-size:11px;line-height:1.6;letter-spacing:1.5px;text-transform:uppercase;color:${accent};font-weight:700;">BSV Nordstern e.V.<br>Radolfzell · Seit 1956</p>${leadingHtml}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;">
-<tr><td valign="top" style="vertical-align:top;overflow-wrap:anywhere;">${content}</td>
-<td class="event-header-logo-cell${compact?' event-header-logo-cell-compact':''}" width="132" align="right" valign="top" style="width:132px;padding:${compact?5:8}px 0 0 20px;text-align:right;vertical-align:top;"><a href="https://bsvnordstern.de/" style="text-decoration:none;"><img class="event-header-logo newsletter-crest" src="https://bsvnordstern.de/images/verein/wappen/bsv-nordstern.png" width="112" height="106" alt="BSV Nordstern Radolfzell" style="display:block;width:112px;max-width:100%;height:auto;margin:0 0 0 auto;border:0;"></a></td></tr>
+<tr><td valign="top" style="vertical-align:top;overflow-wrap:anywhere;">${heading}${identity}${followingHtml}${description}</td>
+<td class="event-header-logo-cell${compact?' event-header-logo-cell-compact':''}" width="132" align="right" valign="top" style="width:132px;padding:${compact?6:8}px 0 0 20px;text-align:right;vertical-align:top;"><a href="https://bsvnordstern.de/" style="text-decoration:none;"><img class="event-header-logo newsletter-crest" src="https://bsvnordstern.de/images/verein/wappen/bsv-nordstern.png" width="112" height="106" alt="BSV Nordstern Radolfzell" style="display:block;width:112px;max-width:100%;height:auto;margin:0 0 0 auto;border:0;"></a></td></tr>
 </table></td></tr></table>
 <!--[if gte mso 9]></v:textbox></v:rect><![endif]--></td></tr>`;
 }
@@ -5548,9 +5568,7 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const hero=suiteBrandBackgroundText(colors);
   const theme = suiteBrandTheme(snapshot.brand?.theme_key || 'football');
   const neutral=suiteBrandPalette(colors)?.key==='bsv_white';
-  const headerColors=theme==='christmas' ? BSV_CHRISTMAS_HEADER : neutral
-    ? {background:colors.background,ink:colors.ink,muted:colors.panel,accent:colors.accent}
-    : BSV_EMAIL_HEADER;
+  const headerColors=neutral ? BSV_LIGHT_HEADER : theme==='christmas' ? BSV_CHRISTMAS_HEADER : BSV_EMAIL_HEADER;
   if(!newsletterLayoutHidden(snapshot,'sponsor:club')&&!rows.some(row=>row.includes('data-newsletter-sponsors'))){const rowStart=rows.length,textStart=text.length;const partners=newsletterSponsorSelection(sponsorPools?.general,`${snapshot.id}:footer:general`);if(partners.length){const footer=buildClubSponsorFooter(partners.map(p=>({...p,width:112,height:64,website:p.website||'https://bsvnordstern.de/werbepartner'})),{whiteBackground:true});rows.push(footer.html);text.push(footer.text);}remember('sponsor:club',rowStart,textStart);}
   const planned=newsletterLayout(snapshot,{full,includeStadium:Boolean(coverMarkup || magazineLinks.length)});
   const ordered=planned.map(item=>blocks.get(item.layoutKey)).filter(Boolean);
@@ -5579,10 +5597,10 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
     .replace(/bgcolor="#092f20"/g,`bgcolor="${colors.background}"`) : generated;
 
   const headerPattern=/<!--newsletter-header:start-->[\s\S]*?<!--newsletter-header:end-->/;
-  const metadata=values.BRAND+`<p style="margin:0 0 14px;color:${headerColors.muted};font-size:12px;line-height:20px;">${values.EDITION}</p>`+values.KICKER;
-  const header=bsvEmailHeader({colors:headerColors,width:960,gutter:'28px',compact:!values.HEADLINE,
-    leadingHtml:values.HEADLINE ? metadata : '',
-    contentHtml:(values.HEADLINE || metadata)+values.INTRO+values.THEME_CAPTION,
+  const metadata=`<p style="margin:0 0 14px;color:${headerColors.muted};font-size:12px;line-height:20px;">${values.EDITION}</p>`+values.KICKER;
+  const header=bsvEmailHeader({colors:headerColors,width:960,gutter:'28px',compact:Boolean(values.BRAND) || !values.HEADLINE,
+    contentHtml:values.BRAND || values.HEADLINE,
+    followingHtml:metadata+(values.BRAND ? values.HEADLINE : '')+values.INTRO+values.THEME_CAPTION,
   });
   const emailHtml=html.replace(headerPattern,()=>`<!--newsletter-header:start-->${header}<!--newsletter-header:end-->`);
   // Calendar type colors and photo contrast stay fixed across issue palettes.

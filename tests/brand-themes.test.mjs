@@ -7,7 +7,7 @@ import {SUITE_BRAND_DEFAULT,SUITE_BRAND_PALETTES} from '../src/suite-brand.mjs';
 import {BRAND_THEME_VERSIONS} from '../src/brand-theme-versions.mjs';
 import {renderEditorialNewsletter} from '../src/newsletter.mjs';
 import {renderEditorialMagazine} from '../src/stadium-reader.mjs';
-import {BSV_CHRISTMAS_HEADER} from '../src/christmas-header.mjs';
+import {BSV_CHRISTMAS_HEADER,BSV_LIGHT_HEADER} from '../src/christmas-header.mjs';
 const colors={...SUITE_BRAND_DEFAULT,panel:'#204870',accent:'#dfab23',surface:'#fefcfa'};
 test('themes reject URLs and injected SVG or CSS',()=>{
  assert.throws(()=>suiteBrandTheme('<img src=x>'));
@@ -34,7 +34,22 @@ test('email uses the snapshot palette and a durable PNG seasonal motif, keeping 
  const header=mail.html.match(/<!--newsletter-header:start-->[\s\S]*?<!--newsletter-header:end-->/)[0];
  assert.ok(header.includes(`background="${BSV_CHRISTMAS_HEADER.image}"`));
  assert.ok(header.includes(`src="${BSV_CHRISTMAS_HEADER.image}"`),'Outlook receives the same artwork');
- assert.match(header,/<tr><td valign="top"[^>]*><h1[^>]*>[\s\S]*?<\/h1>[\s\S]*?<\/td>\s*<td class="event-header-logo-cell"[^>]*align="right" valign="top"/);
+ assert.match(header,/<tr><td valign="top"[^>]*><p class="newsletter-brand"[\s\S]*?<\/p>[\s\S]*?<\/td>\s*<td class="event-header-logo-cell[^"]*"[^>]*align="right" valign="top"/);
+});
+
+test('light winter and Christmas mail put the name and crest at the top with gray ornaments',async()=>{
+ const white=SUITE_BRAND_PALETTES.find(palette=>palette.key==='bsv_white').colors;
+ const template=await readFile(new URL('../templates/newsletter.html',import.meta.url),'utf8');
+ const snapshot={kind:'newsletter',title:'BSV Newsletter 12/26',publishes_on:'2026-12-08',articles:[]};
+ for(const theme of ['winter','christmas']){
+  const issue={...snapshot,brand:{color_scheme:white,theme_key:theme}};
+  const render=settings=>renderEditorialNewsletter({...issue,newsletter_settings:settings},template).html;
+  const header=render({}).match(/<!--newsletter-header:start-->[\s\S]*?<!--newsletter-header:end-->/)[0];
+  assert.ok(header.includes(BSV_LIGHT_HEADER.image));
+  assert.doesNotMatch(header,/christmas-v1\.png/);
+  assert.match(header,/<td valign="top"[^>]*><p class="newsletter-brand"[^>]*>✦ NORDSTERN POST<\/p>/);
+  assert.match(render({showName:false}),/<td valign="top"[^>]*><h1[^>]*>BSV Newsletter 12\/26<\/h1>/);
+ }
 });
 test('magazine renders frozen brand without relying on the live feed',()=>{
  const html=renderEditorialMagazine({id:'design-test',title:'Weihnachtsausgabe',publishes_on:'2026-12-01',brand:{color_scheme:colors,theme_key:'christmas'},articles:[]},false);
