@@ -113,6 +113,32 @@ Deno.test('newsletter deletion uses a service-only versioned RPC; legacy complet
     }
   }
 });
+Deno.test('stadium layout checks item ownership and uses a version- and kind-checked write', async () => {
+  const target = {id:'stadium',kind:'stadium',version:7};
+  const settings = {order:['block:calendar','article:story'],hidden:['block:contacts'],eventForecastWeeks:6,eventLimit:8};
+  const payload = {action:'editorial_save_stadium_layout',issueId:target.id,version:target.version,settings};
+  const {db,calls}=database([target,[{id:'story'}],{...target,version:8}]);
+  await handleEditorial(db,'actor',payload);
+  assert.deepEqual(calls[2].update,{stadium_layout:settings});
+  assert.ok(calls[2].filters.some(([key,value]:any[])=>key==='version'&&value===7));
+  assert.ok(calls[2].filters.some(([key,value]:any[])=>key==='kind'&&value==='stadium'));
+  const invalid=database([target,[{id:'story'}]]);
+  await assert.rejects(() => handleEditorial(invalid.db,'actor',{...payload,settings:{...settings,hidden:['article:other-issue']}}),/nicht mehr verfügbar/);
+  assert.equal(invalid.calls.length,2);
+  const stale=database([target,[{id:'story'}],null]);
+  await assert.rejects(() => handleEditorial(stale.db,'actor',payload),/geändert/);
+});
+
+Deno.test('stadium deletion delegates only the confirmed issue version to the stadium RPC', async () => {
+  const {db,calls}=database([{removed:true}]);
+  const payload = {action:'editorial_delete_stadium',issueId:'stadium',version:7};
+  assert.deepEqual(await handleEditorial(db,'actor',payload),{removed:true});
+  assert.deepEqual(calls,[{rpc:'delete_editorial_stadium',args:{target:'stadium',expected_version:7}}]);
+  const invalid=database([]);
+  await assert.rejects(() => handleEditorial(invalid.db,'actor',{...payload,version:'7'}),/neu laden/);
+  assert.equal(invalid.calls.length,0);
+});
+
 Deno.test('waiver is an explicit versioned coach-only action that keeps text and can be reversed', async () => {
   const coach = {...current, kind:'coach', status:'ready'};
   const {db,calls}=database([coach,{...coach,status:'waived',version:3}]);
@@ -495,11 +521,32 @@ Deno.test('newsletter layout validates live article membership and saves only se
 });
 
 Deno.test('saving newsletter appearance preserves the independently saved article layout',async()=>{
- const issue={id:'newsletter',kind:'newsletter',version:4,title:'Meine Post',newsletter_settings:{articleOrder:['stadium:import','own:own']}};
+ const issue={id:'newsletter',kind:'newsletter',version:4,title:'Meine Post',newsletter_settings:{articleOrder:['stadium:import','own:own'],layoutHidden:['own:own']}};
  const {db,calls}=database([issue,{...issue,version:5}]);
  await handleEditorial(db,'actor',{action:'editorial_save_newsletter_settings',issueId:issue.id,version:4,settings:{...newsletterDefaults(issue),articleOrder:[],name:'Neuer Name'}});
  assert.deepEqual(calls[1].update.newsletter_settings.articleOrder,issue.newsletter_settings.articleOrder);
+ assert.deepEqual(calls[1].update.newsletter_settings.layoutHidden,issue.newsletter_settings.layoutHidden);
  assert.equal(calls[1].update.newsletter_settings.name,'Neuer Name');
+});
+
+Deno.test('newsletter visibility updates an available entry independently of its saved order',async()=>{
+ const issue={id:'newsletter',kind:'newsletter',version:4,title:'Meine Post',newsletter_settings:{layoutOrder:['own:own','block:announcements'],layoutHidden:['own:removed']}};
+ const articles=[{id:'own',kind:'free',status:'draft'}];
+ const request={action:'editorial_save_newsletter_layout',issueId:issue.id,version:4,visibility:{key:'own:own',hidden:true}};
+ const write=database([issue,articles,{...issue,version:5}]);
+ await handleEditorial(write.db,'actor',request);
+ const settings=write.calls[2].update.newsletter_settings;
+ assert.deepEqual(settings.layoutHidden,['own:removed','own:own']);
+ assert.deepEqual(settings.layoutOrder,issue.newsletter_settings.layoutOrder);
+ assert.deepEqual(write.calls[2].filters,[['id','newsletter'],['version',4]]);
+ const visible=database([{...issue,newsletter_settings:settings},articles,{...issue,version:5}]);
+ await handleEditorial(visible.db,'actor',{...request,visibility:{key:'own:own',hidden:false}});
+ assert.deepEqual(visible.calls[2].update.newsletter_settings.layoutHidden,['own:removed']);
+ for(const key of ['own:another-issue','block:footer']){
+  const denied=database([issue,articles]);
+  await assert.rejects(handleEditorial(denied.db,'actor',{...request,visibility:{key,hidden:true}}),/nicht mehr verfügbar/);
+  assert.ok(denied.calls.every(call=>!call.update));
+ }
 });
 
 Deno.test('full newsletter layout saves system and sponsor blocks while rejecting unavailable blocks',async()=>{

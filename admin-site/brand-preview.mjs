@@ -1,8 +1,9 @@
-export function createBrandPreview(root) {
+export function createBrandPreview(root,crest) {
   let saved,colors,theme;
   const snowRoot=document.createElement('div');root.querySelector('[data-brand-preview="homepage"]').append(snowRoot);const snow=createSeasonalSnow(snowRoot);
   const stage=document.createElement('div'),large=root.querySelector('#brandPreviewLarge'),largeSnowRoot=document.createElement('div');stage.className='brand-preview-stage';large.before(stage);stage.append(large,largeSnowRoot);const largeSnow=createSeasonalSnow(largeSnowRoot);
   const url=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  const previewSvg=kind=>brandPreviewSvg(kind,colors,theme,crest);
   const download=(name,body,type)=>{const link=document.createElement('a'),href=URL.createObjectURL(new Blob([body],{type}));link.href=href;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(href),1000);};
   const palettes=root.querySelector('#brandPalettes');
   palettes.innerHTML=SUITE_BRAND_PALETTES.map(palette=>{
@@ -13,7 +14,7 @@ export function createBrandPreview(root) {
   for(const button of palettes.querySelectorAll('[data-brand-palette]'))button.onclick=()=>{const palette=SUITE_BRAND_PALETTES.find(item=>item.key===button.dataset.brandPalette);colors={...palette.colors};syncColors();render();};
   function render() {
     snow.setTheme(theme);
-    for(const item of BRAND_PREVIEWS){const image=root.querySelector(`[data-brand-preview="${item.key}"] img`);image.src=url(brandPreviewSvg(item.key,colors,theme));}
+    for(const item of BRAND_PREVIEWS){const image=root.querySelector(`[data-brand-preview="${item.key}"] img`);image.src=url(previewSvg(item.key));}
     for(const input of root.querySelectorAll('[name="bsvTheme"]')){input.checked=input.value===theme;const art=input.parentElement.querySelector('.brand-theme-art');art.style.backgroundColor=colors.panel;art.innerHTML=brandThemeSvg(input.value,colors);}
     const palette=suiteBrandPalette(colors);
     for(const button of palettes.querySelectorAll('[data-brand-palette]'))button.setAttribute('aria-pressed',String(button.dataset.brandPalette===palette?.key));
@@ -32,9 +33,9 @@ export function createBrandPreview(root) {
   root.querySelector('#brandRevert').onclick=()=>{colors={...saved.colors};theme=saved.theme;for(const input of root.querySelectorAll('[data-brand-color]'))input.value=colors[input.dataset.brandColor];render();};
   root.querySelector('#brandLetterDownload').onclick=()=>download('bsv-nordstern-briefvorlage.html',brandLetterHtml(colors,theme),'text/html;charset=utf-8');
   const dialog=root.querySelector('#brandPreviewDialog');let selected='homepage';
-  for(const button of root.querySelectorAll('[data-brand-preview]'))button.onclick=()=>{selected=button.dataset.brandPreview;root.querySelector('#brandPreviewTitle').textContent=BRAND_PREVIEWS.find(item=>item.key===selected).label+' · Beispielvorschau';root.querySelector('#brandPreviewLarge').src=url(brandPreviewSvg(selected,colors,theme));dialog.showModal();largeSnow.setTheme(selected==='homepage'?theme:'football');};
+  for(const button of root.querySelectorAll('[data-brand-preview]'))button.onclick=()=>{selected=button.dataset.brandPreview;root.querySelector('#brandPreviewTitle').textContent=BRAND_PREVIEWS.find(item=>item.key===selected).label+' · Beispielvorschau';root.querySelector('#brandPreviewLarge').src=url(previewSvg(selected));dialog.showModal();largeSnow.setTheme(selected==='homepage'?theme:'football');};
   root.querySelector('#brandPreviewClose').onclick=()=>dialog.close();dialog.addEventListener('close',()=>largeSnow.setTheme('football'));
-  root.querySelector('#brandPreviewDownload').onclick=()=>download(`bsv-nordstern-${selected}-${theme}.svg`,brandPreviewSvg(selected,colors,theme),'image/svg+xml');
+  root.querySelector('#brandPreviewDownload').onclick=()=>download(`bsv-nordstern-${selected}-${theme}.svg`,previewSvg(selected),'image/svg+xml');
   return {
     setSaved(value,key='football') {
       const next={colors:suiteBrandColors(value),theme:suiteBrandTheme(key)};

@@ -14,9 +14,12 @@ import {trainerPreviewApi,trainerPersonalPreviewApi} from '/preview-trainer-mana
 import {previewSuiteMembers,previewSuiteProfile,previewSuiteRoles,previewSuiteBrand,previewSuiteMutation,previewSetBrand} from '/preview-suite-users.mjs';
 import { refereePreviewApi } from '/preview-referees.mjs';
 import { cashbookPreviewApi,cashbookPreviewAdmin,cashbookPreviewMembers } from '/preview-cashbook.mjs';
-import { normalizeNewsletterSettings, newsletterSource, newsletterSelection, newsletterArticles, normalizeNewsletterArticleOrder, normalizeNewsletterLayoutOrder, newsletterLayout } from '/newsletter.mjs';
+import { normalizeNewsletterSettings, newsletterSource, newsletterSelection, newsletterArticles, normalizeNewsletterArticleOrder, normalizeNewsletterLayoutOrder, newsletterLayout, newsletterLayoutVisibility } from '/newsletter.mjs';
+import { newsletterLayoutHidden, newsletterVisibleSnapshot } from '/newsletter-visibility.mjs';
 import {validateNewsletterApproval,validateNewsletterSendNow,NEWSLETTER_TEST_RECIPIENT} from '/newsletter-delivery.mjs';
 import { newsletterExample } from '/newsletter-example.mjs';
+import {prepareStadiumCalendar} from '/stadium-calendar.mjs';
+import {saveStadiumLayoutSettings, stadiumBlockHidden, stadiumVisibleArticles} from '/stadium-layout.mjs';
 import { previewTeamPhotos } from '/preview-team-photos.mjs';
 import { previewPeople } from '/preview-people.mjs';
 import { selectEditorialPeople } from '/editorial-people.mjs';
@@ -289,7 +292,7 @@ function currentPreviewEvent(value){
 function refreshPreviewEventArticles(state,issue,{strict=false}={}){
   if(issue.published_at)return;
   const stable=value=>JSON.stringify(value,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b))):item);
-  for(const article of state.articles.filter(article=>article.issue_id===issue.id&&article.kind==='event'&&article.event_snapshot?.source_id)){
+  for(const article of stadiumVisibleArticles(issue,state.articles.filter(article=>article.issue_id===issue.id&&article.kind==='event'&&article.event_snapshot?.source_id))){
     let event;try{event=currentPreviewEvent(article.event_snapshot);}catch(error){if(strict)throw error;continue;}if(!event)continue;
     const body=event.description||event.title;
     if(article.title===event.title&&article.body===body&&stable(article.event_snapshot)===stable(event))continue;
@@ -371,11 +374,13 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       result={delivery:issue.newsletter_delivery};break;
     }
     case 'editorial_complete_newsletter':
+    case 'editorial_delete_stadium':
     case 'editorial_delete_newsletter': {
       const issue = state.issues.find(issue => issue.id === body.issueId);
-      if (!issue || issue.kind !== 'newsletter') throw new Error('Diese Aktion ist nur für Newsletter verfügbar.');
+      const stadium = body.action === 'editorial_delete_stadium';
+      if (!issue || issue.kind !== (stadium ? 'stadium' : 'newsletter')) throw new Error(`Diese Aktion ist nur für ${stadium ? 'Stadionhefte' : 'Newsletter'} verfügbar.`);
       if (!Number.isInteger(body.version) || issue.version !== body.version) throw new Error('Die Ausgabe wurde zwischenzeitlich geändert. Bitte neu laden.');
-      if (body.action === 'editorial_delete_newsletter') {
+      if (body.action !== 'editorial_complete_newsletter') {
         const ids = new Set(state.articles.filter(article => article.issue_id === issue.id).map(article => article.id));
         state.articles = state.articles.filter(article => article.issue_id !== issue.id);
         state.revisions = state.revisions.filter(revision => !ids.has(revision.article_id));
@@ -467,15 +472,36 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       result = {issue};
       break;
     }
+    case 'editorial_save_stadium_layout': {
+      const issue = state.issues.find(item => item.id === body.issueId && item.kind === 'stadium');
+      if (!issue || !Number.isInteger(body.version) || issue.version !== body.version) throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
+      const settings = saveStadiumLayoutSettings(issue,body.settings,state.articles.filter(article => article.issue_id === issue.id));
+      if (JSON.stringify(issue.stadium_layout) !== JSON.stringify(settings)) {
+        issue.stadium_layout = settings;
+        touch(state,issue.id);
+      }
+      result = {issue};
+      break;
+    }
     case 'editorial_save_newsletter_layout': {
       const blocks=body.layoutOrder!==undefined;
-      const order=blocks?normalizeNewsletterLayoutOrder(body.layoutOrder):normalizeNewsletterArticleOrder(body.articleOrder);
       const issue = state.issues.find(issue => issue.id === body.issueId);
       if (!issue || issue.kind !== 'newsletter' || issue.version !== body.version) throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
-      const snapshot={...issue,articles:state.articles.filter(article=>article.issue_id===issue.id)};
-      const available = new Set((blocks?newsletterLayout(snapshot,{includeStadium:true}):newsletterArticles(snapshot)).map(article=>article.layoutKey));
-      if(order.some(key=>!available.has(key)))throw new Error('Die Reihenfolge enthält nicht mehr verfügbare Elemente. Bitte neu laden.');
-      issue.newsletter_settings = {...issue.newsletter_settings,...(blocks?{layoutOrder:order,...(!order.length?{articleOrder:[]}:{} )}:{articleOrder:order,layoutOrder:[]})};
+      const articles = state.articles.filter(article=>article.issue_id===issue.id).map(article=>({...article,
+        department_group:departments.find(department=>department.id===article.department_id)?.audience_group,
+        team_slug:teams.find(team=>team.id===article.team_id)?.slug,
+      }));
+      const snapshot={...issue,articles};
+      const settings = {...issue.newsletter_settings};
+      if (body.visibility !== undefined) {
+        settings.layoutHidden = newsletterLayoutVisibility(snapshot,body.visibility);
+      } else {
+        const order=blocks?normalizeNewsletterLayoutOrder(body.layoutOrder):normalizeNewsletterArticleOrder(body.articleOrder);
+        const available = new Set((blocks?newsletterLayout(snapshot,{includeHidden:true,includeStadium:true}):newsletterArticles(snapshot)).map(article=>article.layoutKey));
+        if(order.some(key=>!available.has(key)))throw new Error('Die Reihenfolge enthält nicht mehr verfügbare Elemente. Bitte neu laden.');
+        Object.assign(settings,blocks?{layoutOrder:order,...(!order.length?{articleOrder:[]}:{} )}:{articleOrder:order,layoutOrder:[]});
+      }
+      issue.newsletter_settings = settings;
       touch(state,issue.id);
       result = {issue};
       break;
@@ -486,6 +512,7 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       const settings=normalizeNewsletterSettings(body.settings);
       settings.articleOrder=normalizeNewsletterArticleOrder(issue.newsletter_settings?.articleOrder ?? []);
       settings.layoutOrder=normalizeNewsletterLayoutOrder(issue.newsletter_settings?.layoutOrder ?? []);
+      settings.layoutHidden=normalizeNewsletterLayoutOrder(issue.newsletter_settings?.layoutHidden ?? []);
       if (settings.stadiumIssue && settings.stadiumIssue !== issue.newsletter_settings?.stadiumIssue) localStadiumCover(state,settings.stadiumIssue);
       issue.newsletter_settings = settings;
       touch(state, issue.id);
@@ -697,15 +724,22 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
           touch(state,issue.id);
         }
       }
-      if (issue.kind === 'stadium' && JSON.stringify(issue.advertising) !== JSON.stringify(previewAdvertising)) {
+      if (issue.kind === 'stadium' && !stadiumBlockHidden(issue,'sponsors') && JSON.stringify(issue.advertising) !== JSON.stringify(previewAdvertising)) {
         issue.advertising = structuredClone(previewAdvertising);
         touch(state, issue.id);
+      }
+      if (issue.kind === 'stadium' && !stadiumBlockHidden(issue,'calendar')) {
+        const calendar = prepareStadiumCalendar(issue,previewClubCalendar(),state.articles.filter(article => article.issue_id === issue.id && article.kind === 'event'));
+        if (JSON.stringify(calendar) !== JSON.stringify(issue.stadium_calendar)) {
+          issue.stadium_calendar = calendar;
+          touch(state,issue.id);
+        }
       }
       if (issue.kind === 'newsletter' && !issue.advertising?.newsletterSponsors) {
         issue.advertising = {issueDate:issue.publishes_on,ads:[],newsletterSponsors:previewNewsletterSponsors};
         touch(state,issue.id);
       }
-      if (issue.kind === 'newsletter') {
+      if (issue.kind === 'newsletter' && !newsletterLayoutHidden(issue,'block:announcements')) {
         if (body.forExport && !issue.newsletter_calendar) throw new Error('Bitte zuerst die aktuelle E-Mail-Vorschau mit den Vereinsterminen öffnen.');
         if (!body.forExport) {
           const calendar = previewClubCalendar();
@@ -866,7 +900,8 @@ export async function editorialPreviewPublication(id, version = null) {
   if (!snapshot)
     throw new Error("Diese Ausgabe ist noch nicht veröffentlicht.");
   if (snapshot.kind === 'newsletter') {
-    return localSnapshotGalleries(withPreviewAdvertisements({...structuredClone(snapshot),newsletter_stadium_cover:localStadiumCover(load(),snapshot.newsletter_settings?.stadiumIssue || '')}));
+    const visible = newsletterVisibleSnapshot(structuredClone(snapshot));
+    return localSnapshotGalleries(withPreviewAdvertisements({...visible,newsletter_stadium_cover:newsletterLayoutHidden(visible,'block:stadium') ? null : localStadiumCover(load(),visible.newsletter_settings?.stadiumIssue || '')}));
   }
   return localSnapshotGalleries(withPreviewAdvertisements(structuredClone(snapshot)));
 }

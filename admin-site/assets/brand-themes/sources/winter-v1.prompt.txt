@@ -1,0 +1,7 @@
+Use case: photorealistic-natural.
+Asset type: transparent seasonal winter cutout for BSV Nordstern football club's existing theme selector, website previews and newsletter.
+Primary request: A friendly realistic snowman made from three softly textured snowballs, wearing a forest-green and cream striped knitted scarf and matching green knitted bobble hat, with a carrot nose, small charcoal eyes, a simple cheerful smile, and natural twig arms. A classic black-and-white football rests beside him in a compact mound of fresh snow, with a small snow-covered evergreen sapling beside the ball. A welcoming winter football motif, suitable throughout winter.
+Style: high-quality photographic studio cutout, lifelike snow crystals and tactile knitted fabric, soft natural winter daylight, harmonious forest green, cream, white and subtle icy blue shadows.
+Composition: centered, compact, complete figure, all objects fully visible, square composition with small transparent margins, clear silhouette and readable at thumbnail size.
+Background: genuinely transparent alpha everywhere outside the snowman, ball, sapling and small irregular snow base; only subtle contact shadows. No scenic background, floor plane, rectangular snow panel, or falling snow particles.
+Constraints: no Christmas ornaments, presents, Santa hat, text, letters, logos, watermark, or border. Return one finished standalone transparent PNG.

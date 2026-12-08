@@ -1,15 +1,18 @@
-import {buildClubSponsorFooter} from './club-email.mjs';
+import {BSV_EMAIL_CSS,BSV_EMAIL_HEADER,bsvEmailHeader,buildClubSponsorFooter} from './club-email.mjs';
+import {BSV_CHRISTMAS_HEADER} from './christmas-header.mjs';
 import {renderNewsletterSports} from './newsletter-sports.mjs';
 import {suiteBrandColors,suiteBrandRibbon,suiteBrandBackgroundText,suiteBrandPalette,suiteBrandTextOn,SUITE_BRAND_DEFAULT} from './suite-brand.mjs';
 import {suiteBrandTheme} from './brand-themes.mjs';
 import {BRAND_THEME_VERSIONS} from './brand-theme-versions.mjs';
 import { NEWSLETTER_UNSUBSCRIBE_LINK } from './newsletter-unsubscribe.mjs';
+import {stadiumArticleKey, stadiumVisibleArticles} from './stadium-layout.mjs';
+import {newsletterArticleKey,newsletterItemHidden,newsletterLayoutHidden,newsletterVisibleSnapshot} from './newsletter-visibility.mjs';
 export function newsletterDefaults(issue) {
   return {
     name: 'NORDSTERN POST', number: '', headline: issue.title,
     kicker: 'GEMEINSAM. STARK. SEIT 1956.',
     intro: 'Neuigkeiten, Menschen und Geschichten aus dem BSV Nordstern Radolfzell.',
-    subject: '', preheader: '', maxWords: 120, eventForecastWeeks: 4, eventLimit: 4, stadiumIssue: '', articleOrder: [], layoutOrder: [],
+    subject: '', preheader: '', maxWords: 120, eventForecastWeeks: 4, eventLimit: 4, stadiumIssue: '', articleOrder: [], layoutOrder: [], layoutHidden: [],
     showName: true, showNumber: true, showDate: true,
     showHeadline: true, showKicker: true, showIntro: true,
     ...issue.newsletter_settings,
@@ -38,6 +41,7 @@ export function normalizeNewsletterSettings(value) {
   if (typeof settings.stadiumIssue !== 'string' || settings.stadiumIssue && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(settings.stadiumIssue)) throw new Error('Bitte ein gültiges Stadionheft auswählen.');
   settings.articleOrder = normalizeNewsletterArticleOrder(value.articleOrder ?? []);
   settings.layoutOrder = normalizeNewsletterLayoutOrder(value.layoutOrder ?? []);
+  settings.layoutHidden = normalizeNewsletterLayoutOrder(value.layoutHidden ?? []);
   if (settings.showName && !settings.name) throw new Error('Bitte einen Newsletter-Namen eingeben oder die Anzeige ausschalten.');
   return settings;
 }
@@ -48,8 +52,8 @@ export function normalizeNewsletterArticleOrder(value) {
 }
 
 export function newsletterArticles(snapshot) {
-  const own = (snapshot.articles || []).filter(article => article.status !== 'waived').map((article,index) => ({...article,imported:false,layoutKey:`own:${article.id || `beitrag-${index+1}`}`}));
-  const imported = (snapshot.newsletter_selection?.articles || []).filter(article => article.status !== 'waived').map((article,index) => ({...article,imported:true,layoutKey:`stadium:${article.id || `beitrag-${index+1}`}`}));
+  const own = (snapshot.articles || []).filter(article => article.status !== 'waived').map((article,index) => ({...article,imported:false,layoutKey:newsletterArticleKey(article,index,'own')}));
+  const imported = (snapshot.newsletter_selection?.articles || []).filter(article => article.status !== 'waived').map((article,index) => ({...article,imported:true,layoutKey:newsletterArticleKey(article,index,'stadium')}));
   const rank = new Map(normalizeNewsletterArticleOrder(snapshot.newsletter_settings?.articleOrder ?? []).map((key,index) => [key,index]));
   // Deleted articles never become placeholders; new ones follow in their
   // normal order. Without a saved layout this preserves the original sequence.
@@ -65,27 +69,48 @@ export function normalizeNewsletterLayoutOrder(value) {
   return [...value];
 }
 
-export function newsletterLayout(snapshot,{full=false,includeStadium=Boolean(snapshot.newsletter_stadium_cover || snapshot.newsletter_settings?.stadiumIssue)}={}) {
+function newsletterSponsorsFollowArticle(snapshot, article) {
+  // Keep the mail's sponsor groups when applying visibility to the full reader.
+  return article.kind !== 'event' || !snapshot.newsletter_settings?.layoutHidden?.some(key => key.startsWith('sponsor:'));
+}
+
+export function newsletterLayout(snapshot,{full=false,includeHidden=false,includeStadium=Boolean(snapshot.newsletter_stadium_cover || snapshot.newsletter_settings?.stadiumIssue)}={}) {
   const articles=newsletterArticles(snapshot).filter(article=>full || article.kind!=='event');
+  const visible=articles.filter(article=>!newsletterItemHidden(snapshot,article));
   const items=[];
   const announcements={layoutKey:'block:announcements',type:'announcements',title:'Termine & Helferlisten',category:'Terminhinweise'};
-  const greeting=articles.findIndex(article=>article.kind==='board'||/gru[ßs]s?wort|begrüßung|^hallo\b|^willkommen\b/i.test(article.title||''));
-  let youth=false,groups=0;
-  if(!articles.length)items.push(announcements);
-  articles.forEach((article,index)=>{
+  const greeting=visible.findIndex(article=>article.kind==='board'||/gru[ßs]s?wort|begrüßung|^hallo\b|^willkommen\b/i.test(article.title||''));
+  const sponsorArticleCount = visible.filter(article=>newsletterSponsorsFollowArticle(snapshot,article)).length;
+  let youth=false,groups=0,index=0,sponsorIndex=0;
+  if(!visible.length)items.push(announcements);
+  for (const article of articles) {
     items.push({...article,type:'article',category:newsletterArticleCategory(article)});
-    if(index===(greeting<0?0:greeting))items.push(announcements);
+    if (newsletterItemHidden(snapshot,article)) continue;
+    if(index++===(greeting<0?0:greeting))items.push(announcements);
+    if (!newsletterSponsorsFollowArticle(snapshot,article)) continue;
     youth ||= newsletterYouthArticle(article);
-    if((index+1)%2===0 || index===articles.length-1 && youth){
-      items.push({layoutKey:`sponsor:group-${Math.floor(index/2)}`,type:'sponsors',slot:youth?'youth':'general',title:youth?'Unsere Jugendsponsoren':'Unsere Vereinssponsoren',category:'Sponsorenblock'});
+    if((sponsorIndex+1)%2===0 || sponsorIndex===sponsorArticleCount-1 && youth){
+      items.push({layoutKey:`sponsor:group-${Math.floor(sponsorIndex/2)}`,type:'sponsors',slot:youth?'youth':'general',title:youth?'Unsere Jugendsponsoren':'Unsere Vereinssponsoren',category:'Sponsorenblock'});
       youth=false;groups++;
     }
-  });
+    sponsorIndex++;
+  }
   if(includeStadium)items.push({layoutKey:'block:stadium',type:'stadium',title:'Unsere Stadionhefte',category:'Stadionheft-Hinweis'});
   if(!groups)items.push({layoutKey:'sponsor:club',type:'sponsors',slot:'general',title:'Unsere Vereinssponsoren',category:'Sponsorenblock'});
   const order=normalizeNewsletterLayoutOrder(snapshot.newsletter_settings?.layoutOrder ?? []);
   const rank=new Map(order.map((key,index)=>[key,index]));
-  return items.sort((a,b)=>(rank.get(a.layoutKey)??rank.size)-(rank.get(b.layoutKey)??rank.size));
+  const sorted = items.sort((a,b)=>(rank.get(a.layoutKey)??rank.size)-(rank.get(b.layoutKey)??rank.size));
+  return includeHidden ? sorted.map(item=>({...item,hidden:newsletterItemHidden(snapshot,item)})) : sorted.filter(item=>!newsletterItemHidden(snapshot,item));
+}
+
+export function newsletterLayoutVisibility(snapshot, visibility) {
+  if (typeof visibility?.key !== 'string' || typeof visibility.hidden !== 'boolean') throw new Error('Bitte die Sichtbarkeit des Newsletter-Elements prüfen.');
+  const available = newsletterLayout(snapshot,{includeHidden:true,includeStadium:true});
+  if (!available.some(item=>item.layoutKey === visibility.key)) throw new Error('Das Newsletter-Element ist nicht mehr verfügbar. Bitte neu laden.');
+  const hidden = new Set(snapshot.newsletter_settings?.layoutHidden);
+  if (visibility.hidden) hidden.add(visibility.key);
+  else hidden.delete(visibility.key);
+  return normalizeNewsletterLayoutOrder([...hidden]);
 }
 
 export function newsletterExcerpt(body) {
@@ -120,10 +145,13 @@ function durableNewsletterPhoto(image) {
 export function newsletterSource(publication, {full = false} = {}) {
   const snapshot = publication?.snapshot;
   if (!snapshot || snapshot.kind !== 'stadium' || !publication.published_at || !Number.isInteger(publication.issue_version) || publication.issue_version < 1) throw new Error('Dieses Stadionheft ist noch nicht veröffentlicht.');
+  const rank = new Map((snapshot.stadium_layout?.order || []).map((key,index) => [key,index]));
+  const articles = stadiumVisibleArticles(snapshot,snapshot.articles || []).sort((a,b) =>
+    (rank.get(stadiumArticleKey(a)) ?? rank.size) - (rank.get(stadiumArticleKey(b)) ?? rank.size));
   return {
     issue_id: publication.issue_id, issue_version: publication.issue_version,
     title: snapshot.title, published_at: publication.published_at,
-    articles: (snapshot.articles || []).filter(article => article.status === 'ready' && article.body?.trim()).map(article => ({
+    articles: articles.filter(article => article.status === 'ready' && article.body?.trim()).map(article => ({
       id: article.id, kind: article.kind, department_group: article.department_group, team_slug: article.team_slug, title: article.title, author: article.author || '', ...(article.event ? {event:structuredClone(article.event)} : {}), ...(article.kind === 'sports' ? {sports_body:article.body} : {}), ...(full ? {body:article.body} : {}), excerpt: newsletterExcerpt(article.body), excerpt_truncated: newsletterExcerpt(article.body) !== String(article.body).replace(/\s+/g,' ').trim(),
       images: (article.galleries || []).flatMap(group => group.images || []).filter(durableNewsletterPhoto).map(image => ({photo_url:image.photo_url,alt:image.alt || article.title})),
       people: (article.people || []).filter(durableNewsletterPhoto).map(person => ({name:person.name,role:person.role,photo_url:person.photo_url})),
@@ -205,13 +233,14 @@ export function newsletterEventPlan(events, publishesOn, {eventForecastWeeks = 4
 // No browser scripts or stadium reader assets are included in a newsletter.
 export function renderEditorialNewsletter(snapshot, template, { preview = true, stadiumIssues = [], stadiumCover = snapshot.newsletter_stadium_cover || null, stadiumOrigin = 'https://suite.bsvnordstern.de', unsubscribePreviewUrl = 'https://suite.bsvnordstern.de/newsletter/abmelden?vorschau=1', full = false, readerUrl = null } = {}) {
   if (snapshot.kind !== 'newsletter') throw new Error('Bitte eine Newsletter-Ausgabe auswählen.');
+  snapshot = newsletterVisibleSnapshot(snapshot);
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const articles = (snapshot.articles || []).filter(article => article.status !== 'waived');
   const selection = snapshot.newsletter_selection;
   const imported = selection?.articles || [];
   const combined = newsletterArticles(snapshot);
   if (!preview && ((!articles.length && !imported.length) || articles.some(article => article.status !== 'ready' || !article.body?.trim()))) {
-    throw new Error('Bitte alle Newsletter-Beiträge ausfüllen und freigeben, bevor du den Newsletter zum Versand freigibst.');
+    throw new Error('Bitte mindestens einen sichtbaren Newsletter-Beitrag aufnehmen und alle sichtbaren Beiträge freigeben.');
   }
   const linkText = value => String(value ?? '').split(/(https?:\/\/[^\s<>"']+)/g).map(part => {
     if (!/^https?:\/\//.test(part)) return escape(part).replaceAll('\n', '<br />');
@@ -258,6 +287,7 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const greetingIndex = bodyArticles.findIndex(article => article.kind === 'board' || /gru[ßs]s?wort|begrüßung|^hallo\b|^willkommen\b/i.test(article.title || ''));
   const announcementsAfter = greetingIndex < 0 ? 0 : greetingIndex;
   const renderAnnouncements = () => {
+    if (newsletterLayoutHidden(snapshot,'block:announcements')) return;
     const rowStart=rows.length,textStart=text.length;
     const calendarUrl = 'https://bsvnordstern.de/verein/termine/';
     const safeUrl = value => {
@@ -314,7 +344,8 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
     remember('block:announcements',rowStart,textStart);
   };
   if (!bodyArticles.length) renderAnnouncements();
-  let youthInBlock = false;
+  const sponsorArticleCount = bodyArticles.filter(article=>newsletterSponsorsFollowArticle(snapshot,article)).length;
+  let youthInBlock = false, sponsorIndex = 0;
   const sponsorPools = snapshot.advertising?.newsletterSponsors;
   for (const [index, article] of bodyArticles.entries()) {
     const articleRowStart=rows.length,articleTextStart=text.length;
@@ -339,15 +370,20 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
     text.push(`\n${article.imported ? 'AUS DEM STADIONHEFT · ' + selection.title + '\n\n' : ''}${article.title}\n${article.author ? article.author + '\n' : ''}\n${excerpt || ''}${truncated ? '\n\nWeiterlesen: ' + url : ''}`);
     remember(article.layoutKey,articleRowStart,articleTextStart);
     if (index === announcementsAfter) renderAnnouncements();
+    if (!newsletterSponsorsFollowArticle(snapshot,article)) continue;
+    const position = sponsorIndex++;
     youthInBlock ||= newsletterYouthArticle(article);
     // A final single youth article also receives its youth partner block.
-    if ((index + 1) % 2 === 0 || index === bodyArticles.length - 1 && youthInBlock) {
-      const sponsorRowStart=rows.length,sponsorTextStart=text.length;
+    if ((position + 1) % 2 === 0 || position === sponsorArticleCount - 1 && youthInBlock) {
       const slot = youthInBlock ? 'youth' : 'general';
-      const sponsors = newsletterSponsorSelection(sponsorPools?.[slot], `${snapshot.id}:${Math.floor(index / 2)}:${slot}`);
-      if (!preview && sponsorPools && sponsors.length < 4) throw new Error(`Für diesen Block werden vier freigegebene ${youthInBlock ? 'Jugendsponsoren' : 'Sponsoren'} benötigt. Bitte die Zuordnungen prüfen.`);
+      youthInBlock = false;
+      const sponsorKey = `sponsor:group-${Math.floor(position / 2)}`;
+      if (newsletterLayoutHidden(snapshot,sponsorKey)) continue;
+      const sponsorRowStart=rows.length,sponsorTextStart=text.length;
+      const sponsors = newsletterSponsorSelection(sponsorPools?.[slot], `${snapshot.id}:${Math.floor(position / 2)}:${slot}`);
+      if (!preview && sponsorPools && sponsors.length < 4) throw new Error(`Für diesen Block werden vier freigegebene ${slot === 'youth' ? 'Jugendsponsoren' : 'Sponsoren'} benötigt. Bitte die Zuordnungen prüfen.`);
       if (sponsors.length) {
-        const heading = youthInBlock ? 'Danke an unsere Jugendsponsoren' : 'Danke an unsere Sponsoren';
+        const heading = slot === 'youth' ? 'Danke an unsere Jugendsponsoren' : 'Danke an unsere Sponsoren';
         const cells = sponsors.map(sponsor => {
           const website = /^https?:\/\//i.test(sponsor.website || '') ? sponsor.website : 'https://bsvnordstern.de/werbepartner';
           const logo = /^https:\/\//i.test(sponsor.logo || '') ? `<img src="${escape(sponsor.logo)}" alt="${escape(sponsor.name)}" width="128" style="display:block;width:100%;max-width:128px;height:auto;max-height:80px;object-fit:contain;margin:0 auto 10px;border:0;" />` : '';
@@ -358,16 +394,16 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
       } else if (preview && sponsorPools) {
         rows.push(`<tr><td class="section" style="padding:24px 40px;color:#865700;">Keine freigegebenen ${youthInBlock ? 'Jugendsponsoren' : 'Sponsoren'} für diesen Block verfügbar.</td></tr>`);
       }
-      remember(`sponsor:group-${Math.floor(index/2)}`,sponsorRowStart,sponsorTextStart);
-      youthInBlock = false;
+      remember(sponsorKey,sponsorRowStart,sponsorTextStart);
     }
   }
   // Only published Club Suite editions belong here. Use publication dates
   // instead of editable issue titles so later draft changes stay out of the mail.
   const stadiumRowStart=rows.length,stadiumTextStart=text.length;
-  const published = publishedNewsletterStadiumIssues(stadiumIssues);
-  if (settings.stadiumIssue && stadiumCover?.id !== settings.stadiumIssue) throw new Error('Bitte das gewählte Stadionheft erneut für die Newsletter-Vorschau laden.');
-  const coverUrl = stadiumCover?.url || '';
+  const showStadium = !newsletterLayoutHidden(snapshot,'block:stadium');
+  const published = showStadium ? publishedNewsletterStadiumIssues(stadiumIssues) : [];
+  if (showStadium && settings.stadiumIssue && stadiumCover?.id !== settings.stadiumIssue) throw new Error('Bitte das gewählte Stadionheft erneut für die Newsletter-Vorschau laden.');
+  const coverUrl = showStadium ? stadiumCover?.url || '' : '';
   const suiteCoverUrl = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(stadiumCover?.id || '') && Number.isInteger(stadiumCover.version) && stadiumCover.version > 0 ? `${stadiumOrigin}/stadionheft/${stadiumCover.id}?version=${stadiumCover.version}` : '';
   const previewCover = snapshot.demo && preview && (/^https?:\/\//.test(stadiumCover?.photo_url || '') || /^data:image\/(jpeg|png|webp);base64,/.test(stadiumCover?.photo_url || ''));
   const coverMarkup = coverUrl && coverUrl === suiteCoverUrl && (durableNewsletterPhoto(stadiumCover) || previewCover)
@@ -387,45 +423,45 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   const ribbon = suiteBrandRibbon(snapshot.brand?.color_scheme || SUITE_BRAND_DEFAULT);
   const colors = snapshot.brand?.color_scheme ? suiteBrandColors(snapshot.brand.color_scheme) : SUITE_BRAND_DEFAULT;
   const hero=suiteBrandBackgroundText(colors);
-  // Most schemes share the organic system header; the neutral BSV scheme uses white.
+  const theme = suiteBrandTheme(snapshot.brand?.theme_key || 'football');
   const neutral=suiteBrandPalette(colors)?.key==='bsv_white';
-  const headerColors=neutral?{ink:colors.ink,muted:colors.panel,accent:colors.accent}:{ink:'#ffffff',muted:'#d7e5dc',accent:'#f4d638'};
-  if(!rows.some(row=>row.includes('data-newsletter-sponsors'))){const rowStart=rows.length,textStart=text.length;const partners=newsletterSponsorSelection(sponsorPools?.general,`${snapshot.id}:footer:general`);if(partners.length){const footer=buildClubSponsorFooter(partners.map(p=>({...p,width:112,height:64,website:p.website||'https://bsvnordstern.de/werbepartner'})),{whiteBackground:true});rows.push(footer.html);text.push(footer.text);}remember('sponsor:club',rowStart,textStart);}
+  const headerColors=theme==='christmas' ? BSV_CHRISTMAS_HEADER : neutral
+    ? {background:colors.background,ink:colors.ink,muted:colors.panel,accent:colors.accent}
+    : BSV_EMAIL_HEADER;
+  if(!newsletterLayoutHidden(snapshot,'sponsor:club')&&!rows.some(row=>row.includes('data-newsletter-sponsors'))){const rowStart=rows.length,textStart=text.length;const partners=newsletterSponsorSelection(sponsorPools?.general,`${snapshot.id}:footer:general`);if(partners.length){const footer=buildClubSponsorFooter(partners.map(p=>({...p,width:112,height:64,website:p.website||'https://bsvnordstern.de/werbepartner'})),{whiteBackground:true});rows.push(footer.html);text.push(footer.text);}remember('sponsor:club',rowStart,textStart);}
   const planned=newsletterLayout(snapshot,{full,includeStadium:Boolean(coverMarkup || magazineLinks.length)});
   const ordered=planned.map(item=>blocks.get(item.layoutKey)).filter(Boolean);
   rows.splice(0,rows.length,...ordered.flatMap(block=>block.rows));
   text.splice(textPrefixCount,text.length-textPrefixCount,...ordered.flatMap(block=>block.text),footerText);
   const values = {
+    EMAIL_CSS:BSV_EMAIL_CSS,
     BRAND_RIBBON:ribbon.length ? `<tr data-brand-ribbon><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${ribbon.map(color=>`<td bgcolor="${color}" width="16.666%" height="8" style="height:8px;font-size:0;line-height:0;background-color:${color};">&nbsp;</td>`).join('')}</tr></table></td></tr>` : '',
     TITLE:escape(title), PREHEADER:escape(preheader), EDITION:escape(['BSV Nordstern Radolfzell',edition].filter(Boolean).join(' · ')),
     BRAND:settings.showName && settings.name ? `<p class="newsletter-brand" style="margin:0 0 8px;color:${headerColors.accent};font-size:22px;line-height:28px;font-weight:bold;letter-spacing:1px;">✦ ${escape(settings.name)}</p>` : '',
     KICKER:settings.showKicker && settings.kicker ? `<p style="margin:0 0 18px;color:${headerColors.accent};font-size:12px;line-height:18px;font-weight:bold;letter-spacing:2px;">${escape(settings.kicker)}</p>` : '',
     HEADLINE:settings.showHeadline && settings.headline ? `<h1 class="event-header-title headline" style="margin:0 0 14px;color:${headerColors.ink};font-size:34px;line-height:1.15;letter-spacing:-1px;overflow-wrap:anywhere;">${escape(settings.headline)}</h1>` : '',
     INTRO:settings.showIntro && settings.intro ? `<p style="margin:0;color:${headerColors.ink};font-size:17px;line-height:27px;">${escape(settings.intro).replaceAll('\n','<br />')}</p>` : '',
-    THEME_IMAGE:suiteBrandTheme(snapshot.brand?.theme_key||'football')==='football'?'':`<tr><td align="center" style="padding:20px;background:#edf0e9;"><img src="https://suite.bsvnordstern.de/brand/themes/${suiteBrandTheme(snapshot.brand.theme_key)}-v${BRAND_THEME_VERSIONS[suiteBrandTheme(snapshot.brand.theme_key)]}.png" alt="Saisonale BSV-Illustration" height="220" style="display:block;height:220px;max-width:100%;object-fit:contain;"></td></tr>`,
-    THEME_CAPTION:snapshot.brand?.theme_key==='girls_day'?`<p style="margin:24px 0 4px;color:${headerColors.ink};font:italic bold 28px Georgia,serif;">Girls’ Day</p><p style="margin:0;color:${headerColors.muted};font-size:11px;line-height:16px;">KI-generierte Illustration · fiktive Fußballerinnen</p>`:'',
+    THEME_IMAGE:theme==='football'?'':`<tr><td align="center" style="padding:20px;background:#edf0e9;"><img src="https://suite.bsvnordstern.de/brand/themes/${theme}-v${BRAND_THEME_VERSIONS[theme]}.png" alt="Saisonale BSV-Illustration" height="220" style="display:block;height:220px;max-width:100%;object-fit:contain;"></td></tr>`,
+    THEME_CAPTION:theme==='girls_day'?`<p style="margin:24px 0 4px;color:${headerColors.ink};font:italic bold 28px Georgia,serif;">Girls’ Day</p><p style="margin:0;color:${headerColors.muted};font-size:11px;line-height:16px;">KI-generierte Illustration · fiktive Fußballerinnen</p>`:'',
     UNSUBSCRIBE_URL:escape(unsubscribeUrl),
     CONTENT:rows.join('\n'),
   };
-  const theme = suiteBrandTheme(snapshot.brand?.theme_key || 'football');
   const palette = {'#092f20':colors.background,'#17613a':colors.panel,'#f4d638':colors.accent,'#edf0e9':colors.surface,'#193c2c':colors.ink,'#d7e5dc':colors.muted,'#c1d2c6':colors.muted,'#dce4d9':colors.muted};
   const rgba = [1,3,5].map(i=>parseInt(colors.background.slice(i,i+2),16)).join(',');
   const shell = theme === 'football' ? template : template.replaceAll('https://bsvnordstern.de/images/fussball/teams-schuss.webp',`https://suite.bsvnordstern.de/brand/themes/${theme}-v${BRAND_THEME_VERSIONS[theme]}.png`);
   const readableShell=shell.replace(/(?<!-)color:#ffffff;/g,`color:${hero.ink};`).replaceAll('color:#d7e5dc;',`color:${hero.muted};`).replaceAll('color:#c1d2c6;',`color:${hero.muted};`).replaceAll('color:#f4d638;',`color:${hero.accent};`);
-  const generated = readableShell.replace(/\{\{(TITLE|PREHEADER|EDITION|BRAND|KICKER|HEADLINE|INTRO|CONTENT|UNSUBSCRIBE_URL|BRAND_RIBBON|THEME_CAPTION|THEME_IMAGE)\}\}/g, (_, key) => values[key]);
+  const generated = readableShell.replace(/\{\{(EMAIL_CSS|TITLE|PREHEADER|EDITION|BRAND|KICKER|HEADLINE|INTRO|CONTENT|UNSUBSCRIBE_URL|BRAND_RIBBON|THEME_CAPTION|THEME_IMAGE)\}\}/g, (_, key) => values[key]);
   const html = snapshot.brand?.color_scheme ? generated
     .replace(/(style=")(.*?)(")/g,(_,open,style,close)=>open+style.replace(/#[0-9a-f]{6}/gi,hex=>palette[hex.toLowerCase()]||hex).replaceAll('rgba(9,47,32,',`rgba(${rgba},`)+close)
     .replace(/bgcolor="#092f20"/g,`bgcolor="${colors.background}"`) : generated;
 
-  // Preserve the shared system header, with a plain light variant for neutral BSV.
-  // Keep the Outlook fallback consistent with its visible background.
   const headerPattern=/<!--newsletter-header:start-->[\s\S]*?<!--newsletter-header:end-->/;
-  let standardHeader=template.match(headerPattern)?.[0];
-  if(neutral&&standardHeader){
-    const headerPalette={'#092f20':colors.background,'#ffffff':colors.ink,'#f4d638':colors.accent,'#d7e5dc':colors.panel};
-    standardHeader=standardHeader.replace(/ background="[^"]*"/g,'').replace(/background-image:url\('[^']*'\);/g,'').replace(/<v:fill[^>]*\/>/g,'<v:fill color="#092f20"/>').replace(/#[0-9a-f]{6}/gi,color=>headerPalette[color.toLowerCase()]||color);
-  }
-  const emailHtml=standardHeader?html.replace(headerPattern,()=>standardHeader.replace(/\{\{(BRAND|EDITION|KICKER|HEADLINE|INTRO|THEME_CAPTION)\}\}/g,(_,key)=>values[key])):html;
+  const metadata=values.BRAND+`<p style="margin:0 0 14px;color:${headerColors.muted};font-size:12px;line-height:20px;">${values.EDITION}</p>`+values.KICKER;
+  const header=bsvEmailHeader({colors:headerColors,width:960,gutter:'28px',compact:!values.HEADLINE,
+    leadingHtml:values.HEADLINE ? metadata : '',
+    contentHtml:(values.HEADLINE || metadata)+values.INTRO+values.THEME_CAPTION,
+  });
+  const emailHtml=html.replace(headerPattern,()=>`<!--newsletter-header:start-->${header}<!--newsletter-header:end-->`);
   // Calendar type colors and photo contrast stay fixed across issue palettes.
   const eventPattern = /<!--newsletter-event:start-->[\s\S]*?<!--newsletter-event:end-->/g;
   const eventTiles = [...generated.matchAll(eventPattern)].map(match => match[0]);

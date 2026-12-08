@@ -1,6 +1,7 @@
 import {validateNewsletterApproval,validateNewsletterSendNow,NEWSLETTER_TEST_RECIPIENT} from '../../../src/newsletter-delivery.mjs';
 import {deliverNewsletters} from '../newsletter-delivery/handler.mjs';
 import {renderEditorialNewsletter} from '../../../src/newsletter.mjs';
+import {newsletterLayoutHidden,newsletterVisibleSnapshot} from '../../../src/newsletter-visibility.mjs';
 import {newsletterTemplate} from '../../../src/newsletter-template.mjs';
 import {NEWSLETTER_UNSUBSCRIBE_LINK} from '../../../src/newsletter-unsubscribe.mjs';
 import {withEditorialPeople} from '../_shared/editorial-people.ts';
@@ -20,10 +21,14 @@ export async function handleNewsletterDelivery(db:any,actor:string,body:any,{del
  let mail;
  if(!prepared.reuseDelivery){
  const snapshot=await withEditorialTeamPhotos(db,await withEditorialPeople(db,
-  withNewsletterGalleryImages(db,prepared.snapshot),{permanent:true}));
- const {data:stadiumIssues,error}=await db.from('editorial_issues').select('id,title,kind,publishes_on,published_at,published_version').eq('kind','stadium').not('published_at','is',null);
- if(error)throw error;
- const stadiumCover=await loadStadiumCover(snapshot.newsletter_settings?.stadiumIssue || '');
+  withNewsletterGalleryImages(db,newsletterVisibleSnapshot(prepared.snapshot)),{permanent:true}));
+ let stadiumIssues=[], stadiumCover=null;
+ if(!newsletterLayoutHidden(snapshot,'block:stadium')){
+  const {data,error}=await db.from('editorial_issues').select('id,title,kind,publishes_on,published_at,published_version').eq('kind','stadium').not('published_at','is',null);
+  if(error)throw error;
+  stadiumIssues=data;
+  stadiumCover=await loadStadiumCover(snapshot.newsletter_settings?.stadiumIssue || '');
+ }
  const rendered=renderEditorialNewsletter(snapshot,newsletterTemplate,{preview:false,stadiumIssues,stadiumCover});
  // Test deliveries use the harmless unsubscribe demonstration, without a broadcast token.
  mail={from,subject:rendered.subject,html:rendered.html.replaceAll(NEWSLETTER_UNSUBSCRIBE_LINK,'https://suite.bsvnordstern.de/newsletter/abmelden?vorschau=1'),text:rendered.text.replaceAll(NEWSLETTER_UNSUBSCRIBE_LINK,'https://suite.bsvnordstern.de/newsletter/abmelden?vorschau=1')};

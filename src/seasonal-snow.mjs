@@ -5,7 +5,7 @@ export function createSeasonalSnow(target){
  target.classList.add('bsv-seasonal-snow');target.setAttribute('aria-hidden','true');
  const resize=()=>target.style.setProperty('--snow-distance',(target.clientHeight+40)+'px');
  const update=()=>{
-  const active=theme==='christmas'&&!motion.matches&&!doc.hidden;target.hidden=!active;
+  const active=(theme==='christmas'||theme==='winter')&&!motion.matches&&!doc.hidden;target.hidden=!active;
   if(!active){target.replaceChildren();return;}
   if(!target.childElementCount){const flakes=doc.createDocumentFragment();for(let i=0;i<28;i++){const flake=doc.createElement('span'),size=2+(i%4);flake.className='bsv-snowflake';flake.style.cssText=`left:${(i*37.7)%100}%;width:${size}px;height:${size}px;--snow-opacity:${.3+(i%5)*.1};--snow-drift:${(i%2?1:-1)*(18+i%7*9)}px;animation-duration:${9+i%8*1.6}s;animation-delay:-${i*.91}s`;flakes.append(flake);}target.append(flakes);}
   resize();

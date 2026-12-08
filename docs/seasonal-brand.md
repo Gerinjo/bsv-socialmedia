@@ -9,7 +9,17 @@ Die optimierten PNGs und WebPs liegen daneben unter `admin-site/assets/brand-the
 
 Die Vereinshomepage verwendet eigene 1024-Pixel-WebPs unter `bsv-website/public/images/brand-themes/`. Das zentrale Theme wird dort wie bisher über die öffentliche Designkonfiguration übernommen; die neue Grafik enthält eine Krippe mit Maria, Josef und Jesus sowie Geschenke beziehungsweise zusätzliche Eier, Nest und Glocken.
 
-`src/seasonal-snow.mjs` und `admin-site/seasonal-snow.css` sind mit `bsv-website/src/utils/seasonal-snow.mjs` und `src/styles/seasonal-snow.css` abgestimmt. Der Schnee erscheint nur bei Weihnachten, in der Homepage-Beispielkarte und deren Vergrößerung sowie über der tatsächlichen Vereinshomepage. Die dekorative Ebene blockiert keine Klicks, ist für Screenreader ausgeblendet und wird bei reduzierter Bewegung, im Hintergrund oder im Druck deaktiviert. Ein Themewechsel entfernt die Schneeflocken. Vorschauänderungen speichern kein Theme automatisch.
+Beim Motiv **Weihnachten** übernehmen Newsletter und Stadionheft-Kopf organische Wellen und Kreislinien in BSV-Dunkelgrün und warmem Gold. Beide nutzen dieselbe Grafik aus `src/christmas-header.mjs`. Der Suite-Build stellt für E-Mail-Programme eine PNG-Fassung unter `/brand/headers/christmas-v1.png` bereit.
+
+`src/seasonal-snow.mjs` und `admin-site/seasonal-snow.css` basieren auf dem gemeinsamen Schneeeffekt mit der Vereinshomepage. In der Suite erscheint der Schnee bei Weihnachten und Winter, in der Homepage-Beispielkarte und deren Vergrößerung. Die dekorative Ebene blockiert keine Klicks, ist für Screenreader ausgeblendet und wird bei reduzierter Bewegung, im Hintergrund oder im Druck deaktiviert. Der Wechsel zu einem anderen Motiv entfernt die Schneeflocken. Vorschauänderungen speichern kein Theme automatisch. Änderungen im Schwesterprojekt `bsv-website` müssen dort gesondert übernommen werden.
+
+## Winter
+
+Das Saisonmotiv `winter` zeigt einen Schneemann mit grün-weißem Strickschal und grüner Mütze, einen Fußball und eine kleine verschneite Tanne. Das freigestellte Original wurde mit dem integrierten Imagegen-Werkzeug erzeugt und liegt unter `admin-site/assets/brand-themes/sources/winter-v1.png`; der vollständige Prompt steht direkt daneben in `winter-v1.prompt.txt`. Die optimierten Dateien `winter-v1.webp` und `winter-v1.png` werden für die eingebetteten SVG-Vorschauen beziehungsweise den dauerhaften Newsletterpfad `/brand/themes/winter-v1.png` verwendet.
+
+Das unabhängige Farbschema **Winter** in `src/suite-brand.mjs` behält das originale BSV-Dunkelgrün `#164f32` als Hauptfarbe für Panels und Bedienelemente. Eisblau `#bde4ed`, Schneeweiß `#f5fafc` und sanftes Gold `#ead8a4` ergänzen einen dunklen Hintergrund `#0c2630`; Textfarben sind `#c7dfe3` und `#142e36`. Motiv und Palette lassen sich einzeln kombinieren und werden erst durch **BSV-Standard speichern** übernommen.
+
+Migration `20261208100725_winter_theme.sql` ergänzt den erlaubten Theme-Schlüssel und die Validierung der bestehenden Speicherfunktion. Vor dem produktiven Einsatz ist sie zusammen mit dem Suite-Build bereitzustellen. Die Umsetzung aktiviert kein gespeichertes Theme automatisch.
 
 ## Verwendete Bildprompts
 

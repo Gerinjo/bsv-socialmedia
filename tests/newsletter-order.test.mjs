@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {load} from 'cheerio';
 import {newsletterArticles,newsletterArticleCategory,normalizeNewsletterArticleOrder,newsletterDefaults,normalizeNewsletterSettings,renderEditorialNewsletter,renderNewsletterReader,newsletterLayout,normalizeNewsletterLayoutOrder,renderNewsletterHeader} from '../src/newsletter.mjs';
+import {newsletterVisibleSnapshot} from '../src/newsletter-visibility.mjs';
 
 const template=await readFile(new URL('../templates/newsletter.html',import.meta.url),'utf8');
 const issue={kind:'newsletter',title:'Vereinsnachrichten',publishes_on:'2026-11-29',articles:[
@@ -92,4 +93,39 @@ test('the compact club sponsor footer can move before an article while contact d
   assert.equal($('[data-bsv-email-sponsors="club"] a').length,5);
   assert.ok(mail.text.indexOf('UNSERE VEREINSSPONSOREN')<mail.text.indexOf('Grußwort des Vorstands'));
   assert.ok(mail.text.lastIndexOf('Newsletter abmelden:')>mail.text.indexOf('TERMINE IM BLICK'));
+});
+
+test('hidden newsletter elements stay in the layout and leave the preview, mail and reader',()=>{
+  const layoutHidden = ['own:greeting','stadium:second','block:announcements','block:stadium','sponsor:group-0'];
+  const draftEvent = {id:'event',kind:'event',title:'Entwurf Sommerfest',body:'Interne Planung',status:'draft',event:{date:'2026-12-01'}};
+  const snapshot = {...issue,
+    articles:[{...issue.articles[0],status:'draft'},...issue.articles.slice(1),draftEvent],
+    newsletter_calendar:{events:[{title:'Termin aus dem Vereinskalender',date:'2026-12-02'}]},
+    advertising:{newsletterSponsors:{general:[],youth:[]}},
+    newsletter_settings:{layoutHidden,stadiumIssue:'fae127d8-9d6f-4384-be5c-937c824eac47',layoutOrder:['stadium:first','own:own']},
+  };
+  const editor = newsletterLayout(snapshot,{includeHidden:true});
+  assert.deepEqual(new Set(editor.filter(entry=>entry.hidden).map(entry=>entry.layoutKey)),new Set(layoutHidden));
+  const original = structuredClone(snapshot);
+  const projection = newsletterVisibleSnapshot(snapshot);
+  assert.deepEqual(projection.articles.map(article=>article.id),['own','waived']);
+  assert.deepEqual(projection.newsletter_selection.articles.map(article=>article.id),['first']);
+  assert.equal(projection.newsletter_calendar,null);
+  const mail = renderEditorialNewsletter(snapshot,template,{preview:false});
+  assert.equal(mail.preheader,'Unser Vereinsleben.');
+  for (const html of [mail.html,renderNewsletterReader(snapshot,template),renderEditorialNewsletter(snapshot,template).html]) {
+    const $ = load(html);
+    assert.deepEqual($('[data-newsletter-layout]').map((_,node)=>$(node).attr('data-newsletter-layout')).get(),['stadium:first','own:own']);
+    assert.doesNotMatch(html,/Sommerfest|Grußwort des Vorstands|Zweiter Heftartikel|Unsere Stadionhefte|Termine im Blick/);
+  }
+  assert.doesNotMatch(mail.text,/Interne Planung|Herzlich willkommen|Zweiter Heftartikel|TERMINE IM BLICK|UNSERE STADIONHEFTE/);
+  assert.deepEqual(snapshot,original);
+
+  const sponsorsHidden = {...snapshot,articles:[issue.articles[1],draftEvent],newsletter_selection:null,
+    newsletter_settings:{layoutHidden:['sponsor:club']},
+    advertising:{newsletterSponsors:{general:[{id:'one',name:'Test-Vereinspartner',website:'https://example.org/partner'}]}},
+  };
+  const reader = renderNewsletterReader(sponsorsHidden,template);
+  assert.match(reader,/Entwurf Sommerfest/);
+  assert.doesNotMatch(reader,/Test-Vereinspartner/);
 });

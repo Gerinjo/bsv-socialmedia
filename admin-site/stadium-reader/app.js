@@ -392,6 +392,7 @@ function blockMarkup(block, edition) {
     case 'match-previews': return matchPreviewsMarkup(block, edition);
     case 'youth-schedule': return youthScheduleMarkup(block);
     case 'events': return eventsMarkup(block);
+    case 'stadium-calendar': return stadiumCalendarMarkup(block, edition);
     case 'ad-page': return adPageMarkup(block);
     case 'article-sources': return `<div class="article-source">${sourcesMarkup(block.sources, block.asOf, block.hasLetter)}</div>`;
     case 'notice': return `<aside class="editorial-notice"><span class="eyebrow">${esc(block.kicker)}</span><h2>${esc(block.title)}</h2><p>${esc(block.text)}</p>${block.url ? externalLink(block.url, block.linkLabel) : ''}</aside>`;
@@ -440,6 +441,20 @@ function eventsMarkup(block) {
   lastDay.setUTCDate(lastDay.getUTCDate() - 1);
   const window = `${longDate(block.window.start)} bis ${longDate(lastDay.toISOString().slice(0, 10))}`;
   return `<section class="event-window full-spread"><div class="event-window-heading"><span class="eyebrow">${block.scope === 'supporters' ? 'TERMINE DES FÖRDERVEREINS' : 'VERANSTALTUNGSVORSCHAU'}</span><strong>Die nächsten <em>${block.period.months || 4}</em> ${block.period.months ? 'Monate' : 'Wochen'}.</strong><p>${window}</p></div><div class="event-window-body">${block.items.length ? block.items.map(event => `<article class="event-entry"><time datetime="${event.date}">${longDate(event.date)}</time><h2>${esc(event.title)}</h2><p class="event-details">${event.time ? `${esc(event.time)} Uhr` : 'Uhrzeit noch nicht veröffentlicht'}${event.location ? `<br>${esc(event.location)}` : ''}</p>${event.description ? `<p>${esc(event.description)}</p>` : '<p>Weitere Programmdetails sind noch nicht veröffentlicht.</p>'}${event.descriptionDraft ? '<small class="event-draft">Beschreibung: generierter redaktioneller Entwurf</small>' : ''}${externalLink(event.url, 'Veranstaltungskalender öffnen')}</article>`).join('') : `<h2>In diesem Zeitraum ist kein weiterer Termin eingetragen.</h2><p>${block.scope === 'supporters' ? 'Sobald Flohmarkt oder Rädermarkt mit einem neuen Datum in Meetings & Veranstaltungen stehen, werden sie im nächsten passenden Heft vorgestellt.' : 'Der Vereinskalender enthält für diese vier Wochen keine weiteren Veranstaltungen. Den Flohmarkt und den Ausblick auf den Rädermarkt findet ihr beim Förderverein mit einem Fenster von drei Monaten.'}</p>`}${externalLink(block.sourceUrl, block.scope === 'supporters' ? 'Meetings & Veranstaltungen' : 'Vereinskalender ansehen')}</div></section>`;
+}
+
+function stadiumCalendarMarkup(block, edition) {
+  const categories = {club:'Vereinsveranstaltung', flea:'Flohmarkt', sport:'Sportevent'};
+  const source = sponsorWebsiteUrl(block.sourceUrl);
+  const cards = block.events.map(event => {
+    const category = Object.hasOwn(categories,event.category) ? event.category : 'club';
+    const date = event.end_date && event.end_date !== event.date ? `${longDate(event.date)} – ${longDate(event.end_date)}` : longDate(event.date);
+    const article = edition.articles.find(article => article.id === event.articleId);
+    const link = article ? issueLink(edition, `artikel/${article.id}`) : sponsorWebsiteUrl(event.url) || source;
+    const image = /^https:\/\//.test(event.image?.photo_url || '') ? `<img src="${esc(event.image.photo_url)}" alt="" decoding="async">` : '';
+    return `<article class="stadium-event stadium-event-${category}${image ? ' has-photo' : ''}">${image}<div><small>${categories[category]}</small><time datetime="${esc(event.date)}">${esc(date)}${event.time ? ` · ${esc(event.time)} Uhr` : ''}</time><h2>${link ? `<a href="${esc(link)}"${article ? '' : ' target="_blank" rel="noopener"'}>${esc(event.title)}</a>` : esc(event.title)}</h2>${event.location ? `<p>${esc(event.location)}</p>` : ''}</div></article>`;
+  }).join('');
+  return `<section class="stadium-calendar" aria-label="Termine im Blick"><p class="stadium-calendar-period">${longDate(block.from)} bis ${longDate(block.until)}</p><div class="stadium-calendar-grid">${cards}</div>${source ? externalLink(source, block.total > block.events.length ? 'Weitere Termine im Kalender' : 'Zum Vereinskalender') : ''}</section>`;
 }
 
 function sponsorWebsiteUrl(value) {

@@ -6,8 +6,8 @@ import {BRAND_PREVIEWS,brandPreviewSvg,brandLetterHtml} from '../src/brand-previ
 import {renderEditorialNewsletter} from '../src/newsletter.mjs';
 import {renderEditorialMagazine} from '../src/stadium-reader.mjs';
 const template=await readFile(new URL('../templates/newsletter.html',import.meta.url),'utf8');
-test('five event suggestions and four BSV schemes provide validated colors with readable text pairs',()=>{
- assert.equal(SUITE_BRAND_PALETTES.length,9);assert.equal(new Set(SUITE_BRAND_PALETTES.map(p=>p.key)).size,9);
+test('seasonal suggestions and BSV schemes provide validated colors with readable text pairs',()=>{
+ assert.equal(SUITE_BRAND_PALETTES.length,10);assert.equal(new Set(SUITE_BRAND_PALETTES.map(p=>p.key)).size,10);
  assert.deepEqual(SUITE_BRAND_PALETTES.find(p=>p.key==='bsv').colors,SUITE_BRAND_DEFAULT);
  const luminance=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
  for(const palette of SUITE_BRAND_PALETTES){

@@ -143,3 +143,29 @@ export function paginateEditorialContacts(directory, measure, firstFolio = 2) {
   finish();
   return pages;
 }
+
+export function paginateStadiumEdition(edition, measure) {
+  const {editorialPages, magazineAds, contacts, customLayout} = edition;
+  if (!customLayout) {
+    const pages = paginateEditorial(editorialPages, magazineAds, measure);
+    return [...pages, ...paginateEditorialContacts(contacts, measure, pages.length + 2)];
+  }
+  const pages = [];
+  let articles = [];
+  const flush = () => {
+    if (articles.length) pages.push(...paginateEditorial(articles, [], measure));
+    articles = [];
+  };
+  for (const entry of editorialPages) {
+    if (!entry.layoutBlock) {
+      articles.push(entry);
+      continue;
+    }
+    if (entry.layoutBlock === 'contacts' && !contacts?.groups?.length || entry.layoutBlock === 'sponsors' && !magazineAds.length) continue;
+    flush();
+    if (entry.layoutBlock === 'contacts') pages.push(...paginateEditorialContacts(contacts, measure, pages.length + 2));
+    if (entry.layoutBlock === 'sponsors' && magazineAds.length) pages.push(...paginateEditorial([], magazineAds, measure));
+  }
+  flush();
+  return pages.map((page, index) => ({...page, folio:index + 2}));
+}

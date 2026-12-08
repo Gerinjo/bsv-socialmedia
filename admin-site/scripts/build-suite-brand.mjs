@@ -1,19 +1,24 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
+import { BSV_CHRISTMAS_HEADER_SVG } from '../../src/christmas-header.mjs';
 
 // The SVG is the source for both the interface and installed app icons.
 const assets = new URL('../assets/', import.meta.url);
 const icon = await readFile(new URL('social-media-club-suite-icon.svg', assets), 'utf8');
 await initWasm(await readFile(new URL('../../node_modules/@resvg/resvg-wasm/index_bg.wasm', assets)));
-for (const size of [192, 512]) {
-  const renderer = new Resvg(icon, { fitTo: { mode: 'width', value: size } });
+function renderPng(source, options) {
+  const renderer = new Resvg(source, options);
   const rendered = renderer.render();
   try {
-    const png = rendered.asPng();
-    await writeFile(new URL(`cashbook-icon-${size}.png`, assets), png);
-    if (size === 512) await writeFile(new URL('social-media-club-suite-icon.png', assets), png);
+    return Buffer.from(rendered.asPng());
   } finally {
     rendered.free();
     renderer.free();
   }
 }
+for (const size of [192,512]) {
+  const png = renderPng(icon,{fitTo:{mode:'width',value:size}});
+  await writeFile(new URL(`cashbook-icon-${size}.png`,assets),png);
+  if (size === 512) await writeFile(new URL('social-media-club-suite-icon.png',assets),png);
+}
+export const christmasHeaderPng = renderPng(BSV_CHRISTMAS_HEADER_SVG);

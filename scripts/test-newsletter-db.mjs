@@ -20,14 +20,15 @@ try{
  create table auth.users(id uuid primary key);insert into auth.users values('${actor}');
  create table public.social_admins(user_id uuid,role text,is_active boolean,is_blocked boolean,access_areas text[]);
  insert into public.social_admins values('${actor}','sm-team',true,false,array['editorial']);
- create table public.editorial_issues(id uuid primary key default gen_random_uuid(),title text,kind text,starts_on date,closes_on date,publishes_on date,created_by uuid,version int default 1,previewed_version int,published_version int,published_at timestamptz,newsletter_selection jsonb);
- create table public.editorial_articles(id uuid primary key default gen_random_uuid(),issue_id uuid references public.editorial_issues(id) on delete cascade,status text,body text);
+ create table public.editorial_issues(id uuid primary key default gen_random_uuid(),title text,kind text,starts_on date,closes_on date,publishes_on date,created_by uuid,version int default 1,previewed_version int,published_version int,published_at timestamptz,newsletter_selection jsonb,newsletter_calendar jsonb,newsletter_settings jsonb,
+   constraint editorial_newsletter_settings_object check (newsletter_settings is null or (kind='newsletter' and jsonb_typeof(newsletter_settings)='object' and octet_length(newsletter_settings::text)<=16384)));
+ create table public.editorial_articles(id uuid primary key default gen_random_uuid(),issue_id uuid references public.editorial_issues(id) on delete cascade,kind text default 'free',status text,body text);
  create table public.editorial_article_revisions(article_id uuid references public.editorial_articles(id) on delete cascade,snapshot jsonb);
  create table public.editorial_publications(issue_id uuid references public.editorial_issues(id),issue_version int,snapshot jsonb,published_by uuid,published_at timestamptz default now(),unique(issue_id,issue_version));
  create function public.create_editorial_issue(issue jsonb,articles jsonb,actor uuid) returns public.editorial_issues language plpgsql as $$declare result public.editorial_issues;begin
  insert into public.editorial_issues(title,kind,starts_on,closes_on,publishes_on,created_by)
  values(issue->>'title',issue->>'kind',(issue->>'starts_on')::date,(issue->>'closes_on')::date,(issue->>'publishes_on')::date,actor) returning * into result;return result;end $$;
- create function private.editorial_snapshot(target uuid) returns jsonb language sql as $$select jsonb_build_object('id',id,'version',version,'title',title,'kind',kind,'newsletter_selection',newsletter_selection,'articles',jsonb_build_array(jsonb_build_object('title','Approved','body','Approved','status','ready'))) from public.editorial_issues where id=target$$;
+ create function private.editorial_snapshot(target uuid) returns jsonb language sql as $$select jsonb_build_object('id',i.id,'version',i.version,'title',i.title,'kind',i.kind,'newsletter_selection',i.newsletter_selection,'newsletter_settings',i.newsletter_settings,'newsletter_calendar',i.newsletter_calendar,'articles',coalesce((select jsonb_agg(to_jsonb(a) order by a.id) from public.editorial_articles a where a.issue_id=i.id),'[]'::jsonb)) from public.editorial_issues i where i.id=target$$;
  grant usage on schema private to service_role;grant all on all tables in schema public to service_role;
  insert into public.editorial_issues(id,title,kind,publishes_on,previewed_version,created_by) values('${issue}','Newsletter','newsletter',current_date+2,1,'${actor}');
  insert into public.editorial_articles(issue_id,status,body) values('${issue}','ready','Approved');`);
@@ -38,6 +39,7 @@ try{
  await sql(await readFile(new URL('supabase/migrations/20261129124045_newsletter_delete_sent_editions.sql',root),'utf8'));
  const readingMigration=await readFile(new URL('supabase/migrations/20261030120411_newsletter_reading.sql',root),'utf8');
  await sql(readingMigration.slice(readingMigration.indexOf('-- Only the authenticated editorial API')));
+ await sql(await readFile(new URL('supabase/migrations/20261208115936_newsletter_layout_visibility.sql',root),'utf8'));
  assert.equal(await sql('select count(*) from public.editorial_newsletter_deliveries'),'0');
  assert.equal(await sql(`select (public.create_editorial_issue('{"title":"New","kind":"newsletter","starts_on":"2030-01-01","closes_on":"2030-01-02","publishes_on":"2030-01-03","newsletter_send_time":"09:30"}','[]','${actor}')).newsletter_send_time`),'09:30:00');
  await assert.rejects(sql(`set role anon;select public.newsletter_delivery_worker('{"action":"claim"}')`),/permission denied/);
@@ -54,6 +56,19 @@ try{
  await sql(`update public.editorial_issues set publishes_on='2030-03-31',newsletter_send_time='02:30' where id='${issue}'`);
  await assert.rejects(request('prepare'),/Zeitumstellung/);
  await sql(`update public.editorial_issues set publishes_on=current_date+2,newsletter_send_time='18:00' where id='${issue}'`);
+ const draft='00000000-0000-4000-8000-000000000011',event='00000000-0000-4000-8000-000000000012',visible='00000000-0000-4000-8000-000000000013';
+ await sql(`update public.editorial_articles set id='${visible}' where issue_id='${issue}';
+ insert into public.editorial_articles(id,issue_id,kind,status,body) values('${draft}','${issue}','free','draft','Private draft'),('${event}','${issue}','event','draft','Private event');
+ update public.editorial_issues set newsletter_settings='{"layoutHidden":["own:${draft}","block:announcements","stadium:imported"]}',newsletter_calendar='{"events":[{"title":"Calendar test"}]}',newsletter_selection='{"issue_id":"00000000-0000-4000-8000-000000000014","issue_version":1,"articles":[{"id":"imported","kind":"free","excerpt":"Hidden import"}]}' where id='${issue}'`);
+ const hidden=(await request('prepare')).snapshot;
+ assert.deepEqual(hidden.articles.map(a=>a.id),[visible]);
+ assert.deepEqual(hidden.newsletter_selection.articles,[]);
+ assert.equal(hidden.newsletter_calendar,null);
+ await sql(`update public.editorial_issues set newsletter_settings=jsonb_set(newsletter_settings,'{layoutHidden}',(newsletter_settings->'layoutHidden') || '"own:${visible}"'::jsonb) where id='${issue}'`);
+ await assert.rejects(request('prepare'),/mindestens einen sichtbaren Newsletter-Beitrag/);
+ await sql(`update public.editorial_issues set newsletter_settings=jsonb_set(newsletter_settings,'{layoutHidden}',(newsletter_settings->'layoutHidden') - 'own:${visible}' - 'own:${draft}') where id='${issue}'`);
+ await assert.rejects(request('prepare'),/sichtbaren Newsletter-Beiträge/);
+ await sql(`update public.editorial_issues set newsletter_settings=jsonb_set(newsletter_settings,'{layoutHidden}',(newsletter_settings->'layoutHidden') || '"own:${draft}"'::jsonb) where id='${issue}'`);
  const first=await request('approve',{confirmation:'FREIGABE',email:mail});assert.equal(first.delivery.status,'scheduled');assert.equal(first.delivery.recipient,'jerome.ernsberger@gmail.com');
  assert.equal(await sql(`select public.newsletter_delivery_worker('{"action":"claim"}')`),'');
  await assert.rejects(request('approve',{confirmation:'FREIGABE',email:mail}),/bereits/);
@@ -68,6 +83,9 @@ try{
  const claims=await Promise.all([sql(`select public.newsletter_delivery_worker('{"action":"claim"}')`),sql(`select public.newsletter_delivery_worker('{"action":"claim"}')`)]);
  assert.equal(claims.filter(Boolean).length,1);const claimed=JSON.parse(claims.find(Boolean));
  assert.equal(await sql('select count(*) from public.editorial_publications'),'1');
+ const publication=JSON.parse(await sql(`select snapshot from public.editorial_publications where issue_id='${issue}'`));
+ assert.deepEqual(publication.articles.map(a=>a.id),[visible]);
+ assert.deepEqual(publication.newsletter_selection.articles,[]);
  await assert.rejects(sql(`update public.editorial_issues set version=3 where id='${issue}'`),/bereits gestartet/);
  await assert.rejects(request('cancel',{version:2}),/nicht mehr/);
  await assert.rejects(sql(`select public.newsletter_delivery_worker(${quote(JSON.stringify({action:'sent',id:claimed.id,leaseId:'00000000-0000-4000-8000-000000000099',providerId:'provider'}))})`),/Veralteter/);

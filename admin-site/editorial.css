@@ -459,6 +459,7 @@
 .ed-layout-heading h4{margin:0}
 .ed-newsletter-layout{list-style:none;display:grid;gap:10px;padding:0;margin:18px 0}
 .ed-newsletter-layout>li{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--accent-border);border-radius:10px;background:var(--card-bg,#fff)}
+.ed-newsletter-layout>li.ed-layout-hidden{background:var(--accent-subtle)}
 .ed-newsletter-layout>li.is-dragging{opacity:.55;border-style:dashed;background:var(--accent-subtle)}
 .ed-layout-handle{flex:none;font-size:24px;cursor:grab;touch-action:none;padding:4px 8px!important}
 .ed-layout-handle:active{cursor:grabbing}
@@ -467,9 +468,13 @@
 .ed-layout-copy>span{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:5px}
 .ed-layout-copy small{font-size:11px;color:var(--mint)}
 .ed-layout-category{font-size:11px;line-height:1.5;padding:3px 7px;border-radius:6px;background:var(--accent-subtle);color:var(--accent)}
+.ed-layout-hidden-label{font-weight:700;color:var(--mint)}
+.ed-layout-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.ed-layout-actions button{display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0!important}
+.ed-layout-visibility[aria-pressed=false]{color:var(--mint)}
 .ed-layout-arrows{display:flex;flex:none;gap:3px}
-.ed-layout-arrows button{padding:5px 9px!important;min-width:32px}
-@media(max-width:480px){.ed-newsletter-layout>li{gap:8px;padding:10px 8px}.ed-layout-arrows{flex-direction:column}.ed-layout-handle{padding:4px!important}}
+@media(max-width:620px){.ed-newsletter-layout>li{flex-wrap:wrap}.ed-layout-actions{margin-left:auto}}
+@media(max-width:480px){.ed-newsletter-layout>li{gap:8px;padding:10px 8px}.ed-layout-handle{padding:4px!important}}
 .ed-newsletter-section>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;padding:4px 0}
 .ed-newsletter-section>summary::after{content:'＋';font-size:20px;color:var(--accent);flex:none}
 .ed-newsletter-section[open]>summary::after{content:'−'}
@@ -518,3 +523,5 @@
 .ed-article-author{display:block;font-size:11px;color:var(--mint);margin-top:5px}
 .ed-newsletter-article-table .ed-status{display:inline-block;white-space:normal}
 @media(max-width:620px){.ed-newsletter-article-table{min-width:610px}.ed-newsletter-article-table .ed-source-col{width:112px}.ed-newsletter-article-table .ed-category-col{width:112px}.ed-newsletter-article-table .ed-status-col{width:132px}.ed-newsletter-article-table th,.ed-newsletter-article-table td{padding:12px 10px}}
+
+#edStadiumCalendarForm{margin-bottom:20px}

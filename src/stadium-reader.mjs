@@ -1,7 +1,12 @@
 import {suiteBrandColors,suiteBrandRibbon,suiteBrandPalette,suiteBrandTextOn} from './suite-brand.mjs';
 import { stadiumReaderAssets } from "./stadium-reader-assets.mjs";
+import {stadiumArticleKey, stadiumBlockHidden, stadiumCompactSport, stadiumLayoutEntries, stadiumLayoutSettings, stadiumVisibleArticles} from './stadium-layout.mjs';
+import {BSV_CHRISTMAS_HEADER,BSV_CHRISTMAS_HEADER_SVG} from './christmas-header.mjs';
 export function renderEditorialMagazine(snapshot, preview = true) {
-  snapshot = {...snapshot, articles: snapshot.articles.filter(article => article.status !== 'waived' && (article.kind !== 'coach' || article.status === 'ready' && article.body?.trim()))};
+  const layout = stadiumLayoutSettings(snapshot);
+  const hidden = new Set(layout.hidden);
+  const customLayout = layout.order.length > 0;
+  snapshot = {...snapshot, articles: stadiumVisibleArticles(snapshot,snapshot.articles).filter(article => article.status !== 'waived' && (article.kind !== 'coach' || article.status === 'ready' && article.body?.trim()))};
   const safeJson = (value) =>
     JSON.stringify(value)
       .replaceAll("<", "\\u003c")
@@ -31,10 +36,6 @@ export function renderEditorialMagazine(snapshot, preview = true) {
   };
   // Older issues may predate automatic youth approval. Their layout still
   // follows the team's age group, independently of the stored approval flag.
-  const compactSports = article => article.kind === 'sports' && Boolean(
-    String(article.body || '').startsWith('SPORT KOMPAKT · ') ||
-    /\bu(?:19|18|17|16|15|14|13|12)\b|\b[a-d](?:[1-9])?[- ](?:jugend|junior)/i.test(`${article.team_slug || ''} ${article.title || ''}`)
-  );
   const articles = snapshot.articles.map((article) => ({
     id: article.id,
     kind: article.kind,
@@ -58,10 +59,10 @@ export function renderEditorialMagazine(snapshot, preview = true) {
       : "",
     author: article.author || "",
     automaticSports: Boolean(article.automatic_sports),
-    compactSports: compactSports(article),
+    compactSports: stadiumCompactSport(article),
     approved: article.status === "ready",
     hasContent: Boolean(article.body?.trim()),
-    blocks: article.kind === 'sports' ? [{ type: 'sports-overview', wide: true, text: String(article.body || 'Noch keine Sportdaten abgerufen.'), compact: compactSports(article) }] : String(article.body || "Noch kein Beitrag eingegeben.")
+    blocks: article.kind === 'sports' ? [{ type: 'sports-overview', wide: true, text: String(article.body || 'Noch keine Sportdaten abgerufen.'), compact: stadiumCompactSport(article) }] : String(article.body || "Noch kein Beitrag eingegeben.")
       .split(/\n\s*\n/)
       .map((text) => ({ type: "paragraph", text })),
   }));
@@ -95,6 +96,7 @@ export function renderEditorialMagazine(snapshot, preview = true) {
     if (people.length) articles[index].blocks.unshift({ type: 'person-portraits', wide: true, people });
   }
   const youth = articles.filter(article => article.compactSports && article.hasContent);
+  const filteredArticles = layout.hidden.some(key => key.startsWith('article:'));
   const activeGroups = ['Herren', 'Frauen'].map(group => {
     const pair = ['I', 'II'].map(number => {
       const match = snapshot.coverMatches?.find(match => match.team === `${group} ${number}`);
@@ -102,9 +104,10 @@ export function renderEditorialMagazine(snapshot, preview = true) {
     });
     if (!pair.some(article => article?.hasContent)) return null;
     const first = pair.find(Boolean);
-    return { id: first.id, articleIds: pair.filter(Boolean).map(article => article.id), category: 'Aktive · Tabellen & Ergebnisse', title: `${group} · 1. und 2. Mannschaft`, lead: '', fullPage: true,
+    const squad = filteredArticles && pair.filter(Boolean).length === 1 ? `${pair[0] ? 1 : 2}. Mannschaft` : '1. und 2. Mannschaft';
+    return { id: first.id, articleIds: pair.filter(Boolean).map(article => article.id), category: 'Aktive · Tabellen & Ergebnisse', title: `${group} · ${squad}`, lead: '', fullPage: true,
       approved: pair.filter(Boolean).every(article => article.approved),
-      blocks: [{type:'senior-sports-grid',wide:true,teams:pair.map((article,index)=>({title:`${index+1}. Mannschaft`,websiteUrl:teamWebsite(`${group.toLowerCase()}-${index+1}`),photo:article?.blocks.find(block=>block.type==='sports-overview')?.photo,text:article?.blocks.find(block=>block.type==='sports-overview')?.text || 'Noch keine Sportdaten abgerufen.',compact:false}))}] };
+      blocks: [{type:'senior-sports-grid',wide:true,teams:pair.flatMap((article,index)=>!article && filteredArticles ? [] : [{title:`${index+1}. Mannschaft`,websiteUrl:teamWebsite(`${group.toLowerCase()}-${index+1}`),photo:article?.blocks.find(block=>block.type==='sports-overview')?.photo,text:article?.blocks.find(block=>block.type==='sports-overview')?.text || 'Noch keine Sportdaten abgerufen.',compact:false}])}] };
   }).filter(Boolean);
   const coachGroups = ['herren', 'frauen'].map(group => {
     const pair = [1, 2].map(number => articles.find(article => article.kind === 'coach' && article.teamSlug === `${group}-${number}` && article.hasContent));
@@ -115,14 +118,22 @@ export function renderEditorialMagazine(snapshot, preview = true) {
       blocks: [{type:'coach-grid',wide:true,teams:pair.flatMap((article,index)=>article ? [{title:`${index+1}. Mannschaft`,websiteUrl:article.websiteUrl,author:article.author || '',blocks:article.blocks}] : [])}] };
   }).filter(Boolean);
   const groupedIds = new Set([...activeGroups, ...coachGroups].flatMap(group => group.articleIds));
-  const editorialPages = [];
+  let editorialPages = [];
+  const teamPhotoPage = (group, photo, approved) => ({id:`team-photo-${group.toLowerCase()}`,title:`${group} · 1. Mannschaft`,category:'Mannschaftsbild',lead:'',fullPage:true,teamPhotoPage:true,keepWithNext:true,approved,blocks:[{type:'team-photo-spread',wide:true,photo}]});
+  const calendar = snapshot.stadium_calendar;
+  const appointments = (calendar?.events || []).filter(event => !event.articleId || !hidden.has(stadiumArticleKey({id:event.articleId})));
+  const calendarPage = !stadiumBlockHidden(snapshot,'calendar') && appointments.length ? {
+    id:'termine',title:'Termine im Blick',category:'Vereinskalender',lead:'',approved:true,keepTogether:true,
+    blocks:[{type:'stadium-calendar',wide:true,...calendar,events:appointments}],
+  } : null;
   const remaining = articles.filter(article => article.hasContent && !article.compactSports && !groupedIds.has(article.id));
   editorialPages.push(...remaining.filter(article => article.kind === 'board'));
+  if (calendarPage) editorialPages.push(calendarPage);
   for (let index = 0; index < 2; index++) {
     const group = index === 0 ? 'Herren' : 'Frauen';
     const sports = activeGroups.find(page => page.title.startsWith(group));
-    const photo = sports?.blocks[0].teams[0].photo;
-    if (photo) editorialPages.push({id:`team-photo-${group.toLowerCase()}`,title:`${group} · 1. Mannschaft`,category:'Mannschaftsbild',lead:'',fullPage:true,teamPhotoPage:true,keepWithNext:true,approved:sports.approved,blocks:[{type:'team-photo-spread',wide:true,photo}]});
+    const photo = sports?.blocks[0].teams.find(team => team.title === '1. Mannschaft')?.photo;
+    if (photo) editorialPages.push(teamPhotoPage(group,photo,sports.approved));
     editorialPages.push(...coachGroups.filter(page => page.title.endsWith(group)), ...activeGroups.filter(page => page.title.startsWith(group)));
   }
   editorialPages.push(...remaining.filter(article => !['board', 'free', 'event', 'youth'].includes(article.kind) && !/^(?:u(?:1[2-9])|[a-d][-123])/.test(article.teamSlug || '')));
@@ -135,10 +146,23 @@ export function renderEditorialMagazine(snapshot, preview = true) {
       title: pair.map(shortTitle).join(' / '), lead: '', automaticSports: pair.every(article => article.automaticSports), approved: pair.every(article => article.approved),
       blocks: [{ type: 'youth-sports-grid', wide: true, teams: pair.map(article => ({ title: shortTitle(article), websiteUrl:article.websiteUrl, ...article.blocks[0] })) }] });
   }
+  if (customLayout) {
+    const byId = new Map(articles.map(article => [article.id,article]));
+    editorialPages = stadiumLayoutEntries(snapshot).flatMap(entry => {
+      if (entry.hidden) return [];
+      if (entry.type === 'calendar') return calendarPage ? [calendarPage] : [];
+      if (entry.type !== 'article') return [{id:entry.key,layoutBlock:entry.type,blocks:[]}];
+      const article = byId.get(entry.articleId);
+      if (!article?.hasContent) return [];
+      const photo = article.blocks.find(block => block.type === 'sports-overview')?.photo;
+      const team = /^(herren|frauen)-1$/.exec(article.teamSlug || '')?.[1];
+      return photo && team ? [teamPhotoPage(team === 'herren' ? 'Herren' : 'Frauen',photo,article.approved),article] : [article];
+    });
+  }
   const events = snapshot.articles.filter(
     (article) => article.kind === "event",
   );
-  const magazineAds = (snapshot.advertising?.ads || []).map(ad => {
+  const magazineAds = (stadiumBlockHidden(snapshot,'sponsors') ? [] : snapshot.advertising?.ads || []).map(ad => {
     const asset = String(ad.asset || '');
     if (!/^https:\/\//.test(asset) && !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(asset) && !(snapshot.demo && /^http:\/\/(localhost|127\.0\.0\.1):\d+\//.test(asset))) {
       throw new Error(`Anzeigenmotiv fehlt: ${ad.name}`);
@@ -146,7 +170,7 @@ export function renderEditorialMagazine(snapshot, preview = true) {
     return { id: ad.id, name: ad.name, format: ad.format, websiteUrl: ad.websiteUrl, asset,
       width: Number(ad.width) || 1, height: Number(ad.height) || 1 };
   });
-  const coverSettings = snapshot.cover_settings || null;
+  const coverSettings = snapshot.cover_settings ? {...snapshot.cover_settings,articles:(snapshot.cover_settings.articles || []).filter(item => !hidden.has(stadiumArticleKey(item)))} : null;
   const selectedTeasers = coverSettings?.articles || (events.length ? events : articles.filter(article => article.hasContent).slice(0, 3)).map(article => ({id:article.id,alias:''}));
   const matchSlug = match => articles.find(article => article.id === match.articleId)?.teamSlug || match.team.toLowerCase().replace(/ ii$/, '-2').replace(/ i$/, '-1').replace(/ (\d+)$/, '-$1');
   const edition = {
@@ -165,14 +189,15 @@ export function renderEditorialMagazine(snapshot, preview = true) {
     photo: validImage ? image : null,
     photoAlt: snapshot.cover_alt || snapshot.title,
     photoCaption: snapshot.cover_credit || "Titelbild der Ausgabe",
-    coverMatches: (snapshot.coverMatches || []).filter(match => !coverSettings?.teamSlugs || coverSettings.teamSlugs.includes(matchSlug(match))).map(match => ({...match,websiteUrl:teamWebsite(matchSlug(match))})),
+    coverMatches: (snapshot.coverMatches || []).filter(match => !hidden.has(stadiumArticleKey({id:match.articleId})) && (!coverSettings?.teamSlugs || coverSettings.teamSlugs.includes(matchSlug(match)))).map(match => ({...match,websiteUrl:teamWebsite(matchSlug(match))})),
     editorialCover: true,
     teaserIds: selectedTeasers.map(item => item.id),
     teaserAliases: Object.fromEntries(selectedTeasers.map(item => [item.id,item.alias])),
     articles,
     editorialPages,
+    customLayout,
     magazineAds,
-    contacts,
+    contacts:stadiumBlockHidden(snapshot,'contacts') ? null : contacts,
     note: snapshot.demo
       ? "Lokale Heftvorschau · keine öffentliche Veröffentlichung."
       : preview
@@ -180,10 +205,10 @@ export function renderEditorialMagazine(snapshot, preview = true) {
         : `Veröffentlicht am ${new Date(snapshot.published_at || Date.now()).toLocaleDateString("de-DE")}.`,
   };
   // All editorial strings enter through JSON or escaped text; no author-supplied HTML is executable.
-  const advertisingNote = snapshot.advertising
+  const advertisingNote = stadiumBlockHidden(snapshot,'sponsors') ? '' : snapshot.advertising
     ? `${magazineAds.length} Anzeigen · ${snapshot.advertising.demo ? 'lokaler Beispielstand für das Heft vom ' + snapshot.advertising.issueDate : 'Anzeigenstand vom ' + new Date(snapshot.advertising.fetchedAt).toLocaleDateString('de-DE')}.`
     : 'Anzeigen wurden für diese Fassung noch nicht übernommen.';
-  edition.note += ' ' + advertisingNote;
+  if (advertisingNote) edition.note += ' ' + advertisingNote;
   const emptyArticles = articles.filter(article => !article.hasContent).length;
   if (preview && emptyArticles) edition.note += ` ${emptyArticles} Beiträge sind noch ohne Inhalt und erhalten keine eigene Heftseite.`;
   let brandStyle='';
@@ -194,8 +219,15 @@ export function renderEditorialMagazine(snapshot, preview = true) {
     const ribbon=suiteBrandRibbon(c);
     if(ribbon.length)brandStyle+=`#cover{border-top:8px solid transparent;border-image:linear-gradient(90deg,${ribbon.map((color,i)=>`${color} ${i*100/6}% ${(i+1)*100/6}%`).join(',')}) 1}`;
   }
+  const christmas = snapshot.brand?.theme_key === 'christmas';
+  if (christmas) {
+    const art = `data:image/svg+xml,${encodeURIComponent(BSV_CHRISTMAS_HEADER_SVG)}`;
+    const {background,ink,accent} = BSV_CHRISTMAS_HEADER;
+    brandStyle += `#cover.christmas-cover .masthead{background:${background} url("${art}") right center/100% 100% no-repeat;color:${ink}}#cover.christmas-cover .masthead strong{color:${accent}}`;
+  }
   const boot = `const editions=[${safeJson(edition)}];const editionSponsorships={};\n${stadiumReaderAssets.advertisingScript}\n${stadiumReaderAssets.script}`;
-  return stadiumReaderAssets.template
+  const template = christmas ? stadiumReaderAssets.template.replace('class="cover paper"','class="cover paper christmas-cover"') : stadiumReaderAssets.template;
+  return template
     .replace(
       "%%READER_STYLE%%",
       () =>

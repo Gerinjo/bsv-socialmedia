@@ -85,7 +85,7 @@ try {
   console.log('Parallele Überweisungs- und Eingangsbestätigungen: genau ein Statuswechsel und eine Benachrichtigung.');
 
   await sql(`create table public.editorial_issues(id uuid primary key default gen_random_uuid(),version integer default 1,title text,kind text,publishes_on date,newsletter_settings jsonb,newsletter_selection jsonb,cover_settings jsonb,advertising jsonb,cover_path text,cover_alt text,cover_credit text,previewed_version integer,published_version integer,published_at timestamptz,updated_at timestamptz default now());
-    create table public.editorial_articles(id uuid primary key default gen_random_uuid(),issue_id uuid references public.editorial_issues(id),team_id uuid references public.social_teams(id),title text,body text,author text,kind text,status text,automatic_sports boolean default false,source_snapshot jsonb,gallery_groups jsonb,people_snapshot jsonb,event_snapshot jsonb,position integer,created_at timestamptz default now());
+    create table public.editorial_articles(id uuid primary key default gen_random_uuid(),issue_id uuid references public.editorial_issues(id) on delete cascade,team_id uuid references public.social_teams(id),department_id uuid,title text,body text,author text,kind text,status text,automatic_sports boolean default false,source_snapshot jsonb,gallery_groups jsonb,people_snapshot jsonb,event_snapshot jsonb,position integer,created_at timestamptz default now());
     create table public.editorial_publications(id uuid primary key default gen_random_uuid(),issue_id uuid references public.editorial_issues(id),issue_version integer,snapshot jsonb,published_by uuid,published_at timestamptz default now());
     alter table public.editorial_issues enable row level security;alter table public.editorial_articles enable row level security;alter table public.editorial_publications enable row level security;
     grant select,insert,update on public.editorial_issues,public.editorial_articles to service_role;grant select,insert on public.editorial_publications to service_role;`);
@@ -98,7 +98,20 @@ try {
   await sql(`revoke all on function public.preview_editorial_issue(uuid,integer),public.publish_editorial_issue(uuid,integer,uuid) from public,anon,authenticated;grant execute on function public.preview_editorial_issue(uuid,integer),public.publish_editorial_issue(uuid,integer,uuid) to service_role;`);
   await sql(await readFile(new URL('supabase/migrations/20261011182000_brand_themes.sql',root),'utf8'));
   await sql(await readFile(new URL('supabase/tests/brand-themes.sql',root),'utf8'));
+  await sql(await readFile(new URL('supabase/migrations/20261103103932_girls_day_theme.sql',root),'utf8'));
+  await sql(await readFile(new URL('supabase/migrations/20261208100725_winter_theme.sql',root),'utf8'));
+  await sql(await readFile(new URL('supabase/tests/winter-theme.sql',root),'utf8'));
   console.log('Themes: Zugriffsschutz, Validierung, öffentliche Leserechte, Heftvorschau und eingefrorene Veröffentlichungen geprüft.');
+
+  await sql(`create table public.social_post_audiences(id uuid primary key,audience_group text);
+    create table public.editorial_article_revisions(article_id uuid references public.editorial_articles(id) on delete cascade);
+    grant select on public.social_post_audiences,public.editorial_article_revisions to service_role;
+    grant delete on public.editorial_issues,public.editorial_publications to service_role;`);
+  await sql(publicationWorkflow.slice(publicationWorkflow.indexOf('create function private.editorial_touch_issue()'),publicationWorkflow.indexOf('create function private.editorial_snapshot(')));
+  await sql(await readFile(new URL('supabase/migrations/20261129125145_newsletter_calendar_snapshot.sql',root),'utf8'));
+  await sql(await readFile(new URL('supabase/migrations/20261208113050_stadium_issue_layout.sql',root),'utf8'));
+  await sql(await readFile(new URL('supabase/tests/stadium-issue-layout.sql',root),'utf8'));
+  console.log('Heftlayout: ausgeblendete Beiträge und Anzeigen, Versionsprüfung, öffentliche Fassungen und Löschrechte geprüft.');
 
   console.log('Rollen, Zusatzrechte, Sammelaktionen, Alias-Login und zentraler BSV-Standard geprüft.');
   await sql(await readFile(new URL('supabase/migrations/20261012065302_trainer_management.sql',root),'utf8'));

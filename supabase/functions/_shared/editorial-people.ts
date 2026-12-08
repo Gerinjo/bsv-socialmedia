@@ -1,5 +1,7 @@
 import { selectEditorialPeople } from '../../../src/editorial-people.mjs';
 import { decodeEditorialCover } from '../../../src/editorial-publication.mjs';
+import {stadiumVisibleArticles} from '../../../src/stadium-layout.mjs';
+import {newsletterVisibleArticles} from '../../../src/newsletter-visibility.mjs';
 import { fetchEditorialImage, isEditorialImageSource } from './editorial-image-fetch.ts';
 const bucket = 'editorial-portraits';
 const mailBucket = 'editorial-public-images';
@@ -63,7 +65,8 @@ export async function prepareEditorialPeople(db: any, issueId: string, article: 
 export async function refreshEditorialPeople(db: any, issue: any, actor: string) {
   const {data:articles,error} = await db.from('editorial_articles').select('*').eq('issue_id',issue.id);
   if (error) throw error;
-  const selected = articles.filter((article: any) => article.status !== 'waived' && article.people_snapshot?.some((person: any) => person.person_id));
+  const visible = issue.kind === 'newsletter' ? newsletterVisibleArticles(issue,articles) : stadiumVisibleArticles(issue,articles);
+  const selected = visible.filter((article: any) => article.status !== 'waived' && article.people_snapshot?.some((person: any) => person.person_id));
   if (!selected.length) return issue.version;
   const catalog = await loadEditorialPeople(db);
   let version = issue.version;

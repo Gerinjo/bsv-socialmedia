@@ -1,6 +1,7 @@
 import {editorialContactDirectory} from '../../../src/editorial-contacts.mjs';
+import {stadiumBlockHidden} from '../../../src/stadium-layout.mjs';
 export async function withEditorialContacts(db: any, snapshot: any) {
-  if (snapshot.kind !== 'stadium') return snapshot;
+  if (snapshot.kind !== 'stadium' || stadiumBlockHidden(snapshot,'contacts')) return snapshot;
   const [employees,trainers,teams]=await Promise.all([
     db.rpc('website_employee_groups'),
     db.rpc('website_trainers_feed'),

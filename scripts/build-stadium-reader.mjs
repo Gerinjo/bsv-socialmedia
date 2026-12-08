@@ -50,8 +50,7 @@ const advertisingScript = (await readFile(new URL('src/stadium-magazine/platform
           return mask;
         },0);
       };
-      editions[0].pages = paginateEditorial(editions[0].editorialPages, editions[0].magazineAds, measurePage);
-      editions[0].pages.push(...paginateEditorialContacts(editions[0].contacts, measurePage, editions[0].pages.length + 2));
+      editions[0].pages = paginateStadiumEdition(editions[0], measurePage);
     } finally { measure.remove(); }
   }
 `;

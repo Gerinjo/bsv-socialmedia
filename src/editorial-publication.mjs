@@ -1,3 +1,6 @@
+import {stadiumBlockHidden, stadiumVisibleArticles} from './stadium-layout.mjs';
+import {newsletterVisibleArticles, newsletterVisibleSnapshot} from './newsletter-visibility.mjs';
+
 export function editorialCoverDefaults(issue, articles = []) {
   const visible = articles.filter(article => article.kind !== 'sports' && article.status !== 'waived' && article.body?.trim() && (article.kind !== 'coach' || article.status === 'ready'));
   const events = visible.filter(article => article.kind === 'event');
@@ -48,6 +51,9 @@ export function normalizeEditorialCoverSettings(value) {
   return result;
 }
 export function editorialReleaseState(issue, articles) {
+  const newsletter = issue.kind === 'newsletter';
+  if (issue.kind === 'stadium') articles = stadiumVisibleArticles(issue, articles);
+  if (newsletter) articles = newsletterVisibleArticles(issue,articles);
   const pending = articles.filter(
     (article) => !article.automatic_sports && !(article.kind === 'coach' && article.status === 'waived') && (article.status !== "ready" || !article.body.trim()),
   );
@@ -56,16 +62,19 @@ export function editorialReleaseState(issue, articles) {
     issue.kind === "stadium" && !issue.cover_path && !issue.cover_url;
   const reviewed = issue.previewed_version === issue.version;
   const currentPublication = issue.published_version === issue.version;
+  const hasContent = articles.length > 0 ||
+    (newsletter && newsletterVisibleArticles(issue,issue.newsletter_selection?.articles || [],'stadium').length > 0) ||
+    (issue.kind === 'stadium' && !stadiumBlockHidden(issue, 'calendar') && Boolean(issue.stadium_calendar?.events?.length));
   return {
     pending: pending.length,
     automaticPending,
     missingCover,
     reviewed,
     currentPublication,
-    ready: (articles.length > 0 || issue.kind === 'newsletter' && issue.newsletter_selection?.articles?.length > 0) && !pending.length && !automaticPending && !missingCover,
+    ready: hasContent && !pending.length && !automaticPending && !missingCover,
     canPublish:
       issue.kind === "stadium" &&
-      articles.length > 0 &&
+      hasContent &&
       !pending.length &&
       !automaticPending &&
       !missingCover &&
@@ -89,10 +98,14 @@ export function editorialCoverMatches(issue, articles, teams) {
     });
 }
 export function editorialPublicSnapshot(issue, articles, teams = []) {
+  const stadium = issue.kind === 'stadium';
+  const sourceArticles = articles;
+  if (stadium) articles = stadiumVisibleArticles(issue, articles);
   const visible = articles.filter(article => article.status !== 'waived' && (article.kind !== 'coach' || article.status === 'ready' && article.body.trim()));
+  const visibleIds = new Set(articles.map(article => article.id));
   const settings = issue.cover_settings ? structuredClone(issue.cover_settings) : null;
   if (settings) settings.articles = settings.articles.filter(item => visible.some(article => article.id === item.id && article.kind !== 'sports' && article.body.trim()));
-  return {
+  const snapshot = {
     schemaVersion: 1,
     id: issue.id,
     version: issue.version,
@@ -107,8 +120,12 @@ export function editorialPublicSnapshot(issue, articles, teams = []) {
     newsletter_selection: issue.newsletter_selection ? structuredClone(issue.newsletter_selection) : null,
     newsletter_settings: issue.newsletter_settings ? structuredClone(issue.newsletter_settings) : null,
     newsletter_calendar: issue.newsletter_calendar ? structuredClone(issue.newsletter_calendar) : null,
-    advertising: issue.advertising || null,
-    coverMatches: editorialCoverMatches(issue, articles, teams),
+    ...(stadium ? {
+      stadium_layout: issue.stadium_layout ? structuredClone(issue.stadium_layout) : null,
+      stadium_calendar: issue.stadium_calendar && !stadiumBlockHidden(issue, 'calendar') ? structuredClone(issue.stadium_calendar) : null,
+    } : {}),
+    advertising: stadium && stadiumBlockHidden(issue, 'sponsors') ? null : issue.advertising || null,
+    coverMatches: editorialCoverMatches(issue, sourceArticles, teams).filter(match => !stadium || !match.articleId || visibleIds.has(match.articleId)),
     articles: visible.map(
       ({ id, title, body, author, kind, status, event_snapshot, automatic_sports, people_snapshot, gallery_groups, team_id, department_group, source_snapshot }) => ({
         id,
@@ -136,6 +153,7 @@ export function editorialPublicSnapshot(issue, articles, teams = []) {
       }),
     ),
   };
+  return issue.kind === 'newsletter' ? newsletterVisibleSnapshot(snapshot) : snapshot;
 }
 export function normalizeEditorialEvent(value) {
   const title = String(value.title ?? "").trim(),

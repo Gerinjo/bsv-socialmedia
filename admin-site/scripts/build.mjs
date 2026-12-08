@@ -1,8 +1,9 @@
 import '../../scripts/build-stadium-reader.mjs';
-import './build-suite-brand.mjs';
+import { christmasHeaderPng } from './build-suite-brand.mjs';
 import { renderNewsletterUnsubscribePage, NEWSLETTER_UNSUBSCRIBE_LINK } from '../../src/newsletter-unsubscribe.mjs';
 import { editorialCanDeleteArticle } from '../../src/editorial.mjs';
 import {BRAND_THEME_VERSIONS} from '../../src/brand-theme-versions.mjs';
+import {BSV_CHRISTMAS_HEADER} from '../../src/christmas-header.mjs';
 import { cashbookManifest, cashbookOfflineHtml } from '../../src/cashbook-pwa.mjs';
 const { renderEditorialMagazine } = await import('../../src/stadium-reader.mjs');
 const { stadiumReaderAssets } = await import('../../src/stadium-reader-assets.mjs');
@@ -13,6 +14,9 @@ import { fileURLToPath } from 'node:url';
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const adminDir = resolve(scriptDir, '..');
 const repoDir = resolve(adminDir, '..');
+const stadiumLayoutSource = await readFile(resolve(repoDir,'src/stadium-layout.mjs'),'utf8');
+const newsletterVisibilitySource = await readFile(resolve(repoDir,'src/newsletter-visibility.mjs'),'utf8');
+const christmasHeaderSource = await readFile(resolve(repoDir,'src/christmas-header.mjs'),'utf8');
 const distDir = resolve(repoDir, 'dist');
 const previewDir = resolve(repoDir, '.preview');
 
@@ -27,6 +31,7 @@ const tesseract = await readFile(resolve(repoDir, 'node_modules/tesseract.js/dis
 let coachHtml = await readFile(resolve(adminDir, 'referee-coach.html'), 'utf8');
 const brandAssets = {};
 for(const key of Object.keys(BRAND_THEME_VERSIONS))for(const version of Array.from({length:BRAND_THEME_VERSIONS[key]},(_,index)=>index+1))brandAssets[`/brand/themes/${key}-v${version}.png`]={type:'image/png',base64:true,body:(await readFile(resolve(adminDir,`assets/brand-themes/${key}-v${version}.png`))).toString('base64')};
+brandAssets[new URL(BSV_CHRISTMAS_HEADER.image).pathname] = {type:'image/png',base64:true,body:christmasHeaderPng.toString('base64')};
 const cashbookAssets = {
   ...brandAssets,
   '/kassenbuch/manifest.webmanifest': {type:'application/manifest+json',body:JSON.stringify(cashbookManifest)},
@@ -45,7 +50,7 @@ for (const [placeholder, source] of [
   ['__SUITE_LOGO_DATA_URL__', `data:image/svg+xml;base64,${suiteLogo.toString('base64')}`],
   ['__SUITE_WORDMARK_DATA_URL__', `data:image/svg+xml;base64,${suiteWordmark.toString('base64')}`],
   ['__EDITORIAL_CALENDAR_SCRIPT__', await readFile(resolve(repoDir, 'src/editorial-calendar.mjs'), 'utf8')],
-  ['__EDITORIAL_PUBLICATION_SCRIPT__', await readFile(resolve(repoDir, 'src/editorial-publication.mjs'), 'utf8')],
+  ['__EDITORIAL_PUBLICATION_SCRIPT__', stadiumLayoutSource+'\n'+newsletterVisibilitySource+'\n'+(await readFile(resolve(repoDir, 'src/editorial-publication.mjs'), 'utf8')).replace(/^import .*;\n/gm,'')],
   ['__EDITORIAL_PEOPLE_SCRIPT__', await readFile(resolve(repoDir, 'src/editorial-people.mjs'), 'utf8')],
   ['__STADIUM_READER_ASSETS__', (await readFile(resolve(repoDir, 'src/stadium-reader-assets.mjs'), 'utf8')).replaceAll('</script', '<\\/script')],
   ['__STADIUM_READER_SCRIPT__', (await readFile(resolve(repoDir, 'src/stadium-reader.mjs'), 'utf8')).replace(/^import .*;\n/gm, '').replaceAll('</script', '<\\/script')],
@@ -91,7 +96,7 @@ for (const [placeholder, source] of [
   ['__CASHBOOK_MODEL__', await readFile(resolve(repoDir, 'src/cashbook.mjs'), 'utf8')],
   ['__SUITE_ACCESS_MODEL__', await readFile(resolve(repoDir,'src/suite-access.mjs'),'utf8')],
   ['__BRAND_THEMES_MODEL__', (await readFile(resolve(repoDir,'src/brand-theme-versions.mjs'),'utf8'))+'\n'+(await readFile(resolve(repoDir,'src/brand-theme-assets.mjs'),'utf8'))+'\n'+(await readFile(resolve(repoDir,'src/brand-themes.mjs'),'utf8')).replace(/^import .*;\n/gm,'')],
-  ['__BRAND_PREVIEW_MODEL__', (await readFile(resolve(repoDir,'src/brand-preview.mjs'),'utf8')).replace(/^import .*;\n/gm,'')],
+  ['__BRAND_PREVIEW_MODEL__', christmasHeaderSource+'\n'+(await readFile(resolve(repoDir,'src/brand-preview.mjs'),'utf8')).replace(/^import .*;\n/gm,'')],
   ['__BRAND_PREVIEW_SCRIPT__', (await readFile(resolve(repoDir,'src/seasonal-snow.mjs'),'utf8')).replace(/^export /gm,'')+'\n'+await readFile(resolve(adminDir,'brand-preview.mjs'),'utf8')],
   ['__BRAND_PREVIEW_CSS__', (await readFile(resolve(adminDir,'seasonal-snow.css'),'utf8'))+'\n'+await readFile(resolve(adminDir,'brand-preview.css'),'utf8')],
   ['__SUITE_BRAND_MODEL__', await readFile(resolve(repoDir,'src/suite-brand.mjs'),'utf8')],
@@ -136,6 +141,9 @@ const html = ${JSON.stringify(html)};
 const coachHtml = ${JSON.stringify(coachHtml)};
 const cashbookAssets = ${JSON.stringify(cashbookAssets)};
 const stadiumReaderAssets = ${JSON.stringify(stadiumReaderAssets)};
+${stadiumLayoutSource.replace(/^export /gm,'')}
+${newsletterVisibilitySource.replace(/^export /gm,'')}
+${christmasHeaderSource.replace(/^export /gm,'')}
 ${(await readFile(resolve(repoDir,'src/suite-brand.mjs'),'utf8')).replace(/^export /gm,'')}
 ${(await readFile(resolve(repoDir,'src/brand-theme-versions.mjs'),'utf8')).replace(/^export /gm,'')}
 ${(await readFile(resolve(repoDir,'src/brand-theme-assets.mjs'),'utf8')).replace(/^export /gm,'')}

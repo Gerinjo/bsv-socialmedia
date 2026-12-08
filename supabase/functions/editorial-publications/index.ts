@@ -5,6 +5,7 @@ import { withEditorialGalleries } from '../_shared/editorial-galleries.ts';
 import { withEditorialPeople } from '../_shared/editorial-people.ts';
 import { withSupabase } from "npm:@supabase/server@1.4.1";
 import { withEditorialAdvertising } from '../_shared/editorial-advertising.ts';
+import { newsletterLayoutHidden, newsletterVisibleSnapshot } from '../../../src/newsletter-visibility.mjs';
 const headers = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "apikey, authorization, content-type",
@@ -44,7 +45,7 @@ const handler = withSupabase(
     const publication = data as {
       snapshot: { cover_path: string; [key: string]: unknown };
     };
-    const { cover_path, ...snapshot } = publication.snapshot;
+    const { cover_path, ...snapshot } = kind === 'newsletter' ? newsletterVisibleSnapshot(publication.snapshot) : publication.snapshot;
     let coverUrl = null;
     if (cover_path) {
       const {data:cover,error:coverError} = await context.supabaseAdmin.storage.from('editorial-covers').createSignedUrl(cover_path,3600);
@@ -52,7 +53,8 @@ const handler = withSupabase(
       coverUrl = cover.signedUrl;
     }
     try {
-      const newsletterCover = kind === 'newsletter' ? {newsletter_stadium_cover:await loadNewsletterStadiumCover(context.supabaseAdmin,(snapshot.newsletter_settings as any)?.stadiumIssue || '')} : {};
+      const newsletterCover = kind === 'newsletter' && !newsletterLayoutHidden(snapshot,'block:stadium')
+        ? {newsletter_stadium_cover:await loadNewsletterStadiumCover(context.supabaseAdmin,(snapshot.newsletter_settings as any)?.stadiumIssue || '')} : {};
       return Response.json(
         await withEditorialContacts(context.supabaseAdmin, await withEditorialTeamPhotos(context.supabaseAdmin, await withEditorialGalleries(context.supabaseAdmin, await withEditorialPeople(context.supabaseAdmin, await withEditorialAdvertising(context.supabaseAdmin, { ...snapshot, ...newsletterCover, cover_url: coverUrl }))))),
         { headers },

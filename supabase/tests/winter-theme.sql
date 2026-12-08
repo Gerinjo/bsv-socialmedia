@@ -1,0 +1,13 @@
+begin;
+create function pg_temp.check_winter(value boolean,message text) returns void language plpgsql as $$begin if value is distinct from true then raise exception 'Assertion failed: %',message;end if;end$$;
+select pg_temp.check_winter(not has_function_privilege('anon','public.suite_brand_request(uuid,jsonb)','execute'),'anonymous writes stay denied');
+select pg_temp.check_winter(not has_function_privilege('authenticated','public.suite_brand_request(uuid,jsonb)','execute'),'authenticated writes stay service-only');
+set local role service_role;
+select pg_temp.check_winter((public.suite_brand_request('00000000-0000-4000-8000-000000000099',jsonb_build_object('colorScheme',(select color_scheme from public.social_brand_settings),'themeKey','winter'))->>'status')='403','winter requires brand permission');
+select pg_temp.check_winter(public.suite_brand_request('00000000-0000-4000-8000-000000000020',jsonb_build_object('colorScheme',(select color_scheme from public.social_brand_settings),'themeKey','winter')) ? 'teams','winter response confirms save');
+select pg_temp.check_winter((select theme_key='winter' from public.social_brand_settings),'winter saved');
+select pg_temp.check_winter((public.suite_brand_request('00000000-0000-4000-8000-000000000020',jsonb_build_object('colorScheme',(select color_scheme from public.social_brand_settings),'themeKey','winter-invalid'))->>'status')='400','unknown winter variant rejected');
+select public.suite_brand_request('00000000-0000-4000-8000-000000000020',jsonb_build_object('colorScheme',(select color_scheme from public.social_brand_settings)));
+select pg_temp.check_winter((select theme_key='winter' from public.social_brand_settings),'color-only save preserves winter');
+reset role;
+rollback;

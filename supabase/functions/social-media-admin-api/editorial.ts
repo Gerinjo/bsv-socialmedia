@@ -18,8 +18,9 @@ import {
   rewriteEditorialText,
 } from "../../../src/editorial.mjs";
 import { editorialSportsSnapshot } from "../../../src/editorial-sports.mjs";
-import { normalizeNewsletterSettings, newsletterSource, newsletterSelection, newsletterArticles, normalizeNewsletterArticleOrder, normalizeNewsletterLayoutOrder, newsletterLayout } from '../../../src/newsletter.mjs';
+import { normalizeNewsletterSettings, newsletterSource, newsletterSelection, newsletterArticles, normalizeNewsletterArticleOrder, normalizeNewsletterLayoutOrder, newsletterLayout, newsletterLayoutVisibility } from '../../../src/newsletter.mjs';
 import { normalizeEditorialCoverSettings } from '../../../src/editorial-publication.mjs';
+import { saveStadiumLayoutSettings } from '../../../src/stadium-layout.mjs';
 
 const fail = (message: string) => {
   throw new Error(message);
@@ -75,6 +76,10 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
       target: body.issueId, expected_version: body.version,
       operation: 'delete',
     }));
+  }
+  if (action === 'editorial_delete_stadium') {
+    if (!Number.isInteger(body.version) || body.version < 1) fail('Bitte die Ausgabe neu laden.');
+    return await row(db.rpc('delete_editorial_stadium', { target:body.issueId, expected_version:body.version }));
   }
   if (action === 'editorial_team_photos') return {photos:await loadEditorialTeamPhotos(db)};
   if (
@@ -200,16 +205,35 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     if (!saved) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
     return {issue:saved};
   }
+  if (action === 'editorial_save_stadium_layout') {
+    const issue = await row(db.from('editorial_issues').select('*').eq('id', body.issueId).single());
+    if (issue.kind !== 'stadium') fail('Das Heftlayout ist nur für Stadionhefte verfügbar.');
+    if (!Number.isInteger(body.version) || issue.version !== body.version) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
+    const articles = await row(db.from('editorial_articles').select('id').eq('issue_id', issue.id));
+    const stadium_layout = saveStadiumLayoutSettings(issue, body.settings, articles);
+    const saved = await row(db.from('editorial_issues').update({stadium_layout})
+      .eq('id', issue.id).eq('kind','stadium').eq('version', body.version).select().maybeSingle());
+    if (!saved) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
+    return {issue:saved};
+  }
   if (action === 'editorial_save_newsletter_layout') {
+    const changeVisibility = body.visibility !== undefined;
     const blocks = body.layoutOrder !== undefined;
-    const order = blocks ? normalizeNewsletterLayoutOrder(body.layoutOrder) : normalizeNewsletterArticleOrder(body.articleOrder);
+    const order = changeVisibility ? [] : blocks ? normalizeNewsletterLayoutOrder(body.layoutOrder) : normalizeNewsletterArticleOrder(body.articleOrder);
     const issue = await row(db.from('editorial_issues').select('*').eq('id',body.issueId).single());
     if (issue.kind !== 'newsletter') fail('Das Newsletter-Layout ist nur für Newsletter verfügbar.');
     if (!Number.isInteger(body.version) || issue.version !== body.version) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
-    const articles = await row(db.from('editorial_articles').select('id,kind,status').eq('issue_id',issue.id).order('position').order('created_at'));
-    const available = new Set((blocks ? newsletterLayout({...issue,articles},{includeStadium:true}) : newsletterArticles({...issue,articles})).map(article => article.layoutKey));
-    if (order.some(key => !available.has(key))) fail('Die Reihenfolge enthält nicht mehr verfügbare Elemente. Bitte neu laden.');
-    const settings = {...issue.newsletter_settings,...(blocks ? {layoutOrder:order,...(!order.length ? {articleOrder:[]} : {})} : {articleOrder:order,layoutOrder:[]})};
+    const rows = await row(db.from('editorial_articles').select('id,title,kind,status,department:social_post_audiences(audience_group),team:social_teams(slug)').eq('issue_id',issue.id).order('position').order('created_at'));
+    const articles = rows.map((article: any)=>({...article,department_group:article.department?.audience_group,team_slug:article.team?.slug}));
+    const snapshot = {...issue,articles};
+    const settings = {...issue.newsletter_settings};
+    if (changeVisibility) {
+      settings.layoutHidden = newsletterLayoutVisibility(snapshot,body.visibility);
+    } else {
+      const available = new Set((blocks ? newsletterLayout(snapshot,{includeHidden:true,includeStadium:true}) : newsletterArticles(snapshot)).map(article => article.layoutKey));
+      if (order.some(key => !available.has(key))) fail('Die Reihenfolge enthält nicht mehr verfügbare Elemente. Bitte neu laden.');
+      Object.assign(settings,blocks ? {layoutOrder:order,...(!order.length ? {articleOrder:[]} : {})} : {articleOrder:order,layoutOrder:[]});
+    }
     const saved = await row(db.from('editorial_issues').update({newsletter_settings:settings})
       .eq('id',issue.id).eq('version',body.version).select().maybeSingle());
     if (!saved) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
@@ -223,6 +247,7 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     // General appearance settings must not reset the independently saved layout.
     settings.articleOrder = normalizeNewsletterArticleOrder(issue.newsletter_settings?.articleOrder ?? []);
     settings.layoutOrder = normalizeNewsletterLayoutOrder(issue.newsletter_settings?.layoutOrder ?? []);
+    settings.layoutHidden = normalizeNewsletterLayoutOrder(issue.newsletter_settings?.layoutHidden ?? []);
     if (settings.stadiumIssue && settings.stadiumIssue !== issue.newsletter_settings?.stadiumIssue) await loadStadiumCover(settings.stadiumIssue);
     const saved = await row(db.from('editorial_issues')
       .update({newsletter_settings: settings}).eq('id', issue.id).eq('version', body.version).select().maybeSingle());
