@@ -5,13 +5,15 @@ import {promisify} from 'node:util';
 import {readFile} from 'node:fs/promises';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
+import {NEWSLETTER_EDITORS} from '../src/newsletter-recipients.mjs';
 const exec=promisify(execFile),name=`bsv-newsletter-test-${process.pid}`;
 const root=new URL('../',import.meta.url);
 const quote=v=>"'"+String(v).replaceAll("'","''")+"'";
 const sql=q=>new Promise((resolve,reject)=>{const c=execFile('docker',['exec','-i',name,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres'],{maxBuffer:2**20},(error,out,err)=>error?reject(new Error(err)):resolve(out.trim()));c.stdin.end(q);});
 const actor='00000000-0000-4000-8000-000000000001',issue='00000000-0000-4000-8000-000000000002';
 const mail={from:'BSV <info@bsvnordstern.de>',subject:'Approved',html:'<p>Approved</p>',text:'Approved'};
-const request=(action,extra={})=>sql(`set role service_role;select public.newsletter_delivery_request('${actor}',${quote(JSON.stringify({action,issueId:issue,version:1,...extra}))}::jsonb);`).then(JSON.parse);
+const legacyExtra=['Ole.Schmal@bsvnordstern.de','david-mohr240297@web.de','Julian.Kemmer@bsvnordstern.de'];
+const request=(action,extra={})=>sql(`set role service_role;select public.newsletter_delivery_request('${actor}',${quote(JSON.stringify({action,issueId:issue,version:1,expectedAdditionalRecipients:legacyExtra,...extra}))}::jsonb);`).then(JSON.parse);
 try{
  await exec('docker',['run','--rm','-d','--name',name,'-e','POSTGRES_PASSWORD=isolated-test-only','postgres:17-alpine']);
  for(let n=0;;n++){try{await exec('docker',['exec',name,'pg_isready','-h','127.0.0.1','-U','postgres']);break;}catch{if(n===40)throw new Error('Testdatenbank startet nicht');await delay(300);}}
@@ -41,6 +43,26 @@ try{
  await sql(readingMigration.slice(readingMigration.indexOf('-- Only the authenticated editorial API')));
  await sql(await readFile(new URL('supabase/migrations/20261208115936_newsletter_layout_visibility.sql',root),'utf8'));
  assert.equal(await sql('select count(*) from public.editorial_newsletter_deliveries'),'0');
+ // Simulate an existing single-address approval and its append-only history.
+ await request('approve',{confirmation:'FREIGABE',email:mail});
+ await sql(await readFile(new URL('supabase/migrations/20261220174238_newsletter_test_recipients.sql',root),'utf8'));
+ const extra=legacyExtra;
+ assert.deepEqual((await request('prepare_now')).additional_recipients,[]);
+ assert.equal(await sql('select additional_recipients from public.editorial_newsletter_delivery_events'),'{}');
+ await request('cancel');
+ const former=(await request('prepare')).additional_recipients;
+ assert.equal(former[1],'David.Mohr@bsvnordstern.de');
+ const prior=await request('approve',{confirmation:'FREIGABE',email:mail,expectedAdditionalRecipients:former});
+ await request('cancel');
+ await sql(await readFile(new URL('supabase/migrations/20261220175321_newsletter_test_address.sql',root),'utf8'));
+ assert.equal(extra[1],'david-mohr240297@web.de');
+ assert.deepEqual((await request('status')).delivery.additional_recipients,former);
+ assert.deepEqual(JSON.parse(await sql(`select to_json(additional_recipients) from public.editorial_newsletter_delivery_events where delivery_id='${prior.delivery.id}' and status='scheduled'`)),former);
+ await assert.rejects(request('approve',{confirmation:'FREIGABE',email:mail,expectedAdditionalRecipients:former}),/Testempfänger/);
+ await assert.rejects(sql(`update public.editorial_newsletter_deliveries set status='scheduled' where id='${prior.delivery.id}'`),/check constraint/);
+ assert.deepEqual((await request('prepare')).additional_recipients,extra);
+ await assert.rejects(request('approve',{confirmation:'FREIGABE',email:mail,expectedAdditionalRecipients:undefined}),/Testempfänger/);
+ await assert.rejects(sql(`update public.editorial_newsletter_deliveries set additional_recipients=array['outside@example.org']`),/check constraint/);
  assert.equal(await sql(`select (public.create_editorial_issue('{"title":"New","kind":"newsletter","starts_on":"2030-01-01","closes_on":"2030-01-02","publishes_on":"2030-01-03","newsletter_send_time":"09:30"}','[]','${actor}')).newsletter_send_time`),'09:30:00');
  await assert.rejects(sql(`set role anon;select public.newsletter_delivery_worker('{"action":"claim"}')`),/permission denied/);
  await assert.rejects(request('approve',{confirmation:'freigabe',email:mail}),/FREIGABE/);
@@ -70,6 +92,7 @@ try{
  await assert.rejects(request('prepare'),/sichtbaren Newsletter-Beiträge/);
  await sql(`update public.editorial_issues set newsletter_settings=jsonb_set(newsletter_settings,'{layoutHidden}',(newsletter_settings->'layoutHidden') || '"own:${draft}"'::jsonb) where id='${issue}'`);
  const first=await request('approve',{confirmation:'FREIGABE',email:mail});assert.equal(first.delivery.status,'scheduled');assert.equal(first.delivery.recipient,'jerome.ernsberger@gmail.com');
+ assert.deepEqual(first.delivery.additional_recipients,extra);
  assert.equal(await sql(`select public.newsletter_delivery_worker('{"action":"claim"}')`),'');
  await assert.rejects(request('approve',{confirmation:'FREIGABE',email:mail}),/bereits/);
  await request('cancel');
@@ -82,6 +105,7 @@ try{
  await sql(`update public.editorial_newsletter_deliveries set scheduled_at=now()-interval '1 minute'`);
  const claims=await Promise.all([sql(`select public.newsletter_delivery_worker('{"action":"claim"}')`),sql(`select public.newsletter_delivery_worker('{"action":"claim"}')`)]);
  assert.equal(claims.filter(Boolean).length,1);const claimed=JSON.parse(claims.find(Boolean));
+ assert.deepEqual(claimed.additional_recipients,extra);
  assert.equal(await sql('select count(*) from public.editorial_publications'),'1');
  const publication=JSON.parse(await sql(`select snapshot from public.editorial_publications where issue_id='${issue}'`));
  assert.deepEqual(publication.articles.map(a=>a.id),[visible]);
@@ -92,6 +116,7 @@ try{
  await sql(`select public.newsletter_delivery_worker(${quote(JSON.stringify({action:'failed',id:claimed.id,leaseId:claimed.lease_id}))})`);
  await sql(`update public.editorial_newsletter_deliveries set next_attempt_at=now()-interval '1 minute'`);
  const retry=JSON.parse(await sql(`select public.newsletter_delivery_worker('{"action":"claim"}')`));assert.equal(retry.id,claimed.id);assert.notEqual(retry.lease_id,claimed.lease_id);
+ assert.deepEqual(retry.additional_recipients,extra);
  await sql(`select public.newsletter_delivery_worker(${quote(JSON.stringify({action:'sent',id:retry.id,leaseId:retry.lease_id,providerId:'provider'}))})`);
  assert.equal(await sql('select status from public.editorial_newsletter_deliveries'),'sent');assert.equal(await sql(`select published_version from public.editorial_issues where id='${issue}'`),'2');
  assert.equal(await sql(`select public.newsletter_delivery_worker('{"action":"claim"}')`),'');
@@ -111,12 +136,14 @@ try{
  assert.equal((await request('prepare_now',{issueId:other})).reuseDelivery,true);
  const moved=await request('send_now',{issueId:other,confirmation:'VERSENDEN',email:{...mail,html:'must not replace the frozen edition'}});
  assert.equal(moved.delivery.id,originalId);assert.equal(moved.delivery.send_mode,'immediate');
+ assert.deepEqual(moved.delivery.additional_recipients,extra);
  assert.equal(await sql(`select email->>'html' from public.editorial_newsletter_deliveries where id='${originalId}'`),mail.html);
  const targetClaim=JSON.parse(await sql(`select public.newsletter_delivery_worker('${JSON.stringify({action:'claim',id:immediate.delivery.id})}')`));
  assert.equal(targetClaim.id,immediate.delivery.id);assert.equal(await sql(`select status from public.editorial_newsletter_deliveries where id='${originalId}'`),'scheduled');
  await sql(`select public.newsletter_delivery_worker(${quote(JSON.stringify({action:'sent',id:targetClaim.id,leaseId:targetClaim.lease_id,providerId:'resend-test-id'}))})`);
  const log=JSON.parse(await sql(`select jsonb_agg(to_jsonb(e) order by created_at) from public.editorial_newsletter_delivery_events e where issue_id='${instant}'`));
  assert.deepEqual(log.map(e=>e.status),['scheduled','processing','sent']);assert.equal(log.at(-1).recipient,'jerome.ernsberger@gmail.com');assert.equal(log.at(-1).provider_id,'resend-test-id');assert.equal(log.at(-1).send_mode,'immediate');
+ for(const event of log)assert.deepEqual(event.additional_recipients,extra);
  await assert.rejects(request('send_now',{issueId:instant,confirmation:'VERSENDEN',email:mail}),/bereits/);
  await assert.rejects(sql(`set role service_role;delete from public.editorial_newsletter_delivery_events`),/permission denied/);
  await assert.rejects(sql(`set role anon;select * from public.editorial_newsletter_delivery_events`),/permission denied/);
@@ -143,6 +170,66 @@ try{
  await assert.rejects(remove('00000000-0000-4000-8000-000000000005'),/nur für Newsletter/);
  await assert.rejects(sql(`set role authenticated;select public.manage_editorial_newsletter('${other}',1,'delete')`),/permission denied/);
  await assert.rejects(sql(`set role service_role;delete from public.editorial_newsletter_delivery_events`),/permission denied/);
+ // Old approvals cannot be promoted. A past date alone and the first click
+ // on FREIGABE (including leaving the countdown) both create zero jobs.
+ await sql(await readFile(new URL('supabase/migrations/20261220185244_newsletter_production_delivery.sql',root),'utf8'));
+ const worker=payload=>sql(`select public.newsletter_delivery_worker(${quote(JSON.stringify(payload))}::jsonb)`);
+ const liveMail={...mail,html:'<p>{{{RESEND_UNSUBSCRIBE_URL}}}</p>',text:'{{{RESEND_UNSUBSCRIBE_URL}}}'};
+ const live={issueId:other,confirmation:'FREIGABE',email:liveMail,audience:'subscribers',expectedAdditionalRecipients:NEWSLETTER_EDITORS.slice(1)};
+ assert.equal((await request('status',live)).delivery.status,'cancelled');
+ await assert.rejects(request('approve',{...live,audience:undefined}),/Abonnentenversand/);
+ await assert.rejects(request('approve',{...live,email:mail}),/Versandfassung/);
+ await assert.rejects(request('approve',{...live,expectedAdditionalRecipients:extra}),/Redaktionsadressen/);
+ await sql(`update public.social_admins set access_areas=array['newsletter'];`);
+ const future=await request('approve',live);
+ assert.equal(future.delivery.audience,'subscribers');
+ assert.deepEqual(future.delivery.additional_recipients,NEWSLETTER_EDITORS.slice(1));
+ const due={action:'claim',audience:'subscribers'};
+ assert.equal(await worker(due),'');
+ await request('cancel',live);
+ await sql(`update public.editorial_issues set publishes_on=current_date-1 where id='${other}'`);
+ const start=await request('prepare',live);
+ assert.ok(start.countdownStartedAt);
+ await assert.rejects(request('approve',{...live,...start}),/Countdown/);
+ assert.equal(await worker(due),'');
+ const elapsed=await sql("select clock_timestamp()-interval '16 seconds'");
+ const approved=await request('approve',{...live,countdownStartedAt:elapsed});
+ assert.equal(await worker({action:'claim'}),'');
+ const concurrent=await Promise.all([worker(due),worker(due)]);
+ assert.equal(concurrent.filter(Boolean).length,1);
+ const lease=JSON.parse(concurrent.find(Boolean));
+ assert.equal(lease.id,approved.delivery.id);
+ const pin={action:'pin_broadcast',id:lease.id,leaseId:lease.lease_id,subscriberCount:53,broadcastId:crypto.randomUUID(),copies:[NEWSLETTER_EDITORS[0]]};
+ await assert.rejects(worker({...pin,copies:['bogus@example.org']}),/check constraint/);
+ await worker(pin);
+ await assert.rejects(worker(pin),/Broadcast-ID/);
+ await worker({...pin,action:'failed'});
+ await sql(`update public.editorial_newsletter_deliveries set next_attempt_at=now() where id='${lease.id}'`);
+ const again=JSON.parse(await worker(due));
+ assert.equal(again.broadcast_id,pin.broadcastId);
+ assert.deepEqual(again.editorial_copies,pin.copies);
+ await worker({...pin,leaseId:again.lease_id,action:'sent',providerId:pin.broadcastId+',receipt'});
+ assert.equal(await worker(due),'');
+ await assert.rejects(request('send_now',{...live,confirmation:'VERSENDEN'}),/bereits/);
+ assert.equal(await sql(`select subscriber_count from public.editorial_newsletter_delivery_events where status='sent' and audience='subscribers'`),'53');
+ console.log('Abonnentenversand, Countdown, Testarchiv, parallele Worker und Broadcast-Wiederaufnahme geprüft.');
+ // Exercise the real editorial snapshot with the minimal fixture expanded to
+ // include the article metadata, team and cover columns used by that function.
+ await sql(`alter table public.editorial_issues add brand_settings jsonb,add advertising jsonb,add cover_settings jsonb,
+   add cover_path text,add cover_alt text,add cover_credit text,add updated_at timestamptz;
+ alter table public.editorial_articles add title text,add author text,add updated_by uuid,add approved_by uuid,add approved_at timestamptz,
+   add version int default 1,add updated_at timestamptz,add created_at timestamptz,add position int,add department_id uuid,
+   add team_id uuid,add event_snapshot jsonb,add people_snapshot jsonb,add gallery_groups jsonb,add source_snapshot jsonb,add automatic_sports boolean;
+ create table public.social_teams(id uuid,slug text,sort_order int,active boolean);
+ create table public.social_post_audiences(id uuid,audience_group text);`);
+ const layoutMigration=await readFile(new URL('supabase/migrations/20261208113050_stadium_issue_layout.sql',root),'utf8');
+ await sql(layoutMigration.slice(0,layoutMigration.indexOf('-- Keep only visible material')));
+ await sql(await readFile(new URL('supabase/migrations/20261220164303_editorial_article_subtitle.sql',root),'utf8'));
+ await sql(await readFile(new URL('supabase/migrations/20261220170030_editorial_article_format.sql',root),'utf8'));
+ await sql(`create trigger editorial_articles_version before update on public.editorial_articles for each row execute function private.editorial_version();
+ create trigger editorial_issues_version before update on public.editorial_issues for each row execute function private.editorial_version();`);
+ await sql(await readFile(new URL('supabase/tests/newsletter_article_preview.sql',root),'utf8'));
+ console.log('Untertitel, Freigabe und identische Bildgruppen aus der gewählten Heftfassung in Vorschau und Versand geprüft.');
  console.log('Versendete Newsletter: versioniertes Löschen inklusive Beiträgen, Revisionen, Lesefassungen, Versandauftrag und Protokoll geprüft; laufende und ungeklärte Aufträge bleiben gesperrt.');
  console.log('Sofortversand: exaktes VERSENDEN, vergangene Planungstermine, eingefrorene Fassung, gezielter Worker und unveränderliches Versandprotokoll geprüft.');
  console.log('Newsletter-DB: Freigabe, Zeiten/Sommerzeit, RLS, Inhaltsversion, Rücknahme, konkurrierende Worker, Wiederholungen und Versandarchiv geprüft. Keine Mail versendet.');

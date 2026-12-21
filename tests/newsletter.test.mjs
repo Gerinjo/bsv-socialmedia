@@ -275,13 +275,13 @@ test('central team photos survive a newsletter export and frozen magazine import
  assert.ok(direct.html.includes(url));assert.ok(direct.text.includes(url));assert.ok(direct.html.includes('Erste Mannschaft &amp; Freunde'));
  const source=newsletterSource({...publication,snapshot:{...publication.snapshot,articles:[article]}});
  const selection=newsletterSelection(source,['team']);
- source.articles[0].images[0].photo_url='https://example.org/new.jpg';
- assert.equal(selection.articles[0].images[0].photo_url,url);
+ source.articles[0].galleries[0].images[0].photo_url='https://example.org/new.jpg';
+ assert.equal(selection.articles[0].galleries[0].images[0].photo_url,url);
  const imported=renderEditorialNewsletter({...snapshot,articles:[],newsletter_selection:selection},template,{preview:false});
  assert.ok(imported.html.includes(url));assert.ok(imported.text.includes(url));
  const signed={photo_url:'https://example.org/storage/v1/object/sign/private.jpg?token=secret'};
  const privateSource=newsletterSource({...publication,snapshot:{...publication.snapshot,articles:[{...article,galleries:[{images:[signed]}]}]}});
- assert.deepEqual(privateSource.articles[0].images,[]);
+ assert.deepEqual(privateSource.articles[0].galleries,[]);
 });
 
 test('all selected personnel portraits reach direct newsletter mail and frozen magazine excerpts',()=>{
@@ -338,8 +338,12 @@ test('read-more appears only for shortened text, including imported excerpts and
    const saved=structuredClone(selection);
    if(legacy){delete saved.articles[0].excerpt_truncated;saved.articles[0].body=body;}
    const mail=renderEditorialNewsletter({...snapshot,articles:[],newsletter_settings:{maxWords:500},newsletter_selection:saved},template,{preview:false});
-   assert.equal(load(mail.html)('[data-newsletter-read-more]').length,shortened?1:0);
-   assert.equal(mail.text.includes('Weiterlesen:'),shortened);
+   // Only the compact fallback is cut at 420 characters. An available
+   // original with fewer than 500 words must be displayed completely.
+   const missing = shortened && !legacy;
+   assert.equal(load(mail.html)('[data-newsletter-read-more]').length,missing?1:0);
+   assert.equal(mail.text.includes('Weiterlesen:'),missing);
+   if (legacy) assert.ok(mail.text.includes(body.trim()));
   }
  }
 });
@@ -387,4 +391,74 @@ test('sponsor blocks count direct and imported articles together and draw four u
  const single={...issue,articles:[{...issue.articles[1],kind:'youth'}],newsletter_selection:null};
  assert.equal((renderEditorialNewsletter(single,template).html.match(/data-newsletter-sponsors="youth"/g)||[]).length,1);
  assert.throws(()=>renderEditorialNewsletter({...single,advertising:{newsletterSponsors:{general,youth:pool.slice(0,3)}}},template,{preview:false}),/vier freigegebene Jugendsponsoren/);
+});
+
+test('mail and preview count 120 words from each full text including pinned stadium imports',async()=>{
+  const {load}=await import('cheerio');
+  const {newsletterWordCount, renderNewsletterReader}=await import('../src/newsletter.mjs');
+  const body=Array.from({length:121},(_,i)=>'Spieltag'+(i+1)).join(' ').replace(' ', '\u00a0').replace('12 ', '12\u200b').replace('30 ', '30\n\n');
+  const own={id:'own',kind:'free',title:'Vereinsleben',subtitle:'Das war unser Heimspiel',body,status:'ready'};
+  const imported={...own,id:'report',title:'Bericht',excerpt:newsletterExcerpt(body),excerpt_truncated:true};
+  assert.equal(newsletterWordCount(body),121);
+  for(const maxWords of [20,120,121]){
+    const issue={...snapshot,id:'issue',version:7,articles:[own],newsletter_selection:{title:'Heft',articles:[imported]},newsletter_settings:{maxWords}};
+    for(const preview of [true,false]){
+      const mail=renderEditorialNewsletter(issue,template,{preview});
+      const $=load(mail.html);
+      for(const row of ['#artikel-own','#artikel-report']){
+        const paragraphs=$(row).find('[data-newsletter-text] p:not([data-newsletter-read-more])');
+        const result=paragraphs.toArray().map(p=>$(p).text()).join(' ');
+        assert.equal(newsletterWordCount(result),maxWords);
+        assert.ok(result.endsWith('Spieltag'+maxWords+(maxWords===121?'':'…')));
+        assert.equal($(row).find('[data-newsletter-read-more]').length,maxWords===121?0:1);
+      }
+      assert.equal(mail.text.includes('Spieltag121'),maxWords===121);
+    }
+    const reader=load(renderNewsletterReader(issue,template));
+    assert.equal(reader('[data-newsletter-text]').filter((_,el)=>reader(el).text().includes('Spieltag121')).length,2);
+  }
+});
+
+test('one framed linked cover per gallery and a separate framed portrait in all newsletter views',async()=>{
+  const {load}=await import('cheerio');
+  const {renderNewsletterReader}=await import('../src/newsletter.mjs');
+  const image=id=>({id,photo_url:'https://example.org/'+id+'.jpg',alt:'Foto '+id});
+  const galleries=[{id:'home',title:'Heimspiel & Gäste',cover_id:'second',images:[image('first'),image('second')]},
+    {id:'away',title:'Auswärts',cover_id:'third',images:[image('third')]}];
+  const article={id:'team',kind:'free',title:'Spieltag',subtitle:'Stimmen <vom> Platz',body:'Bericht',status:'ready',galleries,
+    people:[{name:'Alex',role:'Autor',photo_url:'https://example.org/portrait.jpg'}]};
+  const source=newsletterSource({...publication,snapshot:{...publication.snapshot,articles:[article]}});
+  const imported=newsletterSelection(source,['team'],{team:' Eigener Untertitel '});
+  assert.equal(imported.articles[0].subtitle,'Eigener Untertitel');
+  assert.equal(source.articles[0].subtitle,article.subtitle);
+  assert.throws(()=>newsletterSelection(source,['team'],{team:'zu\nlang'}),/Untertitel/);
+  for(const selection of [null,imported]){
+    const issue={...snapshot,id:'issue',version:5,articles:selection?[]:[article],newsletter_selection:selection};
+    const sent=renderEditorialNewsletter(issue,template,{preview:false});
+    assert.doesNotMatch(sent.html,/<script|data-gallery-images|first\.jpg/);
+    const subtitle=selection?'Eigener Untertitel':article.subtitle;
+    assert.ok(sent.text.includes('Spieltag\n'+subtitle+'\n'));
+    for(const html of [sent.html,renderEditorialNewsletter(issue,template).html,renderNewsletterReader(issue,template)]){
+      const $=load(html);
+      const cards=$('[data-newsletter-gallery]');
+      assert.equal(cards.length,2);
+      assert.equal($('#artikel-team h2').next('[data-newsletter-subtitle]').text(),subtitle);
+      assert.match($('[data-newsletter-subtitle]').attr('style'),/font-size:20px/);
+      assert.equal(cards.find('img').length,2);
+      assert.equal(cards.first().find('img').attr('src'),image('second').photo_url);
+      assert.equal(cards.last().find('img').attr('src'),image('third').photo_url);
+      for(const img of [...cards.find('img'),...$('.newsletter-portrait img')])assert.match($(img).attr('style'),/border:1px solid/);
+      if(html===sent.html){
+        assert.equal(cards.first().attr('href'),'https://suite.bsvnordstern.de/newsletter/issue?version=5#galerie-team-home');
+        assert.ok(sent.text.includes(cards.last().attr('href')));
+      }else{
+        assert.equal(cards.first().attr('data-gallery-start'),'1');
+        assert.deepEqual(JSON.parse(cards.first().attr('data-gallery-images')).map(item=>item.id),['first','second']);
+        assert.deepEqual(JSON.parse(cards.last().attr('data-gallery-images')).map(item=>item.id),['third']);
+      }
+    }
+  }
+  const old=load(renderNewsletterReader({...snapshot,articles:[],newsletter_selection:{title:'Archiv',articles:[{id:'old',title:'Alt',excerpt:'Text',images:[image('a'),image('b')]}]}},template));
+  assert.equal(old('[data-newsletter-gallery]').length,1);
+  assert.equal(old('[data-newsletter-subtitle]').length,0);
 });

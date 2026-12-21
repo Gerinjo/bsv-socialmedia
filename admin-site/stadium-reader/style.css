@@ -150,6 +150,7 @@ figcaption { font: 9px/1.6 var(--sans); color: var(--muted); margin-top: 8px; }
 .article-heading { padding: 32px 0 25px; }
 .article-heading>.eyebrow { margin: 0 0 20px; }
 .article-heading h1 { font: 400 64px/1.02 var(--serif); letter-spacing: -.055em; margin: 0 0 22px; max-width: 850px; }
+.article-subtitle { display:block; margin: 0 0 .8em; padding-left:.65em; border-left:4px solid #f4d638; font: bold clamp(18px,2.1cqw,22px)/1.35 var(--sans); letter-spacing:normal; text-transform:none; overflow-wrap:anywhere; }
 .article-lead { font: 22px/1.45 var(--serif); max-width: 750px; margin: 0 0 17px; }
 .article-meta { font-size: 9px; letter-spacing: .04em; color: var(--muted); padding-top: 16px; margin: 0; border-top: 1px solid var(--rule); }
 .article-columns { font-family: var(--serif); font-size: 17px; line-height: 1.65; }
@@ -753,3 +754,7 @@ button.sponsor-image { cursor: pointer; }
 .stadium-event h2 a{color:inherit;text-decoration:underline;text-underline-offset:.14em}
 .stadium-event p{margin:4px 0 0}
 @media(max-width:620px){.stadium-calendar-grid{grid-template-columns:1fr}}
+
+.prose-columns :is(ul,ol) { margin: 0 0 .85em; padding-inline-start: 1.65em; }
+.prose-columns li { margin-bottom: .2em; overflow-wrap: anywhere; }
+.prose-columns li::marker { color: #17613a; font-weight: 700; }

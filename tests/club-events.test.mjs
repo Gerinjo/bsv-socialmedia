@@ -50,3 +50,12 @@ test('JSONB key ordering does not repeatedly invalidate an unchanged source snap
  const {db,calls}=database([[source]]);const refreshed=await refreshClubEventArticles(db,[{id:'article',kind:'event',title:event.title,body:event.description,status:'ready',version:4,event_snapshot:reverse(event)}],'actor');assert.equal(refreshed.changed,0);assert.equal(calls.length,1);
  const missing=database([[]]);await assert.rejects(refreshClubEventArticles(missing.db,[{id:'article',kind:'event',title:event.title,event_snapshot:event}],'actor',{strict:true}),/nicht mehr veröffentlicht/);
 });
+
+test('calendar reads more than one database page in stable order', async()=>{
+ const first=Array.from({length:500},(_,index)=>({...base,id:String(index)}));
+ const {db,calls}=database([first,[{...base,id:'last'}]]);
+ const events=await publishedClubEvents(db);
+ assert.equal(events.length,501);
+ assert.equal(events.at(-1).id,'last');
+ assert.equal(calls.length,2);
+});

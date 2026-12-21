@@ -32,7 +32,7 @@ export async function prepareEditorialTeamPhoto(db: any, issueId: string, photo:
   if (photo === undefined) return {photo:previous || null,cleanup};
   if (!photo) return {photo:null,cleanup};
   try {
-    let bytes: Uint8Array, mime: string, source: string;
+    let bytes: Uint8Array<ArrayBuffer>, mime: string, source: string;
     if(photo.team_photo_path){
       if(!/^[a-f0-9-]{36}\/[a-f0-9]{64}\.(jpg|png|webp)$/.test(photo.team_photo_path))throw new Error('Ungültiges Mannschaftsbild.');
       const {data,error}=await db.storage.from('team-photos').download(photo.team_photo_path);

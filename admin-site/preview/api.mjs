@@ -1,3 +1,5 @@
+import {editorialFormat} from '/editorial-format.mjs';
+import {newsletterBannerSettings} from '/newsletter-banners.mjs';
 import {clubEventsPreviewApi,previewClubCalendar} from '/preview-club-events.mjs';
 import {newsletterStadiumArchive,selectNewsletterStadiumCover} from '/newsletter-stadium-cover.mjs';
 import {trainerFinancePreviewApi} from '/preview-trainer-finances.mjs';
@@ -14,9 +16,11 @@ import {trainerPreviewApi,trainerPersonalPreviewApi} from '/preview-trainer-mana
 import {previewSuiteMembers,previewSuiteProfile,previewSuiteRoles,previewSuiteBrand,previewSuiteMutation,previewSetBrand} from '/preview-suite-users.mjs';
 import { refereePreviewApi } from '/preview-referees.mjs';
 import { cashbookPreviewApi,cashbookPreviewAdmin,cashbookPreviewMembers } from '/preview-cashbook.mjs';
-import { normalizeNewsletterSettings, newsletterSource, newsletterSelection, newsletterArticles, normalizeNewsletterArticleOrder, normalizeNewsletterLayoutOrder, newsletterLayout, newsletterLayoutVisibility } from '/newsletter.mjs';
+import { newsletterCalendarSnapshot, normalizeNewsletterSettings, newsletterSource, newsletterSelection, newsletterArticles, normalizeNewsletterArticleOrder, normalizeNewsletterLayoutOrder, newsletterLayout, newsletterLayoutVisibility } from '/newsletter.mjs';
 import { newsletterLayoutHidden, newsletterVisibleSnapshot } from '/newsletter-visibility.mjs';
-import {validateNewsletterApproval,validateNewsletterSendNow,NEWSLETTER_TEST_RECIPIENT} from '/newsletter-delivery.mjs';
+import {validateNewsletterApproval,validateNewsletterSendNow} from '/newsletter-delivery.mjs';
+import {NEWSLETTER_EDITORS} from '/newsletter-recipients.mjs';
+const previewRecipients={audience:'subscribers',recipient:NEWSLETTER_EDITORS[0],additional_recipients:NEWSLETTER_EDITORS.slice(1)};
 import { newsletterExample } from '/newsletter-example.mjs';
 import {prepareStadiumCalendar} from '/stadium-calendar.mjs';
 import {saveStadiumLayoutSettings, stadiumBlockHidden, stadiumVisibleArticles} from '/stadium-layout.mjs';
@@ -29,6 +33,7 @@ import {
   normalizeEditorialEvent,
   decodeEditorialCover,
   normalizeEditorialGalleries,
+  editorialSubtitle,
   normalizeEditorialCoverSettings,
   editorialCoverTemplate,
   applyEditorialCoverTemplate,
@@ -80,7 +85,11 @@ async function localEditorialPeople() {
   });
 }
 function localSelectedPeople(article, ids) {
-  return selectEditorialPeople(article,people,ids).map(person => ({person_id:person.id,name:person.display_name,role:person.role,photo_url:person.photo_source?.url || person.photo_url}));
+  return selectEditorialPeople(article,people,ids).map(person => {
+    const url = person.photo_source?.url || person.photo_url;
+    const origin = url?.startsWith('/images/') ? 'https://bsvnordstern.de' : location.origin;
+    return {person_id:person.id,name:person.display_name,role:person.role,photo_url:url ? new URL(url,origin).href : null};
+  });
 }
 async function localEditorialContacts() {
   const [staff,trainers] = await Promise.all([employeePreviewApi({action:'list'}),trainerPreviewApi({action:'list'})]);
@@ -244,7 +253,7 @@ function load() {
 }
 function newsletterPreviewEvent(issue,detail=null){
  const d=issue.newsletter_delivery;if(!d)return;
- (issue.newsletter_log||=[]).push({id:crypto.randomUUID(),delivery_id:d.id,issue_version:d.issue_version,status:d.status,send_mode:d.send_mode||'scheduled',recipient:NEWSLETTER_TEST_RECIPIENT,attempts:d.status==='scheduled'?0:1,provider_id:d.provider_id||null,detail,created_at:new Date().toISOString()});
+ (issue.newsletter_log||=[]).push({id:crypto.randomUUID(),delivery_id:d.id,audience:d.audience,issue_version:d.issue_version,status:d.status,send_mode:d.send_mode||'scheduled',recipient:d.recipient,additional_recipients:d.additional_recipients,attempts:d.status==='scheduled'?0:1,provider_id:d.provider_id||null,detail,created_at:new Date().toISOString()});
 }
 function touch(state, issueId) {
   const issue = state.issues.find((i) => i.id === issueId);
@@ -334,37 +343,41 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
   const state = load();
   let result;
   switch (body.action) {
+    case 'editorial_approve_newsletter':
     case 'editorial_send_newsletter_now': {
-      validateNewsletterSendNow(body);
+      const manual=body.action==='editorial_send_newsletter_now';
+      if(manual)validateNewsletterSendNow(body);else validateNewsletterApproval(body);
+      if(body.audience!=='subscribers'||JSON.stringify(body.expectedRecipients)!==JSON.stringify(NEWSLETTER_EDITORS))throw new Error('Bitte die Redaktion prüfen.');
       const issue=state.issues.find(i=>i.id===body.issueId);
       if(!issue||issue.kind!=='newsletter'||issue.version!==body.version)throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
       const release=editorialReleaseState(issue,state.articles.filter(a=>a.issue_id===issue.id));
       if(!release.ready||!release.reviewed)throw new Error('Bitte alle Beiträge freigeben und die aktuelle E-Mail-Vorschau prüfen.');
-      if(issue.newsletter_delivery&&!['scheduled','cancelled'].includes(issue.newsletter_delivery.status))throw new Error('Für diese Ausgabe besteht bereits ein Versandauftrag.');
+      if(issue.newsletter_delivery&&issue.newsletter_delivery.status!=='cancelled'&&!(manual&&issue.newsletter_delivery.status==='scheduled'))throw new Error('Für diese Ausgabe besteht bereits ein Versandauftrag.');
       const now=new Date().toISOString();
+      if(!manual){
+        const date=issue.publishes_on+'T'+(issue.newsletter_send_time||'18:00').slice(0,5)+':00';
+        const offset=new Intl.DateTimeFormat('en',{timeZone:'Europe/Berlin',timeZoneName:'longOffset'}).formatToParts(new Date(date+'Z')).find(p=>p.type==='timeZoneName').value.slice(3);
+        const scheduled_at=new Date(date+offset).toISOString();
+        if(Date.parse(scheduled_at)>Date.now()){
+          issue.newsletter_delivery={id:crypto.randomUUID(),issue_version:issue.version,status:'scheduled',send_mode:'scheduled',scheduled_at,...previewRecipients,approved_at:now};
+          newsletterPreviewEvent(issue);
+          result={delivery:issue.newsletter_delivery};break;
+        }
+        if(!body.countdownStartedAt)return {countdownStartedAt:now};
+        const elapsed=Date.now()-Date.parse(body.countdownStartedAt);
+        if(!(elapsed>=15000&&elapsed<=120000))throw new Error('Bitte die Freigabe erneut öffnen und den Countdown abwarten.');
+      }
       const id=issue.newsletter_delivery?.status==='scheduled'?issue.newsletter_delivery.id:crypto.randomUUID();
-      issue.newsletter_delivery={id,issue_version:issue.version,status:'scheduled',send_mode:'immediate',scheduled_at:now,recipient:NEWSLETTER_TEST_RECIPIENT,approved_at:now};
+      const target=issue.newsletter_delivery?.status==='scheduled'?issue.newsletter_delivery:previewRecipients;
+      issue.newsletter_delivery={id,issue_version:issue.version,status:'scheduled',audience:'subscribers',send_mode:manual?'immediate':'scheduled',scheduled_at:now,recipient:target.recipient,additional_recipients:target.additional_recipients,approved_at:now};
       newsletterPreviewEvent(issue,'Lokale Vorschau · keine E-Mail versendet.');
       issue.newsletter_delivery.status='processing';newsletterPreviewEvent(issue);
       Object.assign(issue.newsletter_delivery,{status:'sent',sent_at:now,provider_id:'VORSCHAU-'+id});
       newsletterPreviewEvent(issue,'Lokale Vorschau · keine E-Mail versendet.');
       issue.published_version=issue.version;issue.published_at=now;
       const frozen={...editorialPublicSnapshot(issue,state.articles.filter(a=>a.issue_id===issue.id),teams),brand:issue.brand_settings,demo:true,published_at:now};
-      if(frozen.newsletter_selection?.articles?.length){const source=localNewsletterSource(state,frozen.newsletter_selection.issue_id,frozen.newsletter_selection.issue_version,true);frozen.newsletter_selection.articles=frozen.newsletter_selection.articles.map(a=>({...a,body:source.articles.find(full=>full.id===a.id)?.body||a.excerpt}));}
+      resolveLocalNewsletterArticles(state, frozen);
       if(!(state.publications||[]).some(s=>s.id===issue.id&&s.version===issue.version))(state.publications||=[]).push(frozen);
-      result={delivery:issue.newsletter_delivery};break;
-    }
-    case 'editorial_approve_newsletter': {
-      validateNewsletterApproval(body);
-      const issue=state.issues.find(i=>i.id===body.issueId);
-      if(!issue||issue.kind!=='newsletter'||issue.version!==body.version)throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
-      const release=editorialReleaseState(issue,state.articles.filter(a=>a.issue_id===issue.id));
-      if(!release.ready||!release.reviewed)throw new Error('Bitte alle Beiträge freigeben und die aktuelle E-Mail-Vorschau prüfen.');
-      if(issue.newsletter_delivery&&issue.newsletter_delivery.status!=='cancelled')throw new Error('Für diese Ausgabe besteht bereits ein Versandauftrag.');
-      const scheduled_at=new Date(`${issue.publishes_on}T${(issue.newsletter_send_time||'18:00').slice(0,5)}:00`).toISOString();
-      if(Date.parse(scheduled_at)<=Date.now())throw new Error('Der Versandtermin liegt in der Vergangenheit. Bitte unter Planung & Termine einen zukünftigen Zeitpunkt wählen.');
-      issue.newsletter_delivery={id:crypto.randomUUID(),issue_version:issue.version,status:'scheduled',send_mode:'scheduled',scheduled_at,recipient:NEWSLETTER_TEST_RECIPIENT,approved_at:new Date().toISOString()};
-      newsletterPreviewEvent(issue);
       result={delivery:issue.newsletter_delivery};break;
     }
     case 'editorial_cancel_newsletter': {
@@ -401,6 +414,8 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       result={cover:localStadiumCover(state,body.stadiumIssue || '')};
       break;
     }
+    case "editorial_newsletter_subscribers":
+      return {count:128,checkedAt:new Date().toISOString(),demo:true};
     case "editorial_list":
       people = await localEditorialPeople();
       result = {
@@ -409,6 +424,7 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
         departments,
         people,
         rewriteAvailable: false,
+        newsletterEditors:NEWSLETTER_EDITORS,
       };
       break;
     case "editorial_team_photos":
@@ -417,7 +433,7 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
     case "editorial_articles": {
       const issue=state.issues.find(issue=>issue.id===body.issueId);refreshPreviewEventArticles(state,issue);
       result = {
-        issue,
+        issue:body.includeBannerImages ? await localBannerImages(issue) : issue,
         articles: state.articles
           .filter((a) => a.issue_id === body.issueId)
           .sort((a, b) => a.position - b.position),
@@ -463,7 +479,7 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       if (!issue || issue.kind !== 'newsletter' || issue.version !== body.version) throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
       if (body.sourceIssueId !== null) {
         if (!Number.isInteger(body.sourceVersion) || body.sourceVersion < 1) throw new Error('Bitte die Heftfassung neu auswählen.');
-        issue.newsletter_selection = newsletterSelection(localNewsletterSource(state,body.sourceIssueId,body.sourceVersion),body.articleIds);
+        issue.newsletter_selection = newsletterSelection(localNewsletterSource(state,body.sourceIssueId,body.sourceVersion),body.articleIds,body.subtitles);
       } else {
         if (!Array.isArray(body.articleIds) || body.articleIds.length) throw new Error('Bitte ein Stadionheft auswählen.');
         issue.newsletter_selection = null;
@@ -481,6 +497,22 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
         touch(state,issue.id);
       }
       result = {issue};
+      break;
+    }
+    case 'editorial_save_newsletter_banners': {
+      const issue=state.issues.find(issue=>issue.id===body.issueId);
+      if (!issue || issue.kind!=='newsletter' || issue.version!==body.version) throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
+      const settings=newsletterBannerSettings(issue,body.banners);
+      for (const block of settings.banners) for(const item of block.items) {
+        if(!item.dataUrl) continue;
+        decodeEditorialCover(item.dataUrl);
+        item.photo_path=crypto.randomUUID();
+        await localImageStore('readwrite',store=>store.put(item.dataUrl,item.photo_path));
+        delete item.dataUrl;
+      }
+      issue.newsletter_settings=settings;
+      touch(state,issue.id);
+      result={issue};
       break;
     }
     case 'editorial_save_newsletter_layout': {
@@ -510,9 +542,11 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       const issue = state.issues.find(issue => issue.id === body.issueId);
       if (!issue || issue.kind !== 'newsletter' || issue.version !== body.version) throw new Error('Die Ausgabe wurde geändert. Bitte neu laden.');
       const settings=normalizeNewsletterSettings(body.settings);
+      newsletterCalendarSnapshot({...issue,newsletter_settings:settings},previewClubCalendar());
       settings.articleOrder=normalizeNewsletterArticleOrder(issue.newsletter_settings?.articleOrder ?? []);
       settings.layoutOrder=normalizeNewsletterLayoutOrder(issue.newsletter_settings?.layoutOrder ?? []);
       settings.layoutHidden=normalizeNewsletterLayoutOrder(issue.newsletter_settings?.layoutHidden ?? []);
+      if (issue.newsletter_settings?.banners) settings.banners=issue.newsletter_settings.banners;
       if (settings.stadiumIssue && settings.stadiumIssue !== issue.newsletter_settings?.stadiumIssue) localStadiumCover(state,settings.stadiumIssue);
       issue.newsletter_settings = settings;
       touch(state, issue.id);
@@ -560,6 +594,8 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       const saved =
         existing ||
         article({ title, kind: "free", position: 1000 }, body.issueId);
+      const bodyFormat = editorialFormat(text,body.body_format === undefined && saved.body === text ? saved.body_format : body.body_format);
+      const subtitle = editorialSubtitle(body.subtitle === undefined ? saved.subtitle : body.subtitle);
       const galleryGroups = body.gallery_groups === undefined ? saved.gallery_groups || [] : await prepareLocalGalleries(saved, body.gallery_groups);
       if (body.person_ids !== undefined) people = await localEditorialPeople();
       const peopleSnapshot = body.person_ids === undefined ? saved.people_snapshot || [] : localSelectedPeople(saved,body.person_ids);
@@ -568,7 +604,9 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
         JSON.stringify(galleryGroups) !== JSON.stringify(saved.gallery_groups || []) ||
         JSON.stringify(peopleSnapshot) !== JSON.stringify(saved.people_snapshot || []) ||
         saved.body !== text ||
+        JSON.stringify(saved.body_format || []) !== JSON.stringify(bodyFormat) ||
         saved.title !== title ||
+        (saved.subtitle || '') !== subtitle ||
         saved.author !== selectedAuthor ||
         (saved.department_id || null) !== (body.department_id || null);
       if (body.status === "ready" && (saved.status !== "ready" || changed))
@@ -582,7 +620,9 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       if (saved.body !== text) saved.original_body = text;
       Object.assign(saved, {
         title,
+        subtitle,
         body: text,
+        body_format: bodyFormat,
         author: selectedAuthor,
         people_snapshot: peopleSnapshot,
         gallery_groups: galleryGroups,
@@ -648,6 +688,7 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       break;
     }
     case "editorial_events":
+      if (body.calendarOnly === true) { result = previewClubCalendar(); break; }
       result = {
         events: [...previewClubCalendar().events,
           {
@@ -742,7 +783,7 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       if (issue.kind === 'newsletter' && !newsletterLayoutHidden(issue,'block:announcements')) {
         if (body.forExport && !issue.newsletter_calendar) throw new Error('Bitte zuerst die aktuelle E-Mail-Vorschau mit den Vereinsterminen öffnen.');
         if (!body.forExport) {
-          const calendar = previewClubCalendar();
+          const calendar = newsletterCalendarSnapshot(issue,previewClubCalendar());
           if (JSON.stringify(calendar) !== JSON.stringify(issue.newsletter_calendar)) {
             issue.newsletter_calendar = calendar;
             touch(state,issue.id);
@@ -852,7 +893,10 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
   const output=structuredClone(result);
   if(output.article) output.article=await localArticleGalleries(output.article);
   if(output.articles) output.articles=await Promise.all(output.articles.map(article=>localArticleGalleries(article)));
-  if(output.snapshot) output.snapshot=await localSnapshotGalleries(output.snapshot);
+  if(output.snapshot) {
+    resolveLocalNewsletterArticles(state, output.snapshot);
+    output.snapshot=await localSnapshotGalleries(output.snapshot);
+  }
   return output;
 }
 export function createClient() {
@@ -891,6 +935,15 @@ function localNewsletterSource(state, id, version, full = false) {
   if (version !== undefined && (!Number.isInteger(version) || version < 1)) throw new Error('Ungültige Heftfassung.');
   const snapshot = state.publications.filter(p => p.id === id && (version === undefined || p.version === version)).at(-1);
   return newsletterSource(snapshot && {issue_id:snapshot.id,issue_version:snapshot.version,published_at:snapshot.published_at,snapshot},{full});
+}
+function resolveLocalNewsletterArticles(state, snapshot) {
+  const selection = snapshot.newsletter_selection;
+  if (!selection?.articles?.length) return;
+  const source = state.publications.find(item => item.id === selection.issue_id && item.version === selection.issue_version);
+  for (const article of selection.articles) {
+    const original = source?.articles.find(item => item.id === article.id);
+    if (original) Object.assign(article,{body:original.body,body_format:original.body_format || [],galleries:original.galleries || []});
+  }
 }
 export async function editorialPreviewPublication(id, version = null) {
   if (version !== null && (!/^[1-9][0-9]{0,9}$/.test(version) || Number(version)>2147483647)) throw new Error('Diese Heftfassung ist nicht verfügbar.');
@@ -946,6 +999,21 @@ async function prepareLocalGalleries(article,input){
   return groups;
 }
 async function localArticleGalleries(article,field='gallery_groups'){
-  return {...article,[field]:await Promise.all((article[field] || []).map(async group=>({...group,images:await Promise.all(group.images.map(async image=>({...image,photo_url:image.team_photo ? image.photo_url : await localImageStore('readonly',store=>store.get(image.photo_path))})))})))};
+  return {...article,[field]:await Promise.all((article[field] || []).map(async group=>({...group,images:await Promise.all(group.images.map(async image=>({...image,photo_url:image.photo_path ? await localImageStore('readonly',store=>store.get(image.photo_path)) : image.photo_url})))})))};
 }
-async function localSnapshotGalleries(snapshot){return {...snapshot,...(snapshot.kind === 'stadium' ? {contacts:await localEditorialContacts()} : {}),articles:await Promise.all(snapshot.articles.map(article=>localArticleGalleries(article,'galleries')))};}
+async function localBannerImages(issue){
+  if (!issue.newsletter_settings?.banners?.length) return issue;
+  const copy=structuredClone(issue);
+  for (const block of copy.newsletter_settings.banners) for (const item of block.items) {
+    if (item.photo_path) item.photo_url=await localImageStore('readonly',store=>store.get(item.photo_path));
+  }
+  return copy;
+}
+async function localSnapshotGalleries(snapshot){
+  snapshot=await localBannerImages(snapshot);
+  const resolve = articles => Promise.all(articles.map(article=>localArticleGalleries(article,'galleries')));
+  const selection = snapshot.newsletter_selection;
+  return {...snapshot,...(snapshot.kind === 'stadium' ? {contacts:await localEditorialContacts()} : {}),
+    ...(selection ? {newsletter_selection:{...selection,articles:await resolve(selection.articles)}} : {}),
+    articles:await resolve(snapshot.articles)};
+}

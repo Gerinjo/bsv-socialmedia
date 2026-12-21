@@ -18,6 +18,11 @@ export function paginateEditorial(articles, ads, measure) {
   };
   const pageHeight = 1040 * 841.89 / 595.276;
   const sources = articles.filter(article => article.blocks.length);
+  function continuation(block, words, count) {
+    const text = words.slice(count).join('');
+    const offset = (block.offset || 0) + block.text.length - text.length;
+    return {...block, text, ...(block.marks ? {offset} : {}), ...(block.list ? {list:null} : {})};
+  }
   function flow(targetRows, maxSections = Infinity) {
     const pages = [];
     let segments = [];
@@ -61,7 +66,7 @@ export function paginateEditorial(articles, ads, measure) {
             if (low >= Math.min(16, words.length)) {
               segment.blocks.push({ ...block, text: words.slice(0, low).join('') });
               if (low === words.length) remaining.shift();
-              else remaining[0] = { ...block, text: words.slice(low).join('') };
+              else remaining[0] = continuation(block, words, low);
             }
           }
           break;
@@ -84,7 +89,7 @@ export function paginateEditorial(articles, ads, measure) {
           }
           if (low) {
             segment.blocks.push({...block,text:words.slice(0,low).join('')});
-            if (low === words.length) remaining.shift(); else remaining[0]={...block,text:words.slice(low).join('')};
+            if (low === words.length) remaining.shift(); else remaining[0]=continuation(block, words, low);
           }
         }
         segments.push(segment);

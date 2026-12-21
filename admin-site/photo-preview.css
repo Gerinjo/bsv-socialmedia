@@ -15,3 +15,10 @@
 #suitePhotoDialog .suite-photo-status{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:#52685a;font:500 15px/1.5 system-ui,sans-serif}
 @media(max-width:600px){#suitePhotoDialog{border-radius:14px}#suitePhotoDialog .suite-photo-header{padding:14px;gap:12px}#suitePhotoDialog .suite-photo-stage{padding:8px;height:min(65vh,calc((94vw - 16px)/var(--suite-photo-ratio,1.5) + 16px));height:min(65dvh,calc((94vw - 16px)/var(--suite-photo-ratio,1.5) + 16px))}}
 @media print{#suitePhotoDialog{display:none!important}}
+#suitePhotoDialog .suite-photo-arrow{position:absolute;top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:0;width:44px;height:44px;padding:0;border:1px solid #ffffff99;border-radius:50%;background:#092f20db;color:white;box-shadow:0 2px 6px #0003;font:36px/1 Arial,sans-serif;cursor:pointer}
+#suitePhotoDialog .suite-photo-arrow:first-of-type{left:10px}
+#suitePhotoDialog .suite-photo-arrow:last-of-type{right:10px}
+#suitePhotoDialog .suite-photo-arrow:hover{background:#17613a}
+#suitePhotoDialog .suite-photo-arrow:focus-visible{outline:3px solid #f4d638;outline-offset:2px}
+#suitePhotoDialog .suite-photo-caption{margin:0;padding:14px 20px;text-align:center;overflow-wrap:anywhere;font:600 14px/1.5 system-ui,sans-serif;color:#264932}
+#suitePhotoDialog .suite-photo-arrow[hidden],#suitePhotoDialog .suite-photo-caption[hidden]{display:none}

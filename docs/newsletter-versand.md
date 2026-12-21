@@ -1,39 +1,44 @@
-# Newsletter freigeben und zeitgesteuert versenden
+# Newsletter versenden
 
-Eine Newsletter-Ausgabe hat neben den Beitragsfreigaben eine eigene Versandfreigabe. Beim Anlegen oder unter **Planung & Termine** werden Erscheinungsdatum und Versandzeit gespeichert. Die Zeitzone ist **Europe/Berlin**; Sommer- und Winterzeit werden berücksichtigt. Für vorhandene Ausgaben wird 18:00 Uhr vorbelegt. Ein vergangener Termin muss vor der Freigabe geändert werden.
+In der [Newsletter-Übersicht](https://suite.bsvnordstern.de/redaktion/newsletter) zeigt **Aktive Abonnenten** den letzten Stand der Nordstern Post in Berliner Zeit. Beim Öffnen oder Aktualisieren zählt die Suite jede aktive Adresse im [Resend-Segment Nordstern Post](https://resend.com/docs/api-reference/segments/list-segment-contacts) einmal. Bei einem Fehler erscheint „Zurzeit nicht verfügbar“. Die Adressliste der Abonnenten bleibt auf dem Server.
 
-1. Beiträge fertigstellen und einzeln freigeben.
-2. Die aktuelle E-Mail-Vorschau öffnen und prüfen.
-3. **Zum Versand freigeben** öffnen. Betreff, Ausgabe, Versandtermin und Empfänger prüfen.
-4. Exakt **FREIGABE** eingeben und verbindlich bestätigen.
-5. Die Ausgabe erhält den Status **Freigegeben · Versand geplant**. **Freigabe zurücknehmen** stoppt sie, solange die Übergabe noch nicht begonnen hat.
+## Freigabe und Zeitpunkt
 
-Es werden aktuell ausschließlich Testmails an **jerome.ernsberger@gmail.com** gesendet. Diese Adresse ist sowohl in der Datenbank als auch im Worker fest eingeschränkt; weder Formularfelder noch Resend-Segmente können den Empfängerkreis erweitern. Der Abmeldelink in diesen Testmails öffnet die unverbindliche Abmeldevorschau. Für einen späteren echten Verteiler sind eine eigene Erweiterung und eine ausdrückliche Umstellung erforderlich.
+1. Unter **Planung bearbeiten** Datum und Uhrzeit für **Europe/Berlin** speichern. Der Termin alleine löst keinen Versand aus.
+2. Alle sichtbaren Beiträge freigeben. **E-Mail vorab ansehen** öffnen und die aktuelle Fassung prüfen.
+3. **Zum Versand freigeben** wählen. Ausgabe, Betreff, Termin und Empfänger prüfen. **FREIGABE** eingeben und bestätigen.
 
-Die Freigabe friert Betreff, HTML, Textalternative, Absender und Lesefassung ein. Ändert jemand die Ausgabe oder einen Beitrag vor dem Versand, wird der Auftrag storniert. Danach müssen Vorschau und Freigabe wiederholt werden. Im laufenden oder unklaren Versand werden weitere Bearbeitungen vorübergehend abgewiesen.
+**Der Termin liegt in der Zukunft.** Die Suite speichert die geprüfte Fassung. Der Versanddienst prüft jede Minute auf fällige Aufträge. **Freigabe zurücknehmen** stoppt die Planung vor Beginn der Übergabe. Änderungen an der Ausgabe heben eine noch ausstehende Freigabe auf.
 
-Ein eigener Cron-Job prüft jede Minute auf fällige, ausdrücklich freigegebene Aufträge. Die Edge Function `newsletter-delivery` übergibt die gespeicherte Fassung an Resend. Der tatsächliche Versand beginnt beim nächsten Cron-Lauf nach dem Termin. Die Lesefassung wird vor der Übergabe erreichbar; erst die bestätigte Annahme durch Resend setzt den Versandstatus und verschiebt die Ausgabe ins veröffentlichte Archiv. **An Resend übergeben** bestätigt die Annahme durch den Anbieter, nicht die Zustellung im Posteingang.
+**Der Termin ist erreicht oder vorbei.** Die Suite zeigt einen Countdown von 15 bis 0 Sekunden. Erst bei null übermittelt der Browser die endgültige Freigabe und startet den Versand. **Abbrechen**, Escape oder das Schließen der Seite vor Ablauf lassen die Ausgabe ohne Auftrag. Bei einer unterbrochenen Verbindung den Status im Versandprotokoll prüfen. Die Zeitprüfung erfolgt auf dem Server. Nach zwei Minuten verfällt eine unterbrochene Bestätigung.
 
-Parallele Worker reservieren einen Auftrag nur einmal. Wiederholungen verwenden dieselbe Resend-Idempotenzkennung und denselben Inhalt. Nach acht Fehlern oder nach 23 Stunden seit dem ersten Versuch wird der Status **Versandstatus bitte prüfen** gesetzt. Dann vor weiteren Schritten in Resend prüfen, ob die Mail angenommen wurde. Es gibt keinen automatischen Neuversand mit einer anderen Kennung. Bereits übergebene Ausgaben lassen sich nicht erneut freigeben oder löschen.
+**Manuell versenden.** Für einen sofortigen Versand **VERSENDEN** wählen, **VERSENDEN** eingeben und bestätigen. Das funktioniert auch nach einem abgebrochenen Countdown. Ein bereits geplanter Versand wird mit derselben Fassung vorgezogen. Der ursprüngliche Planungstermin bleibt erhalten.
 
-Die Migration plant keine vorhandenen Ausgaben ein. Das frühere **Als veröffentlicht markieren** löst keinen Versand aus und ist als Browseraktion durch die ausdrückliche Versandfreigabe ersetzt. HTML-/Textexporte bleiben verfügbar.
+## Empfänger
 
-Serverkonfiguration: `RESEND_API_KEY`, optional `NEWSLETTER_FROM` (sonst bestehender Absender `BSV Nordstern Radolfzell <info@bsvnordstern.de>`), `SOCIAL_WORKER_CRON_SECRET` und der entsprechende Vault-Eintrag `social_worker_cron_secret`. Browser haben keinen direkten Zugriff auf Versandaufträge oder Versand-RPCs; die Admin-API prüft die aktuelle Redaktionsberechtigung, der Worker den Cron-Schlüssel. Es sind keine zusätzlichen Resend-Broadcasts oder Verteileränderungen nötig.
+Alle drei Wege verwenden denselben Verteiler. Der [Resend-Broadcast](https://resend.com/docs/api-reference/broadcasts/create-broadcast) geht an die aktiven Abonnenten der Nordstern Post und enthält den persönlichen [Abmeldelink](newsletter-abmeldung.md). Die vier Mitglieder der Redaktion gehören zu jeder Ausgabe.
 
-Validierung ohne echte E-Mails:
+- jerome.ernsberger@gmail.com
+- Ole.Schmal@bsvnordstern.de
+- socialmedia@bsvnordstern.de
+- Julian.Kemmer@bsvnordstern.de
+
+Wer bereits aktiv abonniert hat, bekommt die Ausgabe über das Abonnement. Die übrigen Redaktionsadressen erhalten jeweils eine eigene interne Kopie mit dem Hinweis „Redaktionskopie der Nordstern Post“. Sie werden dazu keinem Abo hinzugefügt. Die Zahl der aktiven Abonnenten enthält keine zusätzlichen Redaktionskopien.
+
+## Versandprotokoll und Wiederholungen
+
+Die Liste im **Versandprotokoll** unterscheidet frühere Tests vom Abonnentenversand. Frühere Testfreigaben lösen keinen Abonnentenversand aus. Im Protokoll stehen der Zeitpunkt, die Fassung, die Versandart und der Status. **An Resend übergeben** bestätigt die Annahme durch den Anbieter. Die Zustellung in den Posteingang ist damit noch offen.
+
+Der Versanddienst reserviert den Auftrag, veröffentlicht die Lesefassung und speichert vor der ersten Übergabe die Entwurfs-ID des Broadcasts sowie die zusätzlichen Redaktionsadressen. Bei einer Wiederholung prüft er den [Status desselben Broadcasts](https://resend.com/docs/api-reference/broadcasts/get-broadcast). Nur ein passender Entwurf wird zum Versand eingereicht. Die [Redaktionskopien](https://resend.com/docs/api-reference/emails/send-batch-emails) verwenden bei Wiederholungen denselben [Idempotenzschlüssel](https://resend.com/docs/dashboard/emails/idempotency-keys). Nach acht Fehlern oder spätestens beim nächsten Versuch ab 23 Stunden seit dem ersten Versuch wechselt der Status zu **Versandstatus bitte prüfen**. Vor weiteren Schritten die Annahme in Resend prüfen.
+
+## Betrieb und Tests
+
+Der Server benötigt `RESEND_API_KEY`, Zugriff auf das Segment und Broadcasts über `NEWSLETTER_RESEND_CONTACTS_API_KEY` oder denselben API-Schlüssel sowie `SOCIAL_WORKER_CRON_SECRET` und den Vault-Eintrag `social_worker_cron_secret`. Optional sind `NEWSLETTER_FROM` und `NEWSLETTER_RESEND_SEGMENT_ID`. Der Admin-Zugang prüft die Berechtigung und die aktuelle Fassung. Ausschließlich der Server kann Versandaufträge eintragen und bearbeiten.
+
+Die lokale Vorschau simuliert Freigabe und Sofortversand im Browser. Die Datenbanktests laufen in einem isolierten PostgreSQL-Container. Die automatisierten Versandtests verwenden simulierte Antworten von Resend.
 
 ```sh
 node --test tests/newsletter-delivery.test.mjs
 node scripts/test-newsletter-db.mjs
-npx --yes deno@2.9.6 test --no-check --allow-read --allow-env tests/editorial-api.test.ts
+npx --yes deno@2.9.6 test --no-check --allow-read --allow-env --import-map=tests/resources-api-imports.json tests/editorial-api.test.ts tests/newsletter-subscribers.test.ts
 ```
-
-Die Datenbankprüfung verwendet einen isolierten PostgreSQL-Container; die Worker-Tests simulieren Resend. Die lokale Browservorschau speichert Freigaben nur im Browser und besitzt keinen Versand-Worker.
-
-## Sofortversand und Versandprotokoll
-
-Zusätzlich zur Terminfreigabe gibt es **VERSENDEN**. Der Dialog nennt Ausgabe, Betreff und den einzigen Testempfänger. Erst die exakte Eingabe **VERSENDEN** und die erneute Bestätigung starten die unmittelbare Übergabe an Resend. Beiträge und aktuelle Vorschau müssen weiterhin geprüft sein. Das geplante Erscheinungsdatum darf dabei bereits vergangen sein; es wird durch den Sofortversand nicht geändert.
-
-Bei einer bereits eingeplanten Ausgabe zieht die Aktion denselben Versandauftrag vor. Gespeicherte E-Mail und Idempotenzkennung bleiben erhalten. Die API reserviert und übergibt ausschließlich diese bestätigte Ausgabe sofort; sie wartet nicht auf den nächsten Cron-Lauf und verarbeitet dabei keine fremden Newsletter. Bereits laufende oder übergebene Aufträge können nicht ein zweites Mal gestartet werden.
-
-Das **Versandprotokoll** bleibt bei der Ausgabe gespeichert und zeigt Bestätigung, Versandversuche, Fehler und die bestätigte Resend-Annahme mit Datum/Uhrzeit, Fassung, Versandart, Empfänger und Resend-ID. **Protokoll aktualisieren** lädt auch spätere Ergebnisse des Terminversands oder einer Wiederholung. Logeinträge lassen sich weder aus dem Browser noch durch normale Service-Updates verändern oder löschen. „An Resend übergeben“ bestätigt die Annahme durch den Anbieter; eine Zustellbestätigung ist damit nicht verbunden.

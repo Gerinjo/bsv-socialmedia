@@ -146,6 +146,10 @@ function renderContents(edition, articles) {
   if (edition.note) $('#edition-note').textContent = edition.note;
 }
 
+function articleSubtitle(article) {
+  return article.subtitle ? `<span class="article-subtitle">${esc(article.subtitle)}</span>` : '';
+}
+
 function renderArticle(edition, articles, index) {
   const article = articles[index];
   $('#article').dataset.article = article.id;
@@ -159,7 +163,7 @@ function renderArticle(edition, articles, index) {
   $('#article').classList.toggle('sports-compact-article', Boolean(article.blocks?.some(block => block.type === 'sports-overview' && block.compact)));
   $('#article').classList.toggle('youth-sports-article', Boolean(article.blocks?.some(block => block.type === 'youth-sports-grid')));
   $('#article-category').textContent = article.category;
-  $('#article-title').innerHTML = esc(article.title) + clubWebsiteLink(article.websiteUrl, article.title);
+  $('#article-title').innerHTML = esc(article.title) + clubWebsiteLink(article.websiteUrl, article.title) + articleSubtitle(article);
   $('#article-lead').textContent = article.lead;
   $('#article-meta').textContent = [article.author, edition.date || `Ausgabe ${edition.number} / ${edition.season}`, article.reading].filter(Boolean).join(' · ');
   $('#article-folio-category').textContent = article.category;
@@ -185,7 +189,7 @@ function sheetEditorialMarkup(page, edition) {
   if (page.teamPhotoPage) return `<div class="sheet-editorial team-photo-sheet">${articleBlocksMarkup(page.blocks, edition)}</div>`;
   const sections = page.segments || [page];
   return `<div class="sheet-editorial${page.contactPage ? ' contact-sheet' : ''}"><div class="running-head"><span>NORDSTERN NEWS</span><span>${esc(edition.number)} / ${esc(edition.season)} · ${pad(page.folio || 0)}</span></div>${sections.map((section,index) => {
-    const heading = section.continuation ? `<p class="section-continuation">${esc(section.title)} · Fortsetzung</p>` : `<header class="article-heading ${index ? 'shared-section-heading' : ''}"><p class="eyebrow">${esc(section.category)}</p><h1>${esc(section.title)}${clubWebsiteLink(section.websiteUrl, section.title)}</h1>${section.lead ? `<p class="article-lead">${esc(section.lead)}</p>` : ''}<p class="article-meta">${esc([section.author, edition.date].filter(Boolean).join(' · '))}</p></header>`;
+    const heading = section.continuation ? `<p class="section-continuation">${esc(section.title)} · Fortsetzung</p>` : `<header class="article-heading ${index ? 'shared-section-heading' : ''}"><p class="eyebrow">${esc(section.category)}</p><h1>${esc(section.title)}${clubWebsiteLink(section.websiteUrl, section.title)}</h1>${articleSubtitle(section)}${section.lead ? `<p class="article-lead">${esc(section.lead)}</p>` : ''}<p class="article-meta">${esc([section.author, edition.date].filter(Boolean).join(' · '))}</p></header>`;
     return `<section class="editorial-section" data-section-id="${esc(section.articleId || section.id)}">${heading}<div class="article-columns">${articleBlocksMarkup(section.blocks, edition)}</div></section>`;
   }).join('')}</div>`;
 }
@@ -203,6 +207,12 @@ function articleBlocksMarkup(blocks, edition) {
   };
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
+    if (block.type === 'paragraph' && block.list) {
+      const items = [block];
+      while (blocks[i + 1]?.list === block.list) items.push(blocks[++i]);
+      prose.push(editorialBodyHtml(items, esc));
+      continue;
+    }
     if (block.type === 'person-portraits') {
       flush();
       hasPortraits = true;
@@ -370,13 +380,13 @@ function blockMarkup(block, edition) {
     case 'contact-directory': return contactDirectoryMarkup(block);
     case 'team-photo-spread': return `<figure class="team-photo-spread"><img src="${esc(block.photo.src)}" ${imageSize(block.photo.src)} alt="${esc(block.photo.alt)}"></figure>`;
     case 'person-portraits': return `<div class="editorial-person-portraits">${block.people.map(person => `<figure>${person.photo_url ? `<span class="editorial-person-photo"><img src="${esc(person.photo_url)}" alt="${esc(person.name)}" width="120" height="145"></span>` : ''}<figcaption><strong>${esc(person.name)}${clubWebsiteLink(person.websiteUrl, person.name)}</strong>${esc(person.role)}</figcaption></figure>`).join('')}</div>`;
-    case 'coach-grid': return `<div class="coach-grid">${block.teams.map(team => `<section><h2>${esc(team.title)}${clubWebsiteLink(team.websiteUrl, team.title)}</h2>${team.author ? `<p class="coach-author">${esc(team.author)}</p>` : ''}${articleBlocksMarkup(team.blocks, edition)}</section>`).join('')}</div>`;
+    case 'coach-grid': return `<div class="coach-grid">${block.teams.map(team => `<section><h2>${esc(team.title)}${clubWebsiteLink(team.websiteUrl, team.title)}</h2>${articleSubtitle(team)}${team.author ? `<p class="coach-author">${esc(team.author)}</p>` : ''}${articleBlocksMarkup(team.blocks, edition)}</section>`).join('')}</div>`;
     case 'editorial-gallery-row': return `<div class="editorial-gallery-row">${block.galleries.map(group=>blockMarkup(group,edition)).join('')}</div>`;
     case 'editorial-gallery': { const cover=block.images.find(img=>img.id===block.coverId)||block.images[0];const label=`${block.title || 'Bildergalerie'} · ${block.images.length} Bilder ansehen`;return `<figure class="editorial-gallery"><button type="button" data-gallery-id="${esc(block.id)}" aria-label="${esc(label)}" title="${esc(label)}"><span class="editorial-gallery-cover"><img src="${esc(cover.src)}" alt="${esc(cover.alt)}" loading="lazy"><svg class="editorial-gallery-icon" viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 23H3V3h22v2M9 27H7V7h22v2"/><rect x="11" y="11" width="20" height="20" rx="1"/><circle cx="25" cy="17" r="2"/><path d="m12 27 6-7 5 5 3-3 4 5"/></svg></span></button></figure>`; }
     case 'senior-sports-grid': return pairedSportsMarkup(block, false);
     case 'sports-overview': return editorialSportsMarkup(block);
     case 'youth-sports-grid': return pairedSportsMarkup(block, true);
-    case 'paragraph': return `<p>${esc(block.text)}</p>`;
+    case 'paragraph': return `<p>${editorialInline(block,esc)}</p>`;
     case 'heading': return `<h2>${esc(block.text)}</h2>`;
     case 'quote': return `<blockquote><p>${esc(block.text)}</p><cite>${esc(block.by)}</cite></blockquote>`;
     case 'figure': return `<figure class="editorial-photo${block.wide ? ' full-spread' : ''}"><img src="${block.src}" ${imageSize(block.src)} alt="${esc(block.alt)}" loading="lazy"><figcaption>${esc(block.caption)}</figcaption></figure>`;

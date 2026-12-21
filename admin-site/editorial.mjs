@@ -1,3 +1,19 @@
+async function editorialUploadJpeg(file) {
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>5*1024*1024) throw new Error('Bitte JPG, PNG oder WebP bis 5 MB je Bild auswählen.');
+  const bitmap=await createImageBitmap(file);
+  try {
+    const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const context=canvas.getContext('2d');
+    context.fillStyle='white';
+    context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    return canvas.toDataURL('image/jpeg',0.86);
+  } finally { bitmap.close(); }
+}
+
 export function loadEditorialPreviewFrame(frame, url, {readerReady = false, messageTarget = window, timeoutMs = readerReady ? 60000 : 30000} = {}) {
   return new Promise((resolve, reject) => {
     const finish = error => {
@@ -37,6 +53,8 @@ export function createEditorialWorkspace(
     renderEditorialNewsletter,
     renderNewsletterReader,
     newsletterDefaults,
+    newsletterWordCount,
+    newsletterWordExcerpt,
     newsletterArticles,
     newsletterArticleCategory,
     newsletterLayout,
@@ -75,6 +93,7 @@ export function createEditorialWorkspace(
   const newsletterSections = new Map();
   let newsletterDirtyForm = null;
   let newsletterArchiveOpen = false;
+  let newsletterEditors = [];
   let refreshRequest = 0;
   const views = {};
   const $ = (selector) => root.querySelector(selector);
@@ -100,18 +119,39 @@ export function createEditorialWorkspace(
   const call = (action, data = {}) =>
     api("POST", { action: `editorial_${action}`, ...data });
   root.innerHTML = `
-    <section class="panel editorial-hero"><div><span class="editorial-eyebrow">VEREINSREDAKTION</span><h2 id="edWorkspaceHeading">Stadionheft</h2><p id="edWorkspaceDescription">Heftausgaben planen, Beiträge bearbeiten und veröffentlichen.</p></div><button id="edNewIssue" class="primary-action">＋ Ausgabe anlegen</button></section>
+    <section class="panel editorial-hero">
+      <div><span class="editorial-eyebrow">VEREINSREDAKTION</span><h2 id="edWorkspaceHeading">Stadionheft</h2><p id="edWorkspaceDescription">Heftausgaben planen, Beiträge bearbeiten und veröffentlichen.</p></div>
+      <div class="ed-subscriber-summary" id="edNewsletterSubscribers" hidden>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <strong id="edSubscriberCount">–</strong>
+          <div><b>Aktive Abonnenten</b><small id="edSubscriberTime">Nordstern Post</small></div>
+        </div>
+        <button type="button" class="ghost" id="edRefreshSubscribers" title="Abonnentenzahl aktualisieren" aria-label="Abonnentenzahl aktualisieren">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14 0l1 3M4 13l1 3a8 8 0 0 0 14 0"/></svg>
+        </button>
+      </div>
+      <button id="edNewIssue" class="primary-action">＋ Ausgabe anlegen</button>
+    </section>
     <section class="panel" id="edCalendarPanel"><div class="editorial-calendar-heading"><div><h3 id="edCalendarHeading">Heftkalender</h3><div class="editorial-legend"><span class="ed-start">● Redaktionsstart</span><span class="ed-close">● Redaktionsschluss</span><span class="ed-publish">● Erscheinung</span><span>▰ Redaktionszeitraum</span></div></div></div><div class="editorial-month-nav"><button class="ghost" id="edPrev" aria-label="Vorheriger Monat">←</button><h3 id="edMonth" aria-live="polite"></h3><button class="ghost" id="edNext" aria-label="Nächster Monat">→</button><button class="ghost" id="edToday">Heute</button></div><div class="editorial-calendar-scroll"><div id="edCalendar" class="editorial-calendar"></div></div></section>
     <div class="editorial-columns"><section class="panel"><h3 id="edIssueListHeading">Stadionhefte</h3><div id="edIssues" aria-live="polite"></div></section><section class="panel" id="edDetail"><div class="empty">Lege die erste Ausgabe an oder wähle eine Ausgabe aus.</div></section></div>
     <dialog id="edCalendarDialog" aria-labelledby="edCalendarDialogHeading"><div class="dialog-header"><h2 id="edCalendarDialogHeading">Newsletter-Kalender</h2><button type="button" class="ghost" id="edCalendarClose">Schließen</button></div><p class="small">Redaktions- und Versandtermine · Uhrzeiten in Europe/Berlin</p><div id="edCalendarDialogBody"></div></dialog>
     <dialog id="edIssueDialog" aria-labelledby="edIssueHeading"><div class="dialog-header"><h2 id="edIssueHeading">Ausgabe anlegen</h2><button type="button" class="ghost" id="edIssueClose" aria-label="Schließen">✕</button></div><form id="edIssueForm" class="fields"><input type="hidden" name="kind" value="stadium"><label>Titel<input name="title" required maxlength="180" placeholder="Zum Beispiel: Nordstern · Heimspielausgabe 01"></label><label>Redaktionsstart<input name="starts_on" type="date" required></label><label>Redaktionsschluss<input name="closes_on" type="date" required></label><label>Erscheinungsdatum<input name="publishes_on" type="date" required></label><label id="edNewsletterSendTimeField" hidden>Versandzeit · Europe/Berlin<input name="newsletter_send_time" type="time" value="18:00" required disabled></label><label id="edNewsletterStadiumIssueField" class="wide" hidden>Stadionheft im Newsletter<select name="stadiumIssue" required disabled></select><small>Die aktuellste veröffentlichte Suite-Ausgabe ist vorausgewählt. Cover und Heftlink werden mit dieser Auswahl gespeichert.</small></label><p class="small" id="edIssueKindHint">Im Stadionheft werden Grußworte, Trainerbegrüßungen und Sportdaten als feste Beiträge angelegt.</p><div class="wide toolbar"><button type="submit">Ausgabe speichern</button><span id="edIssueMessage" role="status"></span></div></form></dialog>
-    <dialog id="edArticleDialog" aria-labelledby="edArticleHeading"><div class="dialog-header"><div><span class="editorial-eyebrow">TEXTREDAKTION</span><h2 id="edArticleHeading">Beitrag bearbeiten</h2></div><button type="button" class="ghost" id="edArticleClose" aria-label="Editor schließen">✕</button></div><form id="edArticleForm"><div class="fields"><label class="wide">Titel<input name="title" required maxlength="180"></label><label>Abteilung<select name="department_id"></select></label><label>Autor / Verantwortlich<input name="author" maxlength="180" placeholder="Name"></label><div><span class="small">Freigabestatus</span><p id="edApprovalStatus"></p><input type="hidden" name="status" value="draft"></div><div class="small" id="edSource"></div><fieldset class="wide ed-person-selection" id="edPersonSelection"><legend>Personen zum Beitrag auswählen</legend><p class="small">Bis zu vier Personen auswählen. Die passenden Bilder aus der Verwaltung der Ehrenamtlichen erscheinen beim Beitrag.</p><div id="edPersonCandidates"></div></fieldset><div class="wide ed-dictation" id="edDictation"><button type="button" class="ghost" id="edDictate" aria-pressed="false" aria-controls="edBody" aria-describedby="edDictationHint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg><span>Diktieren</span></button><p class="small" id="edDictationHint"></p><p class="small" id="edDictationStatus" role="status" aria-live="polite"></p></div><label class="wide">Beitrag<textarea id="edBody" name="body" maxlength="30000" rows="15" spellcheck="true" lang="de" placeholder="Hier ist Platz für euren Beitrag …"></textarea></label><fieldset class="wide ed-gallery-editor" id="edGalleryEditor"><legend>Bildgruppen zum Beitrag</legend><p class="small">Jeder Upload bildet eine eigene Gruppe. Wähle je Gruppe ein Titelbild für die Heftseite. Ein Klick darauf öffnet alle Bilder der Gruppe.</p><div class="ed-team-photo-picker"><label>Mannschaftsbild auswählen<select id="edTeamPhotoSelect"><option value="">Mannschaftsbilder werden geladen …</option></select></label><p id="edTeamPhotoStatus" class="small" role="status"></p><img id="edTeamPhotoPreview" alt="" hidden style="max-width:100%;max-height:220px;object-fit:contain"><button id="edAddTeamPhoto" type="button" class="ghost">Mannschaftsbild zum Beitrag hinzufügen</button></div><div id="edGalleryGroups"></div><label>Neue Bildgruppe hinzufügen (bis 20 Bilder)<input id="edGalleryFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="small">Bis zu 6 Gruppen. JPG, PNG oder WebP, bis 5 MB je Original. Fotos werden auf höchstens 1600 Pixel verkleinert.</p></fieldset></div><p class="small" id="edRewriteHint"></p><div class="toolbar"><button type="submit" id="edSaveArticle">Speichern & überarbeiten</button><button type="submit" class="ghost" id="edRetryRewrite" data-rewrite="true">Erneut überarbeiten</button><button type="button" class="ghost" id="edHistory">Original & Verlauf</button><button type="button" class="ghost hidden" id="edDeleteArticle">Beitrag löschen</button><button type="button" class="ghost hidden" id="edWaiveArticle">Verzicht</button><button type="button" class="primary-action" id="edApproveArticle">Beitrag freigeben</button><span class="small" id="edWordCount"></span></div><p id="edArticleMessage" role="status" aria-live="polite"></p><div id="edRevisionList"></div></form></dialog>
+    <dialog id="edArticleDialog" aria-labelledby="edArticleHeading"><div class="dialog-header"><div><span class="editorial-eyebrow">TEXTREDAKTION</span><h2 id="edArticleHeading">Beitrag bearbeiten</h2></div><button type="button" class="ghost" id="edArticleClose" aria-label="Editor schließen">✕</button></div><form id="edArticleForm"><div class="fields"><label class="wide">Titel<input name="title" required maxlength="180"></label><label class="wide">Untertitel (optional)<input name="subtitle" maxlength="240" placeholder="Eine kurze Zeile unter dem Titel"></label><label>Abteilung<select name="department_id"></select></label><label>Autor / Verantwortlich<input name="author" maxlength="180" placeholder="Name"></label><div><span class="small">Freigabestatus</span><p id="edApprovalStatus"></p><input type="hidden" name="status" value="draft"></div><div class="small" id="edSource"></div><fieldset class="wide ed-person-selection" id="edPersonSelection"><legend>Personen zum Beitrag auswählen</legend><p class="small">Bis zu vier Personen auswählen. Die passenden Bilder aus der Verwaltung der Ehrenamtlichen erscheinen beim Beitrag.</p><div id="edPersonCandidates"></div></fieldset><div class="wide ed-dictation" id="edDictation"><button type="button" class="ghost" id="edDictate" aria-pressed="false" aria-controls="edBody" aria-describedby="edDictationHint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg><span>Diktieren</span></button><p class="small" id="edDictationHint"></p><p class="small" id="edDictationStatus" role="status" aria-live="polite"></p></div><div class="wide ed-body-field"><label id="edBodyLabel">Beitrag</label><div class="ed-body-editor"><div id="edFormat" role="group" aria-label="Beitrag formatieren"></div><div id="edBody"></div></div><textarea name="body" maxlength="30000" hidden></textarea></div><fieldset class="wide ed-gallery-editor" id="edGalleryEditor"><legend>Bildgruppen zum Beitrag</legend><p class="small">Jeder Upload bildet eine eigene Gruppe. Wähle je Gruppe ein Titelbild für die Heftseite. Ein Klick darauf öffnet alle Bilder der Gruppe.</p><div class="ed-team-photo-picker"><label>Mannschaftsbild auswählen<select id="edTeamPhotoSelect"><option value="">Mannschaftsbilder werden geladen …</option></select></label><p id="edTeamPhotoStatus" class="small" role="status"></p><img id="edTeamPhotoPreview" alt="" hidden style="max-width:100%;max-height:220px;object-fit:contain"><button id="edAddTeamPhoto" type="button" class="ghost">Mannschaftsbild zum Beitrag hinzufügen</button></div><div id="edGalleryGroups"></div><label>Neue Bildgruppe hinzufügen (bis 20 Bilder)<input id="edGalleryFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="small">Bis zu 6 Gruppen. JPG, PNG oder WebP, bis 5 MB je Original. Fotos werden auf höchstens 1600 Pixel verkleinert.</p></fieldset></div><p class="small" id="edRewriteHint"></p><div class="toolbar"><button type="submit" id="edSaveArticle">Speichern & überarbeiten</button><button type="submit" class="ghost" id="edRetryRewrite" data-rewrite="true">Erneut überarbeiten</button><button type="button" class="ghost" id="edHistory">Original & Verlauf</button><button type="button" class="ghost hidden" id="edDeleteArticle">Beitrag löschen</button><button type="button" class="ghost hidden" id="edWaiveArticle">Verzicht</button><button type="button" class="primary-action" id="edApproveArticle">Beitrag freigeben</button><span class="small" id="edWordCount"></span></div><p id="edArticleMessage" role="status" aria-live="polite"></p><div id="edRevisionList"></div></form></dialog>
     <dialog id="edEventDialog" aria-labelledby="edEventHeading"><div class="dialog-header"><h2 id="edEventHeading">Veranstaltung ins Heft aufnehmen</h2><button class="ghost" id="edEventClose" type="button" aria-label="Schließen">✕</button></div><form id="edEventForm" class="fields"><label class="wide">Termin auswählen<select id="edEventSource"><option value="">Eigene Veranstaltung</option></select></label><label class="wide">Titel<input name="title" maxlength="180" required></label><label>Datum<input type="date" name="date" required></label><label>Bis einschließlich (optional)<input type="date" name="end_date"></label><label>Uhrzeit<input type="time" name="time"></label><label>Kategorie<select name="category"><option value="auto">Automatisch einordnen</option><option value="club">Vereinsveranstaltung</option><option value="flea">Flohmarkt</option><option value="sport">Sportevent</option></select></label><label class="wide">Ort<input name="location" maxlength="200"></label><label class="wide">Beschreibung im Heft<textarea name="description" required maxlength="30000" rows="6"></textarea></label><p class="small wide">Der Termin erscheint als eigener Beitrag im Heft und lässt sich in der Titelblatt-Karte für das Cover auswählen. Bitte bei wiederkehrenden Stories das gewünschte Veranstaltungsdatum prüfen. Der Beitrag muss anschließend freigegeben werden.</p><div class="toolbar wide"><button type="submit">Veranstaltung aufnehmen</button><span id="edEventMessage" role="status"></span></div></form></dialog>
     <dialog id="edNewsletterSourceDialog" aria-labelledby="edNewsletterSourceHeading"><div class="dialog-header"><h2 id="edNewsletterSourceHeading">Aus dem Stadionheft übernehmen</h2><button type="button" class="ghost" id="edNewsletterSourceClose" aria-label="Schließen">✕</button></div><form id="edNewsletterSourceForm"><label>Veröffentlichtes Stadionheft<select id="edNewsletterSourceIssue"></select></label><p class="small">Wähle die Artikel für deinen Newsletter. Die Vorschau unten zeigt die gekürzten Texte. Gekürzte Texte erhalten einen Link zur vollständigen Newsletter-Ausgabe.</p><p id="edNewsletterSourceInfo" class="small"></p><button type="button" class="ghost" id="edNewsletterSourceLatest" hidden>Aktuelle Heftfassung laden</button><div id="edNewsletterSourceArticles" class="ed-newsletter-source-list"></div><p id="edNewsletterSourceCount" class="small" aria-live="polite"></p><p id="edNewsletterSourceMessage" role="status"></p><div class="toolbar"><button id="edNewsletterSourceSave" type="submit">Artikelauswahl speichern</button></div></form></dialog>
     <dialog id="edNewsletterProtocolDialog" aria-labelledby="edNewsletterProtocolHeading"><div class="dialog-header"><h2 id="edNewsletterProtocolHeading">Versandprotokoll</h2><button type="button" class="ghost" id="edNewsletterProtocolClose">Schließen</button></div><div id="edNewsletterProtocolContent" role="status"></div></dialog>
     <dialog id="edNewsletterHeaderDialog" aria-labelledby="edNewsletterHeaderPreviewHeading"><div class="dialog-header"><h2 id="edNewsletterHeaderPreviewHeading">Header-Vorschau</h2><button type="button" class="ghost" id="edNewsletterHeaderClose">Schließen</button></div><iframe id="edNewsletterHeaderFrame" title="Angepasster E-Mail-Header" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe></dialog>
-    <dialog id="edNewsletterSendDialog" aria-labelledby="edNewsletterSendHeading"><div class="dialog-header"><h2 id="edNewsletterSendHeading">Newsletter jetzt versenden</h2><button type="button" class="ghost" id="edNewsletterSendClose">Schließen</button></div><form id="edNewsletterSendForm"><div id="edNewsletterSendSummary"></div><p>Diese geprüfte Ausgabe wird sofort versendet. Ein geplanter Versand dieser Ausgabe wird damit vorgezogen.</p><label>Zur Bestätigung VERSENDEN eingeben<input name="confirmation" autocomplete="off" spellcheck="false" pattern="VERSENDEN" required></label><p id="edNewsletterSendMessage" role="status" aria-live="polite"></p><button type="submit" class="primary-action">VERSENDEN</button></form></dialog>
-    <dialog id="edNewsletterReleaseDialog" aria-labelledby="edNewsletterReleaseHeading"><div class="dialog-header"><h2 id="edNewsletterReleaseHeading">Newsletter zum Versand freigeben</h2><button type="button" class="ghost" id="edNewsletterReleaseClose">Schließen</button></div><form id="edNewsletterReleaseForm"><div id="edNewsletterReleaseSummary"></div><p>Bitte die Vorschau, den Betreff und den Termin prüfen. Mit dieser Freigabe wird genau diese Fassung zum angegebenen Zeitpunkt automatisch an Resend übergeben.</p><label>Zur Bestätigung FREIGABE eingeben<input name="confirmation" autocomplete="off" spellcheck="false" pattern="FREIGABE" required></label><p id="edNewsletterReleaseMessage" role="status" aria-live="polite"></p><button type="submit" class="primary-action">Verbindlich zum Versand freigeben</button></form></dialog>
+    <dialog id="edNewsletterSendDialog" aria-labelledby="edNewsletterSendHeading"><div class="dialog-header"><h2 id="edNewsletterSendHeading">Newsletter jetzt versenden</h2><button type="button" class="ghost" id="edNewsletterSendClose">Schließen</button></div><form id="edNewsletterSendForm"><div id="edNewsletterSendSummary"></div><p>Damit versendest du sofort an alle aktiven Abonnenten und die Redaktion. Ein geplanter Versand wird vorgezogen.</p><label>Zur Bestätigung VERSENDEN eingeben<input name="confirmation" autocomplete="off" spellcheck="false" pattern="VERSENDEN" required></label><p id="edNewsletterSendMessage" role="status" aria-live="polite"></p><button type="submit" class="primary-action">VERSENDEN</button></form></dialog>
+    <dialog id="edNewsletterReleaseDialog" aria-labelledby="edNewsletterReleaseHeading"><div class="dialog-header"><h2 id="edNewsletterReleaseHeading">Newsletter freigeben</h2><button type="button" class="ghost" id="edNewsletterReleaseClose">Schließen</button></div><form id="edNewsletterReleaseForm"><div id="edNewsletterReleaseSummary"></div><p>Nach der Freigabe geht der Newsletter zum Termin an alle aktiven Abonnenten und die Redaktion. Ist der Termin bereits vorbei, hast du 15 Sekunden Zeit, den Versand abzubrechen.</p><label>Zur Bestätigung FREIGABE eingeben<input name="confirmation" autocomplete="off" spellcheck="false" pattern="FREIGABE" required></label><p id="edNewsletterReleaseMessage" role="status" aria-live="polite"></p><button type="submit" class="primary-action">Versand freigeben</button></form></dialog>
+    <dialog id="edCountdownDialog" aria-labelledby="edCountdownHeading" aria-describedby="edCountdownHint">
+      <span class="editorial-eyebrow">Versandtermin überschritten</span>
+      <h2 id="edCountdownHeading">Newsletter wird gleich versendet</h2>
+      <p id="edCountdownTitle"></p>
+      <div class="ed-countdown-clock"><strong id="edCountdown" role="timer" aria-label="Verbleibende Sekunden">15</strong><span>Sekunden</span></div>
+      <progress id="edCountdownProgress" max="15" value="15" aria-label="Zeit bis zum Versand"></progress>
+      <p id="edCountdownHint">Bei null geht der Newsletter an alle aktiven Abonnenten und die Redaktion. Mit „Abbrechen“ bleibt die Ausgabe ohne Versandfreigabe.</p>
+      <button type="button" class="primary-action" id="edCountdownCancel" autofocus>Abbrechen</button>
+    </dialog>
     <dialog id="edPreviewDialog" aria-labelledby="edPreviewHeading"><div class="dialog-header"><h2 id="edPreviewHeading">Heftvorschau · Entwurf</h2><button class="ghost" id="edPreviewClose" type="button" aria-label="Vorschau schließen">✕</button></div><div class="ed-preview-stage"><iframe id="edMagazineFrame" title="Stadionheft vor Veröffentlichung ansehen" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe><div id="edPreviewLoading" class="ed-preview-loading" role="status" aria-live="polite" aria-atomic="true" hidden><div class="ed-preview-loading-card"><span class="spinner" aria-hidden="true"></span><strong id="edPreviewProgress"></strong><p>Bitte warten. Die Vorschau wird vorbereitet.</p></div></div></div></dialog>`;
 
   // The email frame intentionally disallows scripts. Mount the viewer from the
@@ -122,8 +162,9 @@ export function createEditorialWorkspace(
       createSuitePhotoPreview({window:frame.contentWindow,document:frame.contentDocument,styleText:SUITE_PHOTO_PREVIEW_CSS});
   });
 
+  const articleEditor = createArticleEditor($('#edArticleForm'));
   const dictation = createEditorialDictation({
-    button: $('#edDictate'), status: $('#edDictationStatus'), hint: $('#edDictationHint'), textarea: $('#edArticleForm').elements.body,
+    button: $('#edDictate'), status: $('#edDictationStatus'), hint: $('#edDictationHint'), textarea: articleEditor.dictation,
     canStart: () => !busy && !editing?.automatic_sports && editing?.status !== 'waived',
     onChange: () => { dirty = true; updateApprovalButton(); wordCount(); },
     onActiveChange: active => { lock($('#edArticleForm'), active); updateApprovalButton(); },
@@ -297,13 +338,26 @@ export function createEditorialWorkspace(
     const progress = `<div class="ed-progress"><progress max="${Math.max(1, visibleManual.length + imported)}" value="${ready + waived + imported}" aria-label="Erledigte Beiträge"></progress><span>${ready + waived} von ${visibleManual.length} redaktionellen Beiträgen erledigt · ${ready} freigegeben${waived ? ` · ${waived} Verzicht` : ''}${imported ? ` · ${imported} Artikel aus dem Stadionheft` : ''}</span></div>`;
     $("#edDetail").innerHTML =
       `<div class="list-heading"><div><span class="editorial-eyebrow">${kindLabel(selected.kind)}</span><h3>${esc(selected.title)}</h3></div><button type="button" class="ghost ed-delete-newsletter" id="edDeleteIssue">${kindLabel(selected.kind)} löschen</button></div>
-      ${selected.kind === 'newsletter' ? newsletterPublicationCard(release, progress) + newsletterCard(manual, automatic) + newsletterLayoutCard()
+      ${selected.kind === 'newsletter' ? newsletterPublicationCard(release, progress) + newsletterCard(manual, automatic) + newsletterBannersCard(selected,newsletterSectionOpen('banners'),esc) + newsletterLayoutCard()
         : stadiumPublicationCard(release, progress) + coverCard() + stadiumRedactionCard(manual, automatic) + stadiumLayoutCard()}`;
     $('#edDeleteIssue').onclick = () => deleteIssue(selected);
     $('#edOpenCalendar').onclick = openPlanCalendar;
     wireCoverSettings();
     wireNewsletterActions();
-    if (selected.kind === 'newsletter') { wireNewsletterLayout(); wireNewsletterSections(); }
+    if (selected.kind === 'newsletter') {
+      wireNewsletterLayout();
+      wireNewsletterSections();
+      wireNewsletterBanners($('#edNewsletterBanners'),{issue:selected,esc,colors:defaultTeamColors,theme:defaultBrandTheme,
+        save:async banners=>{
+          if (busy || !canLeaveCover()) throw new Error('Bitte die aktuelle Bearbeitung zuerst abschließen.');
+          busy=true;
+          try {
+            await call('save_newsletter_banners',{issueId:selected.id,version:selected.version,banners});
+            await refresh();
+            show('Banner gespeichert. Die Position legst du unter „Layout & Reihenfolge“ fest.');
+          } finally {busy=false;}
+        }});
+    }
     else { wireStadiumLayout(); wireStadiumSettings(); }
     $("#edDetail").querySelectorAll('[data-plan-group]').forEach(group => {
       const key = `${selected.id}:${group.dataset.planGroup}`;
@@ -326,7 +380,7 @@ export function createEditorialWorkspace(
         `${kindLabel(selected.kind)} · ${dateLabel(selected.publishes_on)}`,
         ...stadiumLayoutEntries(selected,articles,teams).filter(entry => entry.type === 'article' && !entry.hidden).map(entry => articles.find(article => article.id === entry.articleId)).map(
           (a) =>
-            `\n${a.title}\n${a.author ? a.author + "\n" : ""}[${statusLabel[a.status]}]\n\n${a.body}`,
+            `\n${a.title}\n${a.subtitle ? a.subtitle + '\n' : ''}${a.author ? a.author + "\n" : ""}[${statusLabel[a.status]}]\n\n${a.body_format?.length ? editorialBlocks(a.body,a.body_format).map(editorialListText).join("\n") : a.body}`,
         ),
       ].join("\n");
       const url = URL.createObjectURL(
@@ -366,11 +420,27 @@ export function createEditorialWorkspace(
     $('#edCalendarDialog').showModal();
     calendar();
   }
+  function newsletterTargets() {
+    const delivery=selected.newsletter_delivery;
+    return delivery && delivery.status!=='cancelled' ? newsletterRecipientList(delivery) : newsletterEditors;
+  }
+  function newsletterRecipientsHtml() {
+    const recipients=newsletterTargets();
+    return `<div class="ed-recipients"><strong>Alle aktiven Abonnenten und die Redaktion</strong><p class="small">Redaktion (${recipients.length}) · Jede Adresse erhält die Ausgabe einmal.</p><ul>${recipients.map(address=>`<li>${esc(address)}</li>`).join('')}</ul></div>`;
+  }
+  function newsletterLogRecipients(event) {
+    if(event.audience==='subscribers'){
+      const count=event.subscriber_count==null?'Alle aktiven Abonnenten':Number(event.subscriber_count)+' aktive Abonnenten';
+      return esc(count)+' und Redaktion<br>'+newsletterRecipientList(event).map(address=>esc(address)).join(' · ')+(event.provider_id?`<br>Resend-ID: ${esc(event.provider_id.split(',')[0])}`:'');
+    }
+    const ids=event.provider_id?.split(',') || [];
+    return newsletterRecipientList(event).map((address,index)=>esc(address)+(ids[index]?`<br>Resend-ID: ${esc(ids[index])}`:'')).join('<br>');
+  }
   function newsletterPublicationCard(release, progress) {
     const delivery=selected.newsletter_delivery;
     const approved=delivery&&['scheduled','processing','retry','sent','needs_review'].includes(delivery.status);
     const pending=[release.pending ? release.pending+' Beiträge warten auf Freigabe.' : '', release.automaticPending ? release.automaticPending+' Sportübersichten benötigen einen Datenabruf.' : '', !release.reviewed ? 'Bitte die aktuelle E-Mail-Vorschau prüfen.' : ''].filter(Boolean).join(' ');
-    return `<section class="ed-context-card" id="edPublicationCard"><h4>Vorschau & Versandfreigabe</h4>${progress}<div class="ed-release" role="status"><strong>${esc(newsletterDeliveryLabel(selected))}</strong>${pending ? `<p>${esc(pending)}</p>` : !approved && release.ready ? '<p>Alle Beiträge sind bereit zur Versandfreigabe.</p>' : ''}<p><strong>Testempfänger: ${esc(NEWSLETTER_TEST_RECIPIENT)}</strong></p>${delivery?.last_error?`<p>${esc(delivery.last_error)}</p>`:''}${delivery?.sent_at?`<p>Übergabe an Resend: ${new Date(delivery.sent_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})}</p>`:''}</div><div class="ed-timeline ed-timeline-calendar"><span><small>Redaktionsstart</small>${dateLabel(selected.starts_on)}</span><span><small>Redaktionsschluss</small>${dateLabel(selected.closes_on)}</span><span class="ed-send-date"><small>Versandtermin</small>${dateLabel(selected.publishes_on)} · ${esc((selected.newsletter_send_time||'18:00').slice(0,5))} Uhr (Europe/Berlin)</span><button type="button" class="ghost ed-calendar-trigger" id="edOpenCalendar" aria-label="Newsletter-Kalender öffnen" title="Kalender öffnen" aria-haspopup="dialog" aria-controls="edCalendarDialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2M8 18h2"/></svg></button></div><div class="toolbar ed-newsletter-actions ed-card-actions"><button class="ghost" id="edEditIssue">Planung bearbeiten</button><button id="edPreviewIssue" class="secondary">E-Mail vorab ansehen</button><button class="ghost" id="edRefreshNewsletterLog">Versandprotokoll</button>${delivery?.status==='scheduled'?'<button class="ghost" id="edCancelNewsletter">Freigabe zurücknehmen</button>':''}<div class="ed-newsletter-send-actions"><button class="primary-action" id="edReleaseNewsletter" ${release.ready&&release.reviewed&&!approved?'':'disabled'}>Zum Versand freigeben</button><button class="primary-action" id="edSendNewsletterNow" ${release.ready&&release.reviewed&&(!approved||delivery?.status==='scheduled')?'':'disabled'}>VERSENDEN</button></div></div><p class="small">Erst die ausdrückliche Versandfreigabe plant die Übergabe an Resend. Änderungen vor dem Versand erfordern eine aktuelle Vorschau und eine neue Freigabe. Der Abmeldelink in Testmails öffnet ausschließlich die Vorschau.</p></section>`;
+    return `<section class="ed-context-card" id="edPublicationCard"><h4>Vorschau & Versandfreigabe</h4>${progress}<div class="ed-release" role="status"><strong>${esc(newsletterDeliveryLabel(selected))}</strong>${pending ? `<p>${esc(pending)}</p>` : !approved && release.ready ? '<p>Alle Beiträge sind bereit zur Versandfreigabe.</p>' : ''}${newsletterRecipientsHtml()}${delivery?.last_error?`<p>${esc(delivery.last_error)}</p>`:''}${delivery?.sent_at?`<p>Übergabe an Resend: ${new Date(delivery.sent_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})}</p>`:''}</div><div class="ed-timeline ed-timeline-calendar"><span><small>Redaktionsstart</small>${dateLabel(selected.starts_on)}</span><span><small>Redaktionsschluss</small>${dateLabel(selected.closes_on)}</span><span class="ed-send-date"><small>Versandtermin</small>${dateLabel(selected.publishes_on)} · ${esc((selected.newsletter_send_time||'18:00').slice(0,5))} Uhr (Europe/Berlin)</span><button type="button" class="ghost ed-calendar-trigger" id="edOpenCalendar" aria-label="Newsletter-Kalender öffnen" title="Kalender öffnen" aria-haspopup="dialog" aria-controls="edCalendarDialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2M8 18h2"/></svg></button></div><div class="toolbar ed-newsletter-actions ed-card-actions"><button class="ghost" id="edEditIssue">Planung bearbeiten</button><button id="edPreviewIssue" class="secondary">E-Mail vorab ansehen</button><button class="ghost" id="edRefreshNewsletterLog">Versandprotokoll</button>${delivery?.status==='scheduled'?'<button class="ghost" id="edCancelNewsletter">Freigabe zurücknehmen</button>':''}<div class="ed-newsletter-send-actions"><button class="primary-action" id="edReleaseNewsletter" ${release.ready&&release.reviewed&&!approved?'':'disabled'}>Zum Versand freigeben</button><button class="primary-action" id="edSendNewsletterNow" ${release.ready&&release.reviewed&&(!approved||delivery?.status==='scheduled')?'':'disabled'}>VERSENDEN</button></div></div><p class="small">Erst die ausdrückliche Versandfreigabe plant die Übergabe an Resend. Änderungen vor dem Versand erfordern eine aktuelle Vorschau und eine neue Freigabe. Bei einem vergangenen Termin startet nach der Freigabe ein Countdown von 15 Sekunden.</p></section>`;
   }
   function newsletterArticleTable(addActions) {
     const entries=newsletterLayout({...selected,articles},{full:true,includeHidden:true,includeStadium:false}).filter(item=>item.type==='article');
@@ -379,8 +449,8 @@ export function createEditorialWorkspace(
     const rows=entries.map(article=>{
       const state=article.imported?'ready':article.status;
       const status=article.imported?'Im Heft freigegeben':article.automatic_sports&&state==='ready'?'Automatisch freigegeben':statusLabel[state]||'Offen';
-      const title=article.imported?`<strong>${esc(article.title)}</strong>`:`<button type="button" class="ed-article-title" data-article="${esc(article.id)}" aria-label="Beitrag bearbeiten: ${esc(article.title)}">${esc(article.title)}</button>`;
-      return `<tr data-newsletter-article-row="${esc(article.layoutKey)}" data-source="${article.imported?'stadium':article.kind==='event'?'event':'own'}"><td><span class="ed-newsletter-article-source ${article.imported?'ed-source-heft':'ed-source-own'}">${icon(article.imported,!article.imported&&article.kind==='event')}<span>${article.imported?'Stadionheft':article.kind==='event'?'Veranstaltung':'Eigener Beitrag'}</span></span></td><td>${title}${article.author?`<small class="ed-article-author">${esc(article.author)}</small>`:''}</td><td>${esc(newsletterArticleCategory(article))}</td><td><span class="ed-status ed-status-${esc(state||'draft')}">${esc(status)}</span></td></tr>`;
+      const title=article.imported?`<button type="button" class="ed-article-title" data-imported-article="${esc(article.id)}" aria-label="Untertitel bearbeiten für ${esc(article.title)}">${esc(article.title)}</button>`:`<button type="button" class="ed-article-title" data-article="${esc(article.id)}" aria-label="Beitrag bearbeiten: ${esc(article.title)}">${esc(article.title)}</button>`;
+      return `<tr data-newsletter-article-row="${esc(article.layoutKey)}" data-source="${article.imported?'stadium':article.kind==='event'?'event':'own'}"><td><span class="ed-newsletter-article-source ${article.imported?'ed-source-heft':'ed-source-own'}">${icon(article.imported,!article.imported&&article.kind==='event')}<span>${article.imported?'Stadionheft':article.kind==='event'?'Veranstaltung':'Eigener Beitrag'}</span></span></td><td>${title}${article.subtitle?`<small class="ed-article-author">${esc(article.subtitle)}</small>`:''}${article.author?`<small class="ed-article-author">${esc(article.author)}</small>`:''}</td><td>${esc(newsletterArticleCategory(article))}</td><td><span class="ed-status ed-status-${esc(state||'draft')}">${esc(status)}</span></td></tr>`;
     }).join('');
     return `<section id="edManualArticles" class="ed-redaction-articles"><div class="ed-articles-heading"><h4 id="edNewsletterArticlesHeading">Artikelübersicht</h4></div><p class="small ed-articles-count">${entries.length} ${entries.length===1?'Eintrag':'Einträge'} · ${imported} aus dem Stadionheft · ${entries.length-imported-events} eigene Beiträge${events?' · '+events+(events===1?' Veranstaltung':' Veranstaltungen'):''}</p>${imported?`<p class="small">Stadionheft: <strong>${esc(selected.newsletter_selection?.title || 'Ausgewählte Ausgabe')}</strong></p>`:''}<div class="ed-newsletter-article-table-scroll" role="region" aria-label="Artikelübersicht" tabindex="0"><table id="edNewsletterArticleTable" class="ed-newsletter-article-table" aria-labelledby="edNewsletterArticlesHeading"><colgroup><col class="ed-source-col"><col><col class="ed-category-col"><col class="ed-status-col"></colgroup><thead><tr><th scope="col">Herkunft</th><th scope="col">Artikel</th><th scope="col">Kategorie</th><th scope="col">Status</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="empty">Noch keine Artikel ausgewählt. Übernimm Heftartikel oder füge einen eigenen Beitrag hinzu.</td></tr>'}</tbody></table></div>${addActions}</section>`;
   }
@@ -426,7 +496,7 @@ export function createEditorialWorkspace(
     const entries = newsletterLayout({...selected,articles:layoutArticles},{includeHidden:true,includeStadium:Boolean(selected.newsletter_settings?.stadiumIssue||stadiumArchiveChoices.length)});
     const custom = Boolean(selected.newsletter_settings?.layoutOrder?.length || selected.newsletter_settings?.articleOrder?.length);
     return `<details class="ed-context-card ed-newsletter-section" id="edNewsletterLayoutCard" data-newsletter-section="layout" ${newsletterSectionOpen('layout')?'open':''} aria-labelledby="edNewsletterLayoutHeading">
-      <summary><strong id="edNewsletterLayoutHeading">Layout & Reihenfolge</strong><span>Artikel, Hinweise & Sponsoren</span></summary>
+      <summary><strong id="edNewsletterLayoutHeading">Layout & Reihenfolge</strong><span>Artikel, Banner, Hinweise & Sponsoren</span></summary>
       <div class="ed-accordion-content"><div class="ed-layout-heading"><span class="small">Alle geplanten Elemente</span><button type="button" class="ghost" id="edNewsletterLayoutReset" ${custom ? '' : 'disabled'}>Standardreihenfolge</button></div>
       <p class="small">Ziehe die Elemente am Griff oder nutze die Pfeile. Mit dem Auge blendest du sie ein oder aus.</p>
       <div class="ed-layout-fixed"><strong>E-Mail-Header</strong><small>Fester Anfang</small></div>
@@ -585,7 +655,7 @@ export function createEditorialWorkspace(
 
   function newsletterProtocol(issue=selected) {
     const events=[...(issue.newsletter_log||[])].reverse().sort((a,b)=>b.created_at.localeCompare(a.created_at));
-    return `<section class="ed-context-card" aria-labelledby="edNewsletterLogHeading"><h4 id="edNewsletterLogHeading">${esc(issue.title || 'Newsletter')}</h4>${events.length?`<ol class="ed-newsletter-log">${events.map(event=>`<li><strong>${esc(newsletterDeliveryEventLabel(event))}</strong><p>${esc(new Date(event.created_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'}))} Uhr · Fassung ${Number(event.issue_version)} · ${event.send_mode==='immediate'?'Sofortversand':'Terminversand'}<br>Empfänger: ${esc(event.recipient)}${event.provider_id?`<br>Resend-ID: ${esc(event.provider_id)}`:''}${event.detail?`<br>${esc(event.detail)}`:''}</p></li>`).join('')}</ol>`:'<p class="small">Noch kein Versand protokolliert. Nach dem Versand erscheinen hier Zeitpunkt, Empfänger und Versandstatus.</p>'}<p class="small">„An Resend übergeben“ bestätigt die Annahme der E-Mail durch Resend.</p></section>`;
+    return `<section class="ed-context-card" aria-labelledby="edNewsletterLogHeading"><h4 id="edNewsletterLogHeading">${esc(issue.title || 'Newsletter')}</h4>${events.length?`<ol class="ed-newsletter-log">${events.map(event=>`<li><strong>${event.audience==='subscribers'?'':'Früherer Testversand · '}${esc(newsletterDeliveryEventLabel(event))}</strong><p>${esc(new Date(event.created_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'}))} Uhr · Fassung ${Number(event.issue_version)} · ${event.send_mode==='immediate'?'Sofortversand':'Terminversand'}<br>${newsletterLogRecipients(event)}${event.detail?`<br>${esc(event.detail)}`:''}</p></li>`).join('')}</ol>`:'<p class="small">Noch kein Versand protokolliert. Nach dem Versand erscheinen hier Zeitpunkt, Empfänger und Versandstatus.</p>'}<p class="small">„An Resend übergeben“ bestätigt die Annahme der E-Mail durch Resend.</p></section>`;
   }
 
   async function populateStadiumChoices(select, value = '', fresh = false) {
@@ -609,15 +679,22 @@ export function createEditorialWorkspace(
     const settings=newsletterDefaults(selected),header=section==='header';
     const field=(name,flag,label,limit,multiline=false)=>`<div class="ed-cover-field"><label class="ed-cover-check"><input type="checkbox" name="${flag}" ${settings[flag]?'checked':''}> ${label}</label>${multiline?`<textarea name="${name}" maxlength="${limit}" rows="3">${esc(settings[name])}</textarea>`:`<input name="${name}" maxlength="${limit}" value="${esc(settings[name])}">`}</div>`;
     if(header)return `<details class="ed-context-card ed-newsletter-section" id="edNewsletterHeaderCard" data-newsletter-section="header" ${newsletterSectionOpen('header')?'open':''}><summary><strong>E-Mail-Header</strong><span>Name, Ausgabe & Kopfgestaltung</span></summary><div class="ed-accordion-content"><form id="edNewsletterHeaderForm" data-newsletter-form="header"><div class="ed-cover-fields">${field('name','showName','Newsletter-Name',80)}${field('number','showNumber','Ausgabenummer',30)}${field('headline','showHeadline','Überschrift',180)}${field('kicker','showKicker','Dachzeile',120)}${field('intro','showIntro','Einleitung',1000,true)}<div class="ed-cover-field"><label class="ed-cover-check"><input type="checkbox" name="showDate" ${settings.showDate?'checked':''}> Erscheinungsmonat anzeigen</label><span>${dateLabel(selected.publishes_on)}</span><small>Änderbar über „Planung bearbeiten“ oben.</small></div><div class="ed-cover-field"><label>E-Mail-Betreff<input name="subject" maxlength="180" value="${esc(settings.subject)}" placeholder="${esc(selected.title)}"></label></div><div class="ed-cover-field"><label>Vorschautext im Posteingang<input name="preheader" maxlength="200" value="${esc(settings.preheader)}"></label></div></div><p id="edNewsletterHeaderMessage" class="small" role="status"></p><div class="toolbar ed-card-actions"><button type="button" class="secondary" id="edPreviewNewsletterHeader">Header vorab ansehen</button><button type="submit">Header speichern</button><button type="button" class="ghost" data-newsletter-discard>Änderungen verwerfen</button></div></form></div></details>`;
-    return `<form id="edNewsletterSettingsForm" data-newsletter-form="redaction"><div class="ed-cover-fields"><div class="ed-cover-field"><label for="edNewsletterStadiumIssue">Stadionheft im Newsletter</label><select id="edNewsletterStadiumIssue" name="stadiumIssue" required disabled><option value="">Stadionhefte werden geladen …</option></select></div><div class="ed-cover-field"><label for="edNewsletterMaxWords">Maximale Wörter je Artikel</label><input id="edNewsletterMaxWords" name="maxWords" type="number" min="20" max="500" required value="${settings.maxWords}"><small>Gekürzte Texte erhalten einen Weiterlesen-Link.</small></div><div class="ed-cover-field"><label for="edNewsletterEventForecast">Terminausblick in Wochen</label><input id="edNewsletterEventForecast" name="eventForecastWeeks" type="number" min="1" max="12" required value="${settings.eventForecastWeeks}"></div><div class="ed-cover-field"><label for="edNewsletterEventLimit">Höchstens so viele Termine</label><input id="edNewsletterEventLimit" name="eventLimit" type="number" min="1" max="10" required value="${settings.eventLimit}"></div></div><p id="edNewsletterSettingsMessage" class="small" role="status"></p><div class="toolbar ed-card-actions"><button type="submit">Redaktionseinstellungen speichern</button><button type="button" class="ghost" data-newsletter-discard>Änderungen verwerfen</button></div></form>`;
+    return `<form id="edNewsletterSettingsForm" data-newsletter-form="redaction"><div class="ed-cover-fields"><div class="ed-cover-field"><label for="edNewsletterStadiumIssue">Stadionheft im Newsletter</label><select id="edNewsletterStadiumIssue" name="stadiumIssue" required disabled><option value="">Stadionhefte werden geladen …</option></select></div><div class="ed-cover-field"><label for="edNewsletterMaxWords">Maximale Wörter je Artikel</label><input id="edNewsletterMaxWords" name="maxWords" type="number" min="20" max="500" required value="${settings.maxWords}"><small>Das Limit gilt für den Beitragstext. Sporttabellen bleiben vollständig.</small></div></div>${newsletterEventFields(settings,newsletterLayoutHidden(selected,'block:announcements'))}<p id="edNewsletterSettingsMessage" class="small" role="status"></p><div class="toolbar ed-card-actions"><button type="submit">Redaktionseinstellungen speichern</button><button type="button" class="ghost" data-newsletter-discard>Änderungen verwerfen</button></div></form>`;
   }
   function readNewsletterSettingsForm(form) {
     const settings={...newsletterDefaults(selected)};
-    for(const input of form.querySelectorAll('[name]'))settings[input.name]=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value;
+    delete settings.banners; // Independently saved, potentially carrying temporary preview URLs.
+    for (const input of form.querySelectorAll('[name]')) {
+      if (input.name === 'eventLimit' && !input.value) settings.eventLimit = null;
+      else if (input.type === 'number' && input.disabled && !(Number.isSafeInteger(input.valueAsNumber) && input.valueAsNumber > 0)) continue;
+      else settings[input.name] = input.type === 'checkbox' ? input.checked : input.type === 'number' ? Number(input.value) : input.value;
+    }
+    if (form.selectedEventIds) settings.selectedEventIds = form.selectedEventIds;
     return settings;
   }
   function wireNewsletterSettings() {
     const admin=$('#edNewsletterSettingsForm');
+    wireNewsletterEvents(admin,{settings:newsletterDefaults(selected),call,esc,dateLabel});
     populateStadiumChoices(admin.elements.stadiumIssue,newsletterDefaults(selected).stadiumIssue).catch(error=>{$('#edNewsletterSettingsMessage').textContent=error.message;});
     for(const form of [$('#edNewsletterHeaderForm'),admin]){
       const messageId=form===admin?'edNewsletterSettingsMessage':'edNewsletterHeaderMessage';
@@ -651,24 +728,12 @@ export function createEditorialWorkspace(
     const current = snapshot.demo || !showStadium ? {issues:[]} : await call('list');
     const stadiumCover = showStadium ? (await call('newsletter_stadium_cover',{stadiumIssue:newsletterDefaults(snapshot).stadiumIssue})).cover : null;
     let readerUrl = null;
-    let mailSnapshot = snapshot;
     if (preview) {
-      let readerSnapshot = snapshot;
-      if (snapshot.newsletter_selection?.articles?.length) {
-        const selection = snapshot.newsletter_selection;
-        const {source} = await call('newsletter_source',{sourceIssueId:selection.issue_id,sourceVersion:selection.issue_version,full:true});
-        const originals = new Map(source.articles.map(article => [article.id,article]));
-        mailSnapshot = {...snapshot,newsletter_selection:{...selection,articles:selection.articles.map(article => {
-          const original = originals.get(article.id);
-          return {...article,body:original?.body ?? article.body,excerpt_truncated:original?.excerpt_truncated ?? article.excerpt_truncated,...(article.kind === 'sports' ? {sports_body:original?.sports_body || original?.body || article.sports_body} : {})};
-        })}};
-        readerSnapshot = mailSnapshot;
-      }
       if (newsletterPreviewReader) URL.revokeObjectURL(newsletterPreviewReader);
-      newsletterPreviewReader = URL.createObjectURL(new Blob([suitePhotoPreviewHtml(renderNewsletterReader(readerSnapshot,newsletterAssets.template,{stadiumIssues:current.issues,stadiumCover,...(snapshot.demo ? {stadiumOrigin:location.origin} : {})}))],{type:'text/html;charset=utf-8'}));
+      newsletterPreviewReader = URL.createObjectURL(new Blob([suitePhotoPreviewHtml(renderNewsletterReader(snapshot,newsletterAssets.template,{stadiumIssues:current.issues,stadiumCover,...(snapshot.demo ? {stadiumOrigin:location.origin} : {})}))],{type:'text/html;charset=utf-8'}));
       readerUrl = newsletterPreviewReader;
     }
-    return renderEditorialNewsletter(mailSnapshot, newsletterAssets.template, {readerUrl,
+    return renderEditorialNewsletter(snapshot, newsletterAssets.template, {readerUrl,
       preview,
       stadiumIssues: current.issues,
       stadiumCover,
@@ -685,15 +750,15 @@ export function createEditorialWorkspace(
     };
     $('#edSendNewsletterNow').onclick=()=>{
       if(busy||!canLeaveCover())return;
-      const form=$('#edNewsletterSendForm');form.reset();form.dataset.issueId=selected.id;form.dataset.version=String(selected.version);
-      $('#edNewsletterSendSummary').innerHTML=`<p><strong>${esc(selected.title)}</strong></p><p>Betreff: ${esc(newsletterDefaults(selected).subject||selected.title)}</p><p><strong>Sofortiger Versand ausschließlich an ${esc(NEWSLETTER_TEST_RECIPIENT)}</strong></p>`;
+      const form=$('#edNewsletterSendForm');form.reset();form.dataset.issueId=selected.id;form.dataset.version=String(selected.version);form.dataset.recipients=JSON.stringify(newsletterTargets());
+      $('#edNewsletterSendSummary').innerHTML=`<p><strong>${esc(selected.title)}</strong></p><p>Betreff: ${esc(newsletterDefaults(selected).subject||selected.title)}</p>${newsletterRecipientsHtml()}`;
       $('#edNewsletterSendMessage').textContent='';$('#edNewsletterSendDialog').showModal();form.elements.confirmation.focus();
     };
     $('#edReleaseNewsletter').onclick = () => {
       if(busy||!canLeaveCover())return;
       const form=$('#edNewsletterReleaseForm');form.reset();
-      form.dataset.issueId=selected.id;form.dataset.version=String(selected.version);
-      $('#edNewsletterReleaseSummary').innerHTML=`<p><strong>${esc(selected.title)}</strong></p><p>Betreff: ${esc(newsletterDefaults(selected).subject||selected.title)}</p><p>Versand: ${dateLabel(selected.publishes_on)} · ${esc((selected.newsletter_send_time||'18:00').slice(0,5))} Uhr (Europe/Berlin)</p><p>Ausschließlich an <strong>${esc(NEWSLETTER_TEST_RECIPIENT)}</strong></p>`;
+      form.dataset.issueId=selected.id;form.dataset.version=String(selected.version);form.dataset.recipients=JSON.stringify(newsletterTargets());
+      $('#edNewsletterReleaseSummary').innerHTML=`<p><strong>${esc(selected.title)}</strong></p><p>Betreff: ${esc(newsletterDefaults(selected).subject||selected.title)}</p><p>Versand: ${dateLabel(selected.publishes_on)} · ${esc((selected.newsletter_send_time||'18:00').slice(0,5))} Uhr (Europe/Berlin)</p>${newsletterRecipientsHtml()}`;
       $('#edNewsletterReleaseMessage').textContent='';$('#edNewsletterReleaseDialog').showModal();
       form.elements.confirmation.focus();
     };
@@ -703,7 +768,10 @@ export function createEditorialWorkspace(
       try{await call('cancel_newsletter',{issueId:selected.id,version:selected.version});await refresh();show('Freigabe zurückgenommen. Diese Ausgabe wird nicht automatisch versendet.');}
       catch(error){show(error.message,true);}finally{busy=false;}
     };
-    $('#edNewsletterSelectArticles').onclick = openNewsletterSource;
+    $('#edNewsletterSelectArticles').onclick = () => openNewsletterSource();
+    for (const button of $('#edNewsletterArticleTable').querySelectorAll('[data-imported-article]')) {
+      button.onclick = () => openNewsletterSource(button.dataset.importedArticle);
+    }
   }
   $('#edNewsletterSendClose').onclick=()=>{if(!busy)$('#edNewsletterSendDialog').close();};
   $('#edNewsletterSendDialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
@@ -713,10 +781,10 @@ export function createEditorialWorkspace(
     if(form.elements.confirmation.value!=='VERSENDEN'){$('#edNewsletterSendMessage').textContent='Bitte exakt VERSENDEN eingeben.';return;}
     busy=true;lock(form,true);$('#edNewsletterSendMessage').textContent='Newsletter wird an Resend übergeben …';
     try{
-      const result=await call('send_newsletter_now',{issueId:form.dataset.issueId,version:Number(form.dataset.version),confirmation:form.elements.confirmation.value});
+      const result=await call('send_newsletter_now',{audience:'subscribers',issueId:form.dataset.issueId,version:Number(form.dataset.version),confirmation:form.elements.confirmation.value,expectedRecipients:JSON.parse(form.dataset.recipients)});
       $('#edNewsletterSendDialog').close();await refresh();
       const sent=result.delivery?.status==='sent';
-      show(sent?'Newsletter an Resend übergeben. Empfänger: '+NEWSLETTER_TEST_RECIPIENT+'. Der Versand ist im Protokoll dokumentiert.':'Der Versandauftrag ist gespeichert. Den aktuellen Stand findest du im Versandprotokoll.',!sent);
+      show(sent?'Newsletter für Abonnenten und Redaktion an Resend übergeben. Details findest du im Versandprotokoll.':'Der Versandauftrag ist gespeichert. Den aktuellen Stand findest du im Versandprotokoll.',!sent);
     }catch(error){$('#edNewsletterSendMessage').textContent=error.message+' Bitte den Versandstatus im Protokoll prüfen.';}
     finally{busy=false;lock(form,false);}
   };
@@ -726,20 +794,80 @@ export function createEditorialWorkspace(
     event.preventDefault();if(busy)return;
     const form=event.currentTarget;
     if(form.elements.confirmation.value!=='FREIGABE'){$('#edNewsletterReleaseMessage').textContent='Bitte exakt FREIGABE eingeben.';return;}
-    busy=true;lock(form,true);
+    const approval={audience:'subscribers',issueId:form.dataset.issueId,version:Number(form.dataset.version),confirmation:'FREIGABE',expectedRecipients:JSON.parse(form.dataset.recipients)};
+    lock(form,true);
     try{
-      await call('approve_newsletter',{issueId:form.dataset.issueId,version:Number(form.dataset.version),confirmation:form.elements.confirmation.value});
-      $('#edNewsletterReleaseDialog').close();await refresh();show('Newsletter freigegeben. Automatischer Versand zum bestätigten Termin ausschließlich an '+NEWSLETTER_TEST_RECIPIENT+'.');
+      const result=await call('approve_newsletter',approval);
+      $('#edNewsletterReleaseDialog').close();
+      if(result.countdownStartedAt){
+        beginNewsletterCountdown({...approval,countdownStartedAt:result.countdownStartedAt});
+        return;
+      }
+      await refresh();
+      show('Newsletter freigegeben. Der Versand an alle aktiven Abonnenten und die Redaktion erfolgt zum bestätigten Termin.');
     }catch(error){$('#edNewsletterReleaseMessage').textContent=error.message;}
-    finally{busy=false;lock(form,false);}
+    finally{lock(form,false);}
   };
+
+  function beginNewsletterCountdown(approval) {
+    const dialog=$('#edCountdownDialog'),cancel=$('#edCountdownCancel');
+    const current=()=>selected?.id===approval.issueId&&selected.version===approval.version&&filter==='newsletter';
+    if(!current())return;
+    let timer,finished=false;
+    const stop=()=>{
+      finished=true;
+      clearTimeout(timer);
+      window.removeEventListener('pagehide',abort);
+      window.removeEventListener('popstate',abort);
+      dialog.onclose=null;
+    };
+    const abort=()=>{
+      if(finished)return;
+      stop();
+      dialog.close();
+      show('Abgebrochen. Die Ausgabe bleibt ohne Freigabe. Mit VERSENDEN kannst du sie später manuell versenden.');
+    };
+    async function tick(){
+      if(finished)return;
+      if(!dialog.open||!dialog.isConnected||!current())return abort();
+      const left=Math.max(0,deadline-performance.now());
+      const seconds=Math.ceil(left/1000);
+      $('#edCountdown').textContent=String(seconds);
+      $('#edCountdownProgress').value=seconds;
+      if(left>0){
+        timer=setTimeout(tick,Math.ceil(left-(seconds-1)*1000));
+        return;
+      }
+      stop();
+      busy=true;
+      cancel.disabled=true;
+      cancel.textContent='Versand läuft …';
+      try{
+        const result=await call('approve_newsletter',approval);
+        await refresh();
+        show(result.delivery?.status==='sent'?'Newsletter für Abonnenten und Redaktion an Resend übergeben.':'Versandauftrag gespeichert. Den aktuellen Stand findest du im Versandprotokoll.');
+      }catch(error){show(error.message+' Bitte den Versandstatus im Protokoll prüfen.',true);}
+      finally{busy=false;dialog.close();}
+    }
+    $('#edCountdownTitle').textContent=selected.title;
+    cancel.disabled=false;
+    cancel.textContent='Abbrechen';
+    cancel.onclick=abort;
+    dialog.oncancel=event=>{event.preventDefault();abort();};
+    dialog.onclose=abort;
+    window.addEventListener('pagehide',abort);
+    window.addEventListener('popstate',abort);
+    dialog.showModal();
+    const deadline=performance.now()+15000;
+    tick();
+  }
   let newsletterSourceDraft = null;
   function updateNewsletterSourceCount() {
     const count = $('#edNewsletterSourceArticles').querySelectorAll('input:checked').length;
     $('#edNewsletterSourceCount').textContent = `${count} von höchstens 30 Artikeln ausgewählt`;
     $('#edNewsletterSourceSave').disabled = count > 30 || Boolean($('#edNewsletterSourceIssue').value && !newsletterSourceDraft);
   }
-  async function loadNewsletterSource(version, checkedIds = []) {
+  async function loadNewsletterSource(version, checkedIds = [], draftSubtitles = {}) {
     const form = $('#edNewsletterSourceForm');
     const sourceIssueId = $('#edNewsletterSourceIssue').value;
     newsletterSourceDraft = null;
@@ -750,16 +878,24 @@ export function createEditorialWorkspace(
     lock(form,true);
     try {
       if (sourceIssueId) {
-        const result = await call('newsletter_source',{sourceIssueId,...(version ? {sourceVersion:version} : {})});
+        const result = await call('newsletter_source',{sourceIssueId,full:true,...(version ? {sourceVersion:version} : {})});
         newsletterSourceDraft = result.source;
         $('#edNewsletterSourceInfo').textContent = `${result.source.title} · veröffentlicht am ${new Date(result.source.published_at).toLocaleDateString('de-DE')}`;
-        $('#edNewsletterSourceArticles').innerHTML = result.source.articles.length ? result.source.articles.map(article=>`<label class="ed-newsletter-source-option"><input type="checkbox" value="${esc(article.id)}" ${checkedIds.includes(article.id) ? 'checked' : ''}><span><strong>${esc(article.title)}</strong><small>${esc(article.kind === 'sports' ? 'Sportübersicht mit Tabelle, letzter Partie und nächsten Spielen' : article.excerpt)}</small></span></label>`).join('') : '<p>Dieses Heft enthält keine verfügbaren Textbeiträge.</p>';
+        const limit = newsletterDefaults(selected).maxWords;
+        const saved = selected.newsletter_selection;
+        const previous = saved?.issue_id === sourceIssueId ? saved.articles : [];
+        $('#edNewsletterSourceArticles').innerHTML = result.source.articles.length ? result.source.articles.map(article=>{
+          const subtitle = draftSubtitles[article.id] ?? previous.find(item=>item.id===article.id)?.subtitle ?? article.subtitle ?? '';
+          const excerpt = article.kind === 'sports' ? 'Sportübersicht mit Tabelle, letzter Partie und nächsten Spielen' : newsletterWordExcerpt(article.body || article.excerpt,limit);
+          return `<div class="ed-newsletter-source-item"><label class="ed-newsletter-source-option"><input type="checkbox" value="${esc(article.id)}" ${checkedIds.includes(article.id) ? 'checked' : ''}><span><strong>${esc(article.title)}</strong><small>${esc(excerpt)}</small></span></label>
+            <label class="ed-source-subtitle">Untertitel im Newsletter (optional)<input data-source-subtitle maxlength="240" value="${esc(subtitle)}"></label></div>`;
+        }).join('') : '<p>Dieses Heft enthält keine verfügbaren Textbeiträge.</p>';
         $('#edNewsletterSourceLatest').hidden = !(issues.find(issue=>issue.id===sourceIssueId)?.published_version > result.source.issue_version);
       }
     } catch (error) { $('#edNewsletterSourceMessage').textContent = error.message; }
     finally { lock(form,false); updateNewsletterSourceCount(); }
   }
-  async function openNewsletterSource() {
+  async function openNewsletterSource(articleId) {
     if (!canLeave()) return;
     const form = $('#edNewsletterSourceForm');
     const selection = selected.newsletter_selection;
@@ -776,6 +912,10 @@ export function createEditorialWorkspace(
       $('#edNewsletterSourceIssue').innerHTML = '<option value="">Keine Artikel übernehmen</option>' + options.map(issue=>`<option value="${esc(issue.id)}">${esc(issue.title)}</option>`).join('');
       $('#edNewsletterSourceIssue').value = selection?.issue_id || '';
       await loadNewsletterSource(selection?.issue_version,selection?.articles.map(article=>article.id) || []);
+      if (articleId) {
+        const input = [...$('#edNewsletterSourceArticles').querySelectorAll('input:checked')].find(item=>item.value===articleId);
+        input?.closest('.ed-newsletter-source-item').querySelector('[data-source-subtitle]').focus();
+      }
       if (!published.length && !selection) $('#edNewsletterSourceInfo').textContent = 'Sobald ein Stadionheft veröffentlicht ist, kannst du hier seine Artikel auswählen.';
     } catch (error) {
       lock(form,false);
@@ -784,20 +924,26 @@ export function createEditorialWorkspace(
     }
   }
   $('#edNewsletterSourceIssue').onchange = () => { dirty = true; loadNewsletterSource(); };
-  $('#edNewsletterSourceArticles').onchange = () => { dirty = true; updateNewsletterSourceCount(); };
+  $('#edNewsletterSourceArticles').oninput = () => { dirty = true; updateNewsletterSourceCount(); };
+  function selectedNewsletterSources() {
+    const checked = [...$('#edNewsletterSourceArticles').querySelectorAll('input:checked')];
+    const articleIds = checked.map(input=>input.value);
+    const subtitles = Object.fromEntries(checked.map(input=>[input.value,input.closest('.ed-newsletter-source-item').querySelector('[data-source-subtitle]').value]));
+    return {articleIds,subtitles};
+  }
   $('#edNewsletterSourceLatest').onclick = () => {
-    const ids = [...$('#edNewsletterSourceArticles').querySelectorAll('input:checked')].map(input=>input.value);
+    const {articleIds,subtitles} = selectedNewsletterSources();
     dirty = true;
-    loadNewsletterSource(undefined,ids);
+    loadNewsletterSource(undefined,articleIds,subtitles);
   };
   $('#edNewsletterSourceForm').onsubmit = async event => {
     event.preventDefault();
     if (busy || $('#edNewsletterSourceSave').disabled) return;
     const form = event.currentTarget;
-    const articleIds = [...$('#edNewsletterSourceArticles').querySelectorAll('input:checked')].map(input=>input.value);
+    const {articleIds,subtitles} = selectedNewsletterSources();
     lock(form,true);
     try {
-      await call('save_newsletter_selection',{issueId:selected.id,version:selected.version,sourceIssueId:newsletterSourceDraft?.issue_id || null,sourceVersion:newsletterSourceDraft?.issue_version,articleIds});
+      await call('save_newsletter_selection',{issueId:selected.id,version:selected.version,sourceIssueId:newsletterSourceDraft?.issue_id || null,sourceVersion:newsletterSourceDraft?.issue_version,articleIds,subtitles});
       dirty = false;
       await refresh();
       $('#edNewsletterSourceDialog').close();
@@ -827,7 +973,8 @@ export function createEditorialWorkspace(
     $("#edDetail").innerHTML =
       '<p class="empty" role="status">Beiträge werden geladen …</p>';
     try {
-      const result = await call("articles", { issueId: id });
+      const includeBannerImages=next.newsletter_settings?.banners?.some(block=>block.items.some(item=>item.mode==='upload'));
+      const result = await call("articles", { issueId: id, ...(includeBannerImages?{includeBannerImages:true}:{}) });
       if (request !== selectionRequest) return;
       if(result.issue)Object.assign(next,result.issue);
       selected = next;
@@ -840,10 +987,37 @@ export function createEditorialWorkspace(
         $("#edDetail").textContent = error.message;
     }
   }
+  let subscriberRequest=0;
+  async function refreshSubscribers() {
+    if (filter!=='newsletter') return;
+    const request=++subscriberRequest;
+    const count=$('#edSubscriberCount'),time=$('#edSubscriberTime'),button=$('#edRefreshSubscribers');
+    button.disabled=true;
+    count.textContent='…';
+    time.textContent='Wird geladen …';
+    try {
+      const result=await call('newsletter_subscribers');
+      if (request!==subscriberRequest) return;
+      if (!Number.isSafeInteger(result.count) || result.count<0 || !Number.isFinite(Date.parse(result.checkedAt))) throw new Error();
+      const at=new Date(result.checkedAt).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'});
+      count.textContent=result.count.toLocaleString('de-DE');
+      time.textContent=`${result.demo?'Beispiel':'Nordstern Post'} · ${at} Uhr`;
+    } catch {
+      if (request!==subscriberRequest) return;
+      count.textContent='–';
+      time.textContent='Zurzeit nicht verfügbar';
+    } finally {
+      if (request===subscriberRequest) button.disabled=false;
+    }
+  }
+  $('#edRefreshSubscribers').onclick=refreshSubscribers;
   function workspaceHeading() {
     const newsletter = filter === 'newsletter';
+    $('#edNewsletterSubscribers').hidden=!newsletter;
+    if (newsletter) void refreshSubscribers();
+    else subscriberRequest++;
     $('#edWorkspaceHeading').textContent = kindLabel(filter);
-    $('#edWorkspaceDescription').textContent = newsletter ? 'Newsletter planen, gestalten und für den Versand fertigstellen.' : 'Heftausgaben planen, Beiträge bearbeiten und veröffentlichen.';
+    $('#edWorkspaceDescription').textContent = newsletter ? 'Nach der Freigabe geht die Ausgabe zum Versandtermin an alle aktiven Abonnenten und die Redaktion.' : 'Heftausgaben planen, Beiträge bearbeiten und veröffentlichen.';
     $('#edNewIssue').textContent = `＋ ${kindLabel(filter)} anlegen`;
     $('#edCalendarHeading').textContent = newsletter ? 'Newsletter-Kalender' : 'Heftkalender';
     $('#edCalendarDialogHeading').textContent = newsletter ? 'Newsletter-Kalender' : 'Heftkalender';
@@ -858,6 +1032,7 @@ export function createEditorialWorkspace(
     const data = await call("list");
     if (request !== refreshRequest || kind !== filter) return;
     issues = data.issues;
+    newsletterEditors = data.newsletterEditors || [];
     departments = data.departments;
     teams = data.teams || [];
     people = data.people || [];
@@ -922,13 +1097,14 @@ export function createEditorialWorkspace(
     const form = $("#edArticleForm");
     const automatic = Boolean(article?.automatic_sports),linkedEvent=article?.kind==='event'&&article.event_snapshot?.source_kind==='club_event';
     $("#edArticleHeading").textContent = automatic ? 'Sportdaten ansehen' : linkedEvent ? 'Veranstaltung ansehen' : article?.kind === 'coach' ? coachLabel(article) : 'Beitrag bearbeiten';
-    for (const key of ['title', 'author', 'body']) form.elements[key].readOnly = automatic||linkedEvent;
+    for (const key of ['title', 'subtitle', 'author', 'body']) form.elements[key].readOnly = automatic||linkedEvent;
     form.elements.department_id.disabled = automatic||linkedEvent;
     $("#edSaveArticle").classList.toggle('hidden', automatic);
     $("#edApproveArticle").classList.toggle('hidden', automatic);
-    for (const key of ["title", "author", "body", "status", "department_id"])
+    for (const key of ["title", "subtitle", "author", "body", "status", "department_id"])
       form.elements[key].value =
         article?.[key] ?? (key === "status" ? "draft" : "");
+    articleEditor.load(article?.body_format);
     $("#edApprovalStatus").textContent =
       automatic ? (article.status === 'ready' ? 'Automatisch freigegeben' : 'Datenabruf erforderlich') : statusLabel[article?.status || 'draft'];
     $("#edHistory").disabled = !article?.id;
@@ -957,7 +1133,7 @@ export function createEditorialWorkspace(
     for (const person of chosen) if (!options.some(candidate => candidate.id === person.person_id)) options.push({ id: person.person_id, display_name: person.name, role: person.role + ' · Zuordnung nicht mehr verfügbar', unavailable: true });
     mountPersonAutocomplete(options, chosen.map(person => person.person_id));
     $('#edGalleryEditor legend').textContent = selected.kind === 'newsletter' ? 'Bilder zum Newsletter-Beitrag' : 'Bildgruppen zum Beitrag';
-    $('#edGalleryEditor p').textContent = selected.kind === 'newsletter' ? 'Mannschaftsbilder aus der zentralen Verwaltung können direkt verwendet und als E-Mail exportiert werden. Eigene Uploads benötigen für den Versand weiterhin dauerhafte öffentliche Bildadressen.' : 'Jeder Upload bildet eine eigene Gruppe. Wähle je Gruppe ein Titelbild für die Heftseite. Ein Klick darauf öffnet alle Bilder der Gruppe.';
+    $('#edGalleryEditor p').textContent = selected.kind === 'newsletter' ? 'Wähle für jede Bildgruppe ein Titelbild. In der Vorschau öffnet ein Klick darauf die Galerie. In der Mail führt es direkt zur Galerie der veröffentlichten Ausgabe.' : 'Jeder Upload bildet eine eigene Gruppe. Wähle je Gruppe ein Titelbild für die Heftseite. Ein Klick darauf öffnet alle Bilder der Gruppe.';
     editingGalleries = structuredClone(article?.gallery_groups || []);
     $("#edGalleryEditor").hidden = Boolean(article && article.kind !== "free");
     renderGalleryEditor();
@@ -1033,11 +1209,7 @@ export function createEditorialWorkspace(
       if(editingGalleries.length>=6 || files.length>20)throw new Error('Bis zu sechs Gruppen mit jeweils höchstens 20 Bildern möglich.');
       const images=[];
       for(const file of files){
-        if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>5*1024*1024)throw new Error('Bitte JPG, PNG oder WebP bis 5 MB je Bild auswählen.');
-        const bitmap=await createImageBitmap(file),scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
-        const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-        const context=canvas.getContext('2d');context.fillStyle='white';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
-        images.push({id:crypto.randomUUID(),alt:file.name.replace(/\.[^.]+$/,''),dataUrl:canvas.toDataURL('image/jpeg',0.86)});
+        images.push({id:crypto.randomUUID(),alt:file.name.replace(/\.[^.]+$/,''),dataUrl:await editorialUploadJpeg(file)});
       }
       editingGalleries.push({id:crypto.randomUUID(),title:'',cover_id:images[0].id,images});
       dirty=true;renderGalleryEditor();$('#edArticleMessage').textContent='Bildgruppe vorbereitet. Titelbild auswählen und Beitrag speichern.';
@@ -1059,9 +1231,14 @@ export function createEditorialWorkspace(
     $("#edArticleDialog").showModal();
   }
   function wordCount() {
-    const text = $("#edArticleForm").elements.body.value.trim();
-    $("#edWordCount").textContent =
-      `${text ? text.split(/\s+/).length : 0} Wörter · ${text.length} Zeichen`;
+    const field = $("#edArticleForm").elements.body;
+    const count = newsletterWordCount(field.value);
+    const limit = newsletterDefaults(selected).maxWords;
+    const hint = selected.kind === 'newsletter' && !['sports','event'].includes(editing?.kind)
+      ? (count > limit ? ` · „Weiterlesen“ nach ${limit} Wörtern` : ` · E-Mail-Limit ${limit} Wörter`) : '';
+    const tooLong = field.value.length > field.maxLength;
+    $("#edWordCount").textContent = `${count} Wörter · ${field.value.length} Zeichen${tooLong ? " · Bitte auf 30.000 Zeichen kürzen" : hint}`;
+    $("#edWordCount").classList.toggle("ed-too-long",tooLong);
   }
   function canLeave() {
     if (!canLeaveCover()) return false;
@@ -1084,6 +1261,7 @@ export function createEditorialWorkspace(
     form
       .querySelectorAll("input,textarea,select,button")
       .forEach((node) => (node.disabled = value));
+    if (form.id === "edArticleForm") articleEditor.setLocked(value,editing?.kind === "sports");
   }
   function mountPersonAutocomplete(options, chosenIds) {
     const host = $('#edPersonCandidates');
@@ -1211,6 +1389,11 @@ export function createEditorialWorkspace(
     if (editing?.automatic_sports || editing?.status === "waived") return;
     const form = event.currentTarget;
     const payload = Object.fromEntries(new FormData(form));
+    if (payload.body.length > form.elements.body.maxLength) {
+      $("#edArticleMessage").textContent = "Bitte den Beitrag auf höchstens 30.000 Zeichen kürzen.";
+      return;
+    }
+    payload.body_format = editing?.kind === 'sports' ? [] : articleEditor.format;
     if (!editing || editing.kind === "free") payload.gallery_groups = editingGalleries;
     payload.person_ids = new FormData(form).getAll('person_ids');
     payload.rewrite = event.submitter?.dataset.rewrite === "true";
@@ -1252,7 +1435,7 @@ export function createEditorialWorkspace(
         revisions
           .map(
             (r) =>
-              `<details><summary>Version ${r.version} · ${new Date(r.created_at).toLocaleString("de-DE")}</summary><pre>${esc(r.snapshot.body)}</pre></details>`,
+              `<details><summary>Version ${r.version} · ${new Date(r.created_at).toLocaleString("de-DE")}</summary>${r.snapshot.subtitle ? `<p><strong>${esc(r.snapshot.subtitle)}</strong></p>` : ''}${r.snapshot.body_format?.length ? '<div class="ed-version">' + editorialBodyHtml(editorialBlocks(r.snapshot.body,r.snapshot.body_format),esc) + '</div>' : '<pre>' + esc(r.snapshot.body) + '</pre>'}</details>`,
           )
           .join("");
     } catch (error) {
@@ -1312,20 +1495,21 @@ export function createEditorialWorkspace(
   function updateApprovalButton() {
     const waived = editing?.status === 'waived';
     $('#edHistory').disabled = busy || !editing?.id;
-    $('#edDictation').hidden = Boolean(editing?.automatic_sports || waived);
+    $('#edDictation').hidden = waived || $('#edArticleForm').elements.body.readOnly;
     dictation.setEnabled(!editing?.automatic_sports && !waived && (!busy || dictation.active));
     $('#edWaiveArticle').classList.toggle('hidden', editing?.kind !== 'coach');
     $('#edWaiveArticle').textContent = waived ? 'Verzicht aufheben' : 'Verzicht';
     $('#edWaiveArticle').disabled = busy || dirty || !editing?.id;
     $('#edWaiveArticle').title = dirty ? 'Bitte Änderungen zuerst speichern.' : 'Für dieses Grußwort wird kein weiterer Text erwartet; es erscheint nicht im Heft.';
     if (editing?.kind === 'coach') {
-      for (const key of ['title', 'body']) $('#edArticleForm').elements[key].readOnly = waived;
+      for (const key of ['title', 'subtitle', 'body']) $('#edArticleForm').elements[key].readOnly = waived;
       $('#edArticleForm').elements.author.readOnly = waived || Boolean(editing.people_snapshot?.length);
       $('#edArticleForm').elements.department_id.disabled = busy || waived;
       $('#edPersonSelection').disabled = busy || waived;
       for (const selector of ['#edSaveArticle','#edRetryRewrite','#edApproveArticle']) $(selector).classList.toggle('hidden', waived);
     } else $('#edPersonSelection').disabled = false;
 
+    articleEditor.setLocked(busy,editing?.kind === "sports");
     $("#edApproveArticle").disabled =
       busy ||
       editing?.automatic_sports ||
@@ -1492,7 +1676,7 @@ export function createEditorialWorkspace(
       $('#edEventHeading').textContent = newsletter ? 'Veranstaltung in den Newsletter aufnehmen' : 'Veranstaltung ins Heft aufnehmen';
       form.elements.description.closest('label').firstChild.textContent = newsletter ? 'Beschreibung im Newsletter' : 'Beschreibung im Heft';
       form.querySelector('p.small').textContent = newsletter
-        ? 'Termine erscheinen im kompakten Einschub nach dem Grußwort, getrennt nach Vereinsveranstaltungen, Flohmärkten und Sportevents. Zeitraum und Anzahl stellst du unter „Name, Ausgabe & Gestaltung“ ein. Für mehrtägige Events kannst du ein Enddatum angeben. Ein eigenes Bild wird klein rechts angezeigt; ohne Bild entfällt die Bildspalte. Der Beitrag muss anschließend freigegeben werden.'
+        ? 'Termine erscheinen im kompakten Einschub nach dem Grußwort, getrennt nach Vereinsveranstaltungen, Flohmärkten und Sportevents. Den Ausblick und einzelne Kalendertermine stellst du unter „Redaktion“ ein. Für mehrtägige Events kannst du ein Enddatum angeben. Ein eigenes Bild wird klein rechts angezeigt; ohne Bild entfällt die Bildspalte. Der Beitrag muss anschließend freigegeben werden.'
         : 'Der Termin erscheint als eigener Beitrag im Heft und lässt sich in der Titelblatt-Karte für das Cover auswählen. Bitte bei wiederkehrenden Stories das gewünschte Veranstaltungsdatum prüfen. Der Beitrag muss anschließend freigegeben werden.';
       $("#edEventMessage").textContent = "";
       dirty = false;

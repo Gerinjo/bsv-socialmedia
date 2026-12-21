@@ -83,10 +83,14 @@ const files = new Map([
   ["/referee-model.mjs", "src/referees.mjs"],
   ["/preview-referees.mjs", "admin-site/preview/referees.mjs"],
   ["/newsletter-unsubscribe.mjs", "src/newsletter-unsubscribe.mjs"],
+  ['/photo-preview.mjs','admin-site/photo-preview.mjs'],
+  ['/photo-preview.css','admin-site/photo-preview.css'],
   ['/newsletter-template.html','templates/newsletter.html'],
   ['/preview-newsletter-sponsors.mjs','admin-site/preview/newsletter-sponsors.mjs'],
   ["/club-email.mjs", "src/club-email.mjs"],
+  ["/editorial-format.mjs", "src/editorial-format.mjs"],
   ["/newsletter.mjs", "src/newsletter.mjs"],
+  ["/newsletter-banners.mjs", "src/newsletter-banners.mjs"],
   ["/newsletter-visibility.mjs", "src/newsletter-visibility.mjs"],
   ["/christmas-header.mjs", "src/christmas-header.mjs"],
   ['/stadium-layout.mjs','src/stadium-layout.mjs'],
@@ -94,6 +98,7 @@ const files = new Map([
   ['/newsletter-sports.mjs','src/newsletter-sports.mjs'],
   ['/newsletter-stadium-cover.mjs','src/newsletter-stadium-cover.mjs'],
   ['/newsletter-delivery.mjs','src/newsletter-delivery.mjs'],
+  ['/newsletter-recipients.mjs','src/newsletter-recipients.mjs'],
   ["/newsletter-example.mjs", "src/newsletter-example.mjs"],
   ["/preview-team-photos.mjs", "admin-site/preview/team-photos.mjs"],
   ["/preview-people.mjs", "admin-site/preview/people.mjs"],
@@ -172,7 +177,7 @@ const server = createServer(async (request, response) => {
     }
     if (/^\/newsletter\/[a-z0-9-]+$/.test(path)) {
       response.setHeader('Content-Type','text/html; charset=utf-8');
-      response.end(`<!doctype html><html lang="de"><meta charset="utf-8"><title>Newsletter</title><body><p id="message">Newsletter wird geladen …</p><script type="module">import {editorialPreviewPublication} from '/preview-api.mjs';import {renderNewsletterReader} from '/newsletter.mjs';try{const snapshot=await editorialPreviewPublication(location.pathname.split('/').pop(),new URLSearchParams(location.search).get('version'));if(snapshot.kind!=='newsletter')throw new Error('Newsletter nicht gefunden.');const template=await (await fetch('/newsletter-template.html')).text();document.open();document.write(renderNewsletterReader(snapshot,template,{stadiumOrigin:location.origin}));document.close();}catch(error){document.querySelector('#message').textContent=error.message;}</script></body></html>`);
+      response.end(`<!doctype html><html lang="de"><meta charset="utf-8"><title>Newsletter</title><body><p id="message">Newsletter wird geladen …</p><script type="module">import {editorialPreviewPublication} from '/preview-api.mjs';import {renderNewsletterReader} from '/newsletter.mjs';import {createSuitePhotoPreview} from '/photo-preview.mjs';try{const snapshot=await editorialPreviewPublication(location.pathname.split('/').pop(),new URLSearchParams(location.search).get('version'));if(snapshot.kind!=='newsletter')throw new Error('Newsletter nicht gefunden.');const template=await (await fetch('/newsletter-template.html')).text();document.open();document.write(renderNewsletterReader(snapshot,template,{stadiumOrigin:location.origin}));document.close();createSuitePhotoPreview({window,document,styleText:await (await fetch('/photo-preview.css')).text()});}catch(error){document.querySelector('#message').textContent=error.message;}</script></body></html>`);
       return;
     }
     if (/^\/stadionheft\/[a-z0-9-]+$/.test(path)) {
@@ -185,7 +190,7 @@ const server = createServer(async (request, response) => {
     if (path === '/preview-referee-receipt.png') {
       response.setHeader('Content-Type','image/png');response.end(await readFile(new URL('admin-site/preview/receipt-example.png',root)));return;
     }
-    if (path.startsWith('/kassenbuch/') || path.startsWith('/brand/themes/') || path === '/suite-sw.js') {
+    if (path.startsWith('/kassenbuch/') || path.startsWith('/brand/themes/') || path.startsWith('/brand/banners/') || path === '/suite-sw.js') {
       const assets=JSON.parse(await readFile(new URL('.preview/cashbook-assets.json',root),'utf8'));
       const asset=assets[path];if(asset){response.setHeader('Content-Type',asset.type);response.end(asset.base64?Buffer.from(asset.body,'base64'):asset.body);return;}
     }
@@ -209,7 +214,7 @@ const server = createServer(async (request, response) => {
       response.end("Not found");
       return;
     }
-    response.setHeader("Content-Type", path.endsWith(".html") ? "text/html; charset=utf-8" : "application/javascript; charset=utf-8");
+    response.setHeader("Content-Type", path.endsWith(".html") ? "text/html; charset=utf-8" : path.endsWith(".css") ? "text/css; charset=utf-8" : "application/javascript; charset=utf-8");
     response.end(await readFile(new URL(file, root)));
   } catch (error) {
     response.writeHead(500);

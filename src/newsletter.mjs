@@ -1,10 +1,13 @@
+import { editorialBlocks, editorialBodyHtml, editorialInline, editorialListText } from './editorial-format.mjs';
 import {BSV_EMAIL_CSS,BSV_EMAIL_HEADER,bsvEmailHeader,buildClubSponsorFooter} from './club-email.mjs';
 import {BSV_CHRISTMAS_HEADER,BSV_LIGHT_HEADER} from './christmas-header.mjs';
 import {renderNewsletterSports} from './newsletter-sports.mjs';
 import {suiteBrandColors,suiteBrandRibbon,suiteBrandBackgroundText,suiteBrandPalette,suiteBrandTextOn,SUITE_BRAND_DEFAULT} from './suite-brand.mjs';
 import {suiteBrandTheme} from './brand-themes.mjs';
 import {BRAND_THEME_VERSIONS} from './brand-theme-versions.mjs';
+import {renderNewsletterBanner} from './newsletter-banners.mjs';
 import { NEWSLETTER_UNSUBSCRIBE_LINK } from './newsletter-unsubscribe.mjs';
+import {editorialSubtitle} from './editorial-publication.mjs';
 import {stadiumArticleKey, stadiumVisibleArticles} from './stadium-layout.mjs';
 import {newsletterArticleKey,newsletterItemHidden,newsletterLayoutHidden,newsletterVisibleSnapshot} from './newsletter-visibility.mjs';
 export function newsletterDefaults(issue) {
@@ -12,7 +15,7 @@ export function newsletterDefaults(issue) {
     name: 'NORDSTERN POST', number: '', headline: issue.title,
     kicker: 'GEMEINSAM. STARK. SEIT 1956.',
     intro: 'Neuigkeiten, Menschen und Geschichten aus dem BSV Nordstern Radolfzell.',
-    subject: '', preheader: '', maxWords: 120, eventForecastWeeks: 4, eventLimit: 4, stadiumIssue: '', articleOrder: [], layoutOrder: [], layoutHidden: [],
+    subject: '', preheader: '', maxWords: 120, eventForecastEnabled: true, eventForecastWeeks: 4, eventLimit: null, selectedEventIds: [], stadiumIssue: '', articleOrder: [], layoutOrder: [], layoutHidden: [],
     showName: true, showNumber: true, showDate: true,
     showHeadline: true, showKicker: true, showIntro: true,
     ...issue.newsletter_settings,
@@ -32,10 +35,15 @@ export function normalizeNewsletterSettings(value) {
   }
   settings.maxWords = value.maxWords ?? 120;
   if (!Number.isInteger(settings.maxWords) || settings.maxWords < 20 || settings.maxWords > 500) throw new Error('Bitte ein Wortlimit zwischen 20 und 500 eingeben.');
+  settings.eventForecastEnabled = value.eventForecastEnabled ?? true;
   settings.eventForecastWeeks = value.eventForecastWeeks ?? 4;
-  settings.eventLimit = value.eventLimit ?? 4;
-  if (!Number.isInteger(settings.eventForecastWeeks) || settings.eventForecastWeeks < 1 || settings.eventForecastWeeks > 12) throw new Error('Bitte einen Terminausblick zwischen 1 und 12 Wochen eingeben.');
-  if (!Number.isInteger(settings.eventLimit) || settings.eventLimit < 1 || settings.eventLimit > 10) throw new Error('Bitte eine Terminanzahl zwischen 1 und 10 eingeben.');
+  settings.eventLimit = value.eventLimit ?? null;
+  if (typeof settings.eventForecastEnabled !== 'boolean') throw new Error('Bitte den automatischen Terminausblick prüfen.');
+  if (!Number.isSafeInteger(settings.eventForecastWeeks) || settings.eventForecastWeeks < 1) throw new Error('Bitte eine positive ganze Wochenzahl eingeben.');
+  if (settings.eventLimit !== null && (!Number.isSafeInteger(settings.eventLimit) || settings.eventLimit < 1)) throw new Error('Bitte eine positive ganze Terminanzahl eingeben oder das Feld für alle Termine leer lassen.');
+  const ids = value.selectedEventIds ?? [];
+  if (!Array.isArray(ids) || new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id))) throw new Error('Bitte die ausgewählten Vereinstermine prüfen.');
+  settings.selectedEventIds = [...ids];
   settings.stadiumIssue = value.stadiumIssue ?? '';
   if (typeof settings.stadiumIssue === 'string' && /^\d{4}-\d{2}-ausgabe-\d+$/.test(settings.stadiumIssue)) settings.stadiumIssue = '';
   if (typeof settings.stadiumIssue !== 'string' || settings.stadiumIssue && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(settings.stadiumIssue)) throw new Error('Bitte ein gültiges Stadionheft auswählen.');
@@ -65,7 +73,7 @@ export function newsletterArticleCategory(article) {
 }
 
 export function normalizeNewsletterLayoutOrder(value) {
-  if (!Array.isArray(value) || value.length > 250 || new Set(value).size !== value.length || value.some(key => typeof key !== 'string' || !/^(?:(?:own|stadium):[a-zA-Z0-9_-]{1,100}|sponsor:(?:group-\d{1,3}|club)|block:(?:announcements|stadium))$/.test(key))) throw new Error('Bitte eine gültige Reihenfolge der Newsletter-Elemente verwenden.');
+  if (!Array.isArray(value) || value.length > 250 || new Set(value).size !== value.length || value.some(key => typeof key !== 'string' || !/^(?:(?:own|stadium):[a-zA-Z0-9_-]{1,100}|banner:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|sponsor:(?:group-\d{1,3}|club)|block:(?:announcements|stadium))$/.test(key))) throw new Error('Bitte eine gültige Reihenfolge der Newsletter-Elemente verwenden.');
   return [...value];
 }
 
@@ -95,6 +103,10 @@ export function newsletterLayout(snapshot,{full=false,includeHidden=false,includ
     }
     sponsorIndex++;
   }
+  for (const block of snapshot.newsletter_settings?.banners || []) {
+    const group = block.items.length>1;
+    items.push({layoutKey:'banner:'+block.id,type:group?'bannerGroup':'banner',category:group?'Bannergruppe':'Banner',title:block.items.map(item=>item.title).join(' · ')});
+  }
   if(includeStadium)items.push({layoutKey:'block:stadium',type:'stadium',title:'Unsere Stadionhefte',category:'Stadionheft-Hinweis'});
   if(!groups)items.push({layoutKey:'sponsor:club',type:'sponsors',slot:'general',title:'Unsere Vereinssponsoren',category:'Sponsorenblock'});
   const order=normalizeNewsletterLayoutOrder(snapshot.newsletter_settings?.layoutOrder ?? []);
@@ -121,10 +133,21 @@ export function newsletterExcerpt(body) {
   const end = sentence && sentence.index >= 200 ? sentence.index + 1 : prefix.lastIndexOf(' ');
   return prefix.slice(0, end > 0 ? end : 419).trimEnd() + '…';
 }
+// Count exactly the same tokens in the editor and in both mail formats.
+function newsletterWords(text) {
+  return text.matchAll(/[^\s\u200b]+/gu);
+}
+export function newsletterWordCount(text) {
+  return [...newsletterWords(text)].length;
+}
 export function newsletterWordExcerpt(body, maxWords = 120) {
   const text = String(body || '').trim();
-  const words = [...text.matchAll(/\S+/gu)];
-  return words.length <= maxWords ? text : text.slice(0, words[maxWords - 1].index + words[maxWords - 1][0].length).trimEnd() + '…';
+  let count = 0, end = 0;
+  for (const word of newsletterWords(text)) {
+    if (++count > maxWords) return text.slice(0,end) + '…';
+    end = word.index + word[0].length;
+  }
+  return text;
 }
 export function newsletterReaderUrl(snapshot, articleId, origin = 'https://suite.bsvnordstern.de') {
   return `${origin}/newsletter/${encodeURIComponent(snapshot.id)}?version=${encodeURIComponent(snapshot.version)}#artikel-${encodeURIComponent(articleId)}`;
@@ -152,16 +175,23 @@ export function newsletterSource(publication, {full = false} = {}) {
     issue_id: publication.issue_id, issue_version: publication.issue_version,
     title: snapshot.title, published_at: publication.published_at,
     articles: articles.filter(article => article.status === 'ready' && article.body?.trim()).map(article => ({
-      id: article.id, kind: article.kind, department_group: article.department_group, team_slug: article.team_slug, title: article.title, author: article.author || '', ...(article.event ? {event:structuredClone(article.event)} : {}), ...(article.kind === 'sports' ? {sports_body:article.body} : {}), ...(full ? {body:article.body} : {}), excerpt: newsletterExcerpt(article.body), excerpt_truncated: newsletterExcerpt(article.body) !== String(article.body).replace(/\s+/g,' ').trim(),
-      images: (article.galleries || []).flatMap(group => group.images || []).filter(durableNewsletterPhoto).map(image => ({photo_url:image.photo_url,alt:image.alt || article.title})),
+      id: article.id, kind: article.kind, department_group: article.department_group, team_slug: article.team_slug, title: article.title, subtitle: article.subtitle || '', author: article.author || '', ...(article.event ? {event:structuredClone(article.event)} : {}), ...(article.kind === 'sports' ? {sports_body:article.body} : {}), ...(full ? {body:article.body,...(article.body_format?.length ? {body_format:article.body_format} : {})} : {}), excerpt: newsletterExcerpt(article.body), excerpt_truncated: newsletterExcerpt(article.body) !== String(article.body).replace(/\s+/g,' ').trim(),
+      galleries: (article.galleries || []).map(group => ({
+        id: group.id, title: group.title, cover_id: group.cover_id,
+        images: (group.images || []).filter(durableNewsletterPhoto).map(image => ({id:image.id,photo_url:image.photo_url,alt:image.alt || article.title})),
+      })).filter(group => group.images.length),
       people: (article.people || []).filter(durableNewsletterPhoto).map(person => ({name:person.name,role:person.role,photo_url:person.photo_url})),
     })),
   };
 }
-export function newsletterSelection(source, articleIds) {
+export function newsletterSelection(source, articleIds, subtitles = {}) {
   if (!Array.isArray(articleIds) || articleIds.length > 30 || new Set(articleIds).size !== articleIds.length || articleIds.some(id => typeof id !== 'string' || !source.articles.some(article => article.id === id))) throw new Error('Bitte bis zu 30 verfügbare Artikel aus diesem Heft auswählen.');
   if (!articleIds.length) return null;
-  return {...source, articles:structuredClone(source.articles.filter(article => articleIds.includes(article.id)).map(({body: _body, ...article}) => article))};
+  if (!subtitles || typeof subtitles !== 'object' || Array.isArray(subtitles)) throw new Error('Bitte die Untertitel prüfen.');
+  const articles = source.articles.filter(article => articleIds.includes(article.id)).map(({body: _body, body_format: _format, ...article}) => ({
+    ...article, subtitle:editorialSubtitle(Object.hasOwn(subtitles, article.id) ? subtitles[article.id] : article.subtitle),
+  }));
+  return {...source, articles:structuredClone(articles)};
 }
 export function newsletterArticleUrl(selection, article, origin = 'https://suite.bsvnordstern.de') {
   return `${origin}/stadionheft/${encodeURIComponent(selection.issue_id)}?version=${encodeURIComponent(selection.issue_version)}#artikel/${encodeURIComponent(article.id)}`;
@@ -185,13 +215,37 @@ export function newsletterEventCategory(event) {
   return /jugend|youth|spieltag|sport|editorial/i.test(`${event.sourceId || ''} ${event.source || ''}`) ? 'sport' : 'club';
 }
 
-// Combine source duplicates and adjacent days before applying the time window
-// and the total limit. The saved issue date makes archived editions repeatable.
-export function newsletterEventPlan(events, publishesOn, {eventForecastWeeks = 4,eventLimit = 4} = {}) {
+export function newsletterForecastEnd(publishesOn, weeks) {
+  const end = Date.parse(publishesOn) + (weeks * 7 - 1) * 86400000;
+  if (!Number.isFinite(end) || end > Date.parse('9999-12-31')) throw new Error('Das Ende des Terminausblicks liegt außerhalb des Kalenderbereichs.');
+  return new Date(end).toISOString().slice(0,10);
+}
+
+// Re-resolve the chosen IDs against published calendar data. Only a preview
+// refreshes this snapshot. Export and delivery keep the reviewed dates.
+export function newsletterCalendarSnapshot(issue, calendar) {
+  const {eventForecastEnabled, eventForecastWeeks, selectedEventIds} = newsletterDefaults(issue);
+  const selected = new Set(selectedEventIds);
+  const until = eventForecastEnabled && issue.publishes_on ? newsletterForecastEnd(issue.publishes_on,eventForecastWeeks) : null;
+  const events = [];
+  for (const event of calendar.events) {
+    const chosen = selected.delete(event.source_id);
+    if (!chosen && !(until && event.date <= until && (event.end_date || event.date) >= issue.publishes_on)) continue;
+    const {source_id,title,date,end_date,time,location,category,url,image} = event;
+    events.push({source_id,title,date,end_date,time,location,category,url,...(image ? {image} : {})});
+  }
+  if (selected.size) throw new Error('Ein ausgewählter Termin ist nicht mehr veröffentlicht. Bitte unter „Termine auswählen“ prüfen und entfernen.');
+  return {...calendar,events};
+}
+
+// A manual pick bypasses the time window and any optional automatic count.
+// Mark it before grouping so a duplicate calendar/article pair appears once.
+export function newsletterEventPlan(events, publishesOn, {eventForecastWeeks = 4,eventLimit = null,eventForecastEnabled = true,selectedEventIds = []} = {}) {
   const validDate = date => /^\d{4}-\d{2}-\d{2}$/.test(date || '') && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10) === date;
   if (!validDate(publishesOn)) throw new Error('Bitte das Erscheinungsdatum für den Terminausblick prüfen.');
   const addDays = (date,days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0,10);
-  const until = addDays(publishesOn,eventForecastWeeks * 7 - 1);
+  const until = eventForecastEnabled ? newsletterForecastEnd(publishesOn,eventForecastWeeks) : null;
+  const selected = new Set(selectedEventIds);
   const canonicalTitle = title => {
     const parts = String(title).split(/\s+[–—]\s+/);
     return parts.length > 1 && /junior|bambini|\bu\d|\b[a-g]-|tag\s*[12]/i.test(parts.slice(1).join(' ')) ? parts[0].trim() : String(title);
@@ -202,6 +256,8 @@ export function newsletterEventPlan(events, publishesOn, {eventForecastWeeks = 4
     .map(event => ({...event,category:newsletterEventCategory(event),explicitCategory:['club','flea','sport'].includes(event.category),end_date:validDate(event.end_date) && event.end_date >= event.date ? event.end_date : event.date}))
     .sort((a,b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
   for (const event of sorted) {
+    const chosen = selected.has(event.source_id) || (!eventForecastEnabled && event.source === 'editorial');
+    if (!chosen && !eventForecastEnabled) continue;
     // A sporting event may use age-group subtitles on its separate day entries.
     // Meetings and markets on neighbouring days remain separate appointments.
     const base = event.category === 'sport' && /cup|turnier|camp/i.test(event.title) ? canonicalTitle(event.title) : event.title;
@@ -210,9 +266,10 @@ export function newsletterEventPlan(events, publishesOn, {eventForecastWeeks = 4
       (event.date <= candidate.end_date && event.end_date >= candidate.date && (!event.time || !candidate.time || event.time === candidate.time) ||
         candidate.category === event.category && event.category === 'sport' && /cup|turnier|camp|sporttage/i.test(base) && event.date === addDays(candidate.end_date,1)));
     if (!previous) {
-      grouped.push({...event,key:key(base)});
+      grouped.push({...event,key:key(base),chosen});
       continue;
     }
+    previous.chosen ||= chosen;
     if (previous.date !== event.date && previous.title !== event.title) previous.title = base;
     const differentTimes = previous.date !== event.date && previous.time && event.time && previous.time !== event.time;
     if (event.explicitCategory) previous.category = event.category;
@@ -225,8 +282,11 @@ export function newsletterEventPlan(events, publishesOn, {eventForecastWeeks = 4
     // Prefer an explicitly selected article as the destination for more details.
     if (event.source === 'editorial') previous.url = event.url;
   }
-  const inWindow = grouped.filter(event => event.date <= until && event.end_date >= publishesOn);
-  return {from:publishesOn,until,events:inWindow.slice(0,eventLimit).map(({key:_key,explicitCategory:_explicit,...event}) => event),total:inWindow.length};
+  const automatic = eventForecastEnabled ? grouped.filter(event => event.date <= until && event.end_date >= publishesOn) : [];
+  const included = new Set(eventLimit == null ? automatic : automatic.slice(0,eventLimit));
+  const visible = grouped.filter(event => event.chosen || included.has(event));
+  const eligible = new Set([...automatic,...visible]);
+  return {from:publishesOn,until,events:visible.map(({key:_key,explicitCategory:_explicit,chosen:_chosen,...event}) => event),total:eligible.size};
 }
 
 // The mail shell is derived from the Nordstern Post website edition.
@@ -242,36 +302,68 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   if (!preview && ((!articles.length && !imported.length) || articles.some(article => article.status !== 'ready' || !article.body?.trim()))) {
     throw new Error('Bitte mindestens einen sichtbaren Newsletter-Beitrag aufnehmen und alle sichtbaren Beiträge freigeben.');
   }
-  const linkText = value => String(value ?? '').split(/(https?:\/\/[^\s<>"']+)/g).map(part => {
-    if (!/^https?:\/\//.test(part)) return escape(part).replaceAll('\n', '<br />');
-    let url;
-    try { url = new URL(part); } catch { return escape(part); }
-    if (url.username || url.password) return escape(part);
-    return `<a href="${escape(url.href)}" style="color:#17613a;overflow-wrap:anywhere;">${escape(part)}</a>`;
-  }).join('');
+  // Detect each URL before applying emphasis so a partly bold link has one destination.
+  const linkText = (value, marks) => {
+    let offset = 0;
+    return String(value ?? '').split(/(https?:\/\/[^\s<>"']+)/g).map(text => {
+      const label = editorialInline({text,marks,offset},escape).replaceAll('\n', '<br />');
+      offset += text.length;
+      if (!/^https?:\/\//.test(text)) return label;
+      let url;
+      try { url = new URL(text); } catch { return label; }
+      if (url.username || url.password) return label;
+      return `<a href="${escape(url.href)}" style="color:#17613a;overflow-wrap:anywhere;">${label}</a>`;
+    }).join('');
+  };
   const month = new Date(`${snapshot.publishes_on}T12:00:00Z`).toLocaleDateString('de-DE', {month:'long',year:'numeric', timeZone:'Europe/Berlin'});
   const settings = normalizeNewsletterSettings(newsletterDefaults(snapshot));
   const title = settings.subject || snapshot.title;
-  const preheader = settings.preheader || articles.find(article => article.kind !== 'event' && article.body?.trim())?.body.trim().replace(/\s+/g, ' ').slice(0, 160) || imported.find(article => article.kind !== 'event')?.excerpt.slice(0, 160) || settings.intro;
+  const firstText = articles.find(article => article.kind !== 'event' && article.body?.trim())?.body || imported.find(article => article.kind !== 'event')?.excerpt;
+  const preheader = settings.preheader || newsletterWordExcerpt(firstText, settings.maxWords).replace(/\s+/g, ' ').slice(0, 160) || settings.intro;
   const edition = [settings.showNumber && settings.number ? `Ausgabe ${settings.number}` : '', settings.showDate ? month : ''].filter(Boolean).join(' · ');
   const text = [settings.showName ? `✦ ${settings.name}` : '', edition,
     settings.showKicker ? settings.kicker : '', settings.showHeadline ? settings.headline : '', settings.showIntro ? settings.intro : ''].filter(Boolean);
-  const imageSource = (image, title) => {
+  const imageSource = (image, title, includeInText = true) => {
     const url = image.photo_url || '';
     if (!durableNewsletterPhoto(image) && !preview) throw new Error(`„${title}“ enthält ein Bild ohne dauerhaften öffentlichen Link. Für die E-Mail bitte zuerst eine dauerhafte Bildadresse bereitstellen.`);
     const localImage = snapshot.demo && preview && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url);
     if (!/^https?:\/\//.test(url) && !localImage) return '';
-    text.push(`${image.alt || title}: ${localImage ? '(Bild aus lokaler Vorschau)' : url}`);
+    if (includeInText) text.push(`${image.alt || title}: ${localImage ? '(Bild aus lokaler Vorschau)' : url}`);
     return url;
   };
-  const imageMarkup = (image, title, width) => {
+  const photoFrame = 'box-sizing:border-box;padding:5px;border:1px solid #bdcdc2;background-color:#ffffff;box-shadow:0 2px 5px rgba(9,47,32,.12);';
+  const imageMarkup = (image, title, width, frame = false) => {
     const url = imageSource(image,title);
-    return url ? `<img src="${escape(url)}" alt="${escape(image.alt || title)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;" />` : '';
+    return url ? `<img src="${escape(url)}" alt="${escape(image.alt || title)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;${frame ? photoFrame : 'border:0;'}" />` : '';
   };
-  const renderPhotos = (images, title) => images.length ? `<div data-newsletter-photos style="margin:20px 0 0;">${images.map(image => `<p style="margin:0 0 16px;">${imageMarkup(image,title,632)}</p>`).join('')}</div>` : '';
+  // Older imported editions contain only a flat image list.
+  const groupsFor = article => article.galleries?.length ? article.galleries : article.images?.length ? [{images:article.images}] : [];
+  const renderPhotos = (article, id, articleLink) => {
+    const groups = groupsFor(article);
+    const maxWidth = groups.length > 1 ? 'calc(50% - 12px)' : 'calc(100% - 12px)';
+    const cards = groups.map((group,index) => {
+      const title = group.title || (groups.length > 1 ? `Bildergalerie ${index+1}` : 'Bildergalerie');
+      const images = (group.images || []).map(image => ({
+        id:image.id, alt:image.alt || group.title || article.title, src:imageSource(image,article.title,false),
+      })).filter(image => image.src);
+      if (!images.length) return '';
+      const start = Math.max(0,images.findIndex(image => image.id === group.cover_id));
+      const cover = images[start];
+      const key = `galerie-${id}-${group.id || index+1}`;
+      const url = full ? cover.src : articleLink.split('#')[0] + '#' + encodeURIComponent(key);
+      const count = images.length === 1 ? '1 Bild' : `${images.length} Bilder`;
+      const gallery = preview ? ` data-gallery-title="${escape(title)}" data-gallery-start="${start}" data-gallery-images="${escape(JSON.stringify(images))}"` : '';
+      text.push(`${title} · ${count}: ${url}\n${cover.alt}: ${cover.src}`);
+      return `<a id="${escape(key)}" data-newsletter-gallery${gallery} href="${escape(url)}" target="_blank" rel="noopener" aria-label="${escape(title)} · ${count} ansehen" style="display:inline-block;vertical-align:top;box-sizing:border-box;width:212px;max-width:${maxWidth};margin:0 12px 14px 0;text-decoration:none;color:#193c2c;overflow-wrap:anywhere;">
+        <img src="${escape(cover.src)}" alt="${escape(cover.alt)}" width="212" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;${photoFrame}" />
+        <strong style="display:block;margin:8px 0 2px;font-size:15px;line-height:20px;">${escape(title)}</strong>
+        <span style="display:block;color:#17613a;font-size:13px;line-height:19px;">${count} ansehen →</span></a>`;
+    }).join('');
+    return cards ? `<div data-newsletter-photos style="margin:20px 0 0;font-size:0;">${cards}</div>` : '';
+  };
   const renderPortraits = people => {
     const portraits = (people || []).filter(person => person.photo_url).map(person =>
-      `<div class="newsletter-person" style="margin:0 0 12px;">${imageMarkup({photo_url:person.photo_url,alt:person.name},person.name,112)}<p style="margin:6px 0 0;font-size:12px;line-height:18px;"><strong>${escape(person.name)}</strong><br />${escape(person.role)}</p></div>`
+      `<div class="newsletter-person" style="margin:0 0 12px;">${imageMarkup({photo_url:person.photo_url,alt:person.name},person.name,112,true)}<p style="margin:6px 0 0;font-size:12px;line-height:18px;"><strong>${escape(person.name)}</strong><br />${escape(person.role)}</p></div>`
     ).join('');
     return portraits ? `<div class="newsletter-portrait" style="width:112px;max-width:100%;">${portraits}</div>` : '';
   };
@@ -296,7 +388,7 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
     };
     const editorialEvents = combined.map((article,index) => ({article,index})).filter(({article}) => article.kind === 'event' && article.event).map(({article,index}) => ({
       ...article.event,title:article.title,source:'editorial',
-      image:article.event.image || (article.imported ? article.images || [] : (article.galleries || []).flatMap(group => group.images || [])).find(image => /^https?:\/\//.test(image.photo_url || '')),
+      image:article.event.image || groupsFor(article).flatMap(group => group.images || []).find(image => /^https?:\/\//.test(image.photo_url || '')),
       url:article.event.source_kind==='club_event'?article.event.url:articleUrl(article,index),draft:preview && !article.imported && article.status !== 'ready',
     }));
     const plan = newsletterEventPlan([...(snapshot.newsletter_calendar?.events || []),...editorialEvents],snapshot.publishes_on,settings);
@@ -306,7 +398,14 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
       const first = event.date.slice(0,7) === event.end_date.slice(0,7) ? event.date.slice(-2) + '.' : dateLabel(event.date);
       return `${first}–${dateLabel(event.end_date)}`;
     };
-    text.push(`\nTERMINE IM BLICK · ${settings.eventForecastWeeks} WOCHEN\n${dateLabel(plan.from)} bis ${dateLabel(plan.until)}`);
+    if (!plan.until && !plan.events.length) return;
+    const weeks = settings.eventForecastWeeks === 1 ? 'Die nächste Woche' : `Die nächsten ${settings.eventForecastWeeks} Wochen`;
+    const period = !plan.until ? 'Ausgewählte Termine' : settings.selectedEventIds.length
+      ? 'Terminausblick und ausgewählte Termine'
+      : `${weeks} · ${dateLabel(plan.from)}–${dateLabel(plan.until)}`;
+    text.push(plan.until && !settings.selectedEventIds.length
+      ? `\nTERMINE IM BLICK · ${settings.eventForecastWeeks} ${settings.eventForecastWeeks === 1 ? 'WOCHE' : 'WOCHEN'}\n${dateLabel(plan.from)} bis ${dateLabel(plan.until)}`
+      : `\nTERMINE IM BLICK · ${period}`);
     // Reuse the homepage calendar palette, mapped to the newsletter's types.
     const types = {
       club:{label:'Vereinsveranstaltung',color:'#164f32',soft:'#f4d638',marker:'data-newsletter-club-events'},
@@ -340,7 +439,7 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
     const warning = preview && snapshot.newsletter_calendar?.complete === false ? '<p style="margin:0 0 8px;color:#865700;font-size:12px;">Kalenderabruf unvollständig – bitte die Termine prüfen.</p>' : '';
     const more = plan.total > plan.events.length ? 'Weitere Termine im Kalender →' : 'Zum Vereinskalender →';
     text.push(`${more} ${calendarUrl}`,'BSV-Helferlisten findet ihr immer auf '+helpersUrl);
-    rows.push(`<tr><td class="section" data-newsletter-announcements style="padding:20px 40px;background-color:#f3f6f3;border-top:2px solid #f4d638;border-bottom:1px solid #dce4d9;">${warning}<p style="margin:0;color:#17613a;font-size:16px;line-height:22px;font-weight:bold;">Termine im Blick</p><p style="margin:2px 0 0;color:#52665a;font-size:11px;line-height:17px;">Die nächsten ${settings.eventForecastWeeks} Wochen · ${dateLabel(plan.from)}–${dateLabel(plan.until)}</p>${groups}${plan.events.length ? '' : '<p style="margin:12px 0 0;font-size:13px;line-height:20px;">Für diesen Zeitraum sind keine Termine angekündigt.</p>'}<p style="margin:12px 0 0;font-size:12px;line-height:19px;"><a href="${calendarUrl}" target="_blank" rel="noopener" style="color:#17613a;">${more}</a></p><p data-newsletter-helpers style="margin:8px 0 0;padding-top:8px;border-top:1px solid #dce4d9;font-size:12px;line-height:19px;">Mit anpacken? Die aktuellen BSV-Helferlisten findet ihr immer auf <a href="${helpersUrl}" target="_blank" rel="noopener" style="color:#17613a;font-weight:bold;">linktr.ee/bsvevents ↗</a>.</p></td></tr>`);
+    rows.push(`<tr><td class="section" data-newsletter-announcements style="padding:20px 40px;background-color:#f3f6f3;border-top:2px solid #f4d638;border-bottom:1px solid #dce4d9;">${warning}<p style="margin:0;color:#17613a;font-size:16px;line-height:22px;font-weight:bold;">Termine im Blick</p><p style="margin:2px 0 0;color:#52665a;font-size:11px;line-height:17px;">${period}</p>${groups}${plan.events.length ? '' : '<p style="margin:12px 0 0;font-size:13px;line-height:20px;">Für diesen Zeitraum sind keine Termine angekündigt.</p>'}<p style="margin:12px 0 0;font-size:12px;line-height:19px;"><a href="${calendarUrl}" target="_blank" rel="noopener" style="color:#17613a;">${more}</a></p><p data-newsletter-helpers style="margin:8px 0 0;padding-top:8px;border-top:1px solid #dce4d9;font-size:12px;line-height:19px;">Mit anpacken? Die aktuellen BSV-Helferlisten findet ihr immer auf <a href="${helpersUrl}" target="_blank" rel="noopener" style="color:#17613a;font-weight:bold;">linktr.ee/bsvevents ↗</a>.</p></td></tr>`);
     remember('block:announcements',rowStart,textStart);
   };
   if (!bodyArticles.length) renderAnnouncements();
@@ -351,23 +450,27 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
     const articleRowStart=rows.length,articleTextStart=text.length;
     const state = preview && !article.imported && article.status !== 'ready' ? '<p style="color:#865700;font-size:13px;">Entwurf · noch nicht freigegeben</p>' : '';
     const sports = article.kind === 'sports';
-    const content = sports ? article.sports_body || article.body || article.excerpt : article.imported ? (full ? article.body || article.excerpt : article.excerpt) : article.body;
+    // The compact saved excerpt is only a fallback for an unavailable source.
+    const content = (sports && article.sports_body) || article.body || article.excerpt || '';
     const excerpt = full || sports ? content : newsletterWordExcerpt(content, settings.maxWords);
-    const originalWasShortened = article.imported && (typeof article.body === 'string' ? String(article.body).replace(/\s+/g,' ').trim() !== String(content || '').replace(/\s+/g,' ').trim() : article.excerpt_truncated === true);
-    const truncated = !full && !sports && (originalWasShortened || excerpt !== String(content || '').trim());
-    const body = sports ? renderNewsletterSports(content) : String(excerpt || '').split(/\n\s*\n/).map(paragraph => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;">${linkText(paragraph)}</p>`).join('');
-    const images = article.imported ? article.images || [] : (article.galleries || []).flatMap(group => group.images || []);
-    const photos = renderPhotos(images,article.title);
-    const portraits = renderPortraits(article.people);
+    const truncated = !full && !sports && (excerpt !== content.trim() ||
+      (article.imported && !article.body && article.excerpt_truncated === true));
+    const blocks = !sports && article.body_format?.length ? editorialBlocks(content,article.body_format,excerpt) : null;
+    const plain = blocks ? blocks.map(editorialListText).join('\n') : excerpt;
+    const body = sports ? renderNewsletterSports(content) : blocks ? editorialBodyHtml(blocks,escape,linkText) : String(excerpt || '').split(/\n\s*\n/).map(paragraph => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;">${linkText(paragraph)}</p>`).join('');
     const originalIndex = combined.indexOf(article);
     const id = article.id || `beitrag-${originalIndex + 1}`;
     const url = articleUrl(article,originalIndex);
+    const subtitle = article.subtitle?.trim();
+    const subheading = subtitle ? `<p data-newsletter-subtitle style="margin:0 0 20px;padding:2px 0 2px 14px;border-left:4px solid #f4d638;color:#193c2c;font-size:20px;line-height:28px;font-weight:bold;">${escape(subtitle)}</p>` : '';
+    text.push(`\n${article.imported ? 'AUS DEM STADIONHEFT · ' + selection.title + '\n\n' : ''}${article.title}\n${subtitle ? subtitle + '\n' : ''}${article.author ? article.author + '\n' : ''}\n${plain || ''}${truncated ? '\n\nWeiterlesen: ' + url : ''}`);
+    const portraits = renderPortraits(article.people);
+    const photos = renderPhotos(article,id,url);
     const button = truncated ? `<p data-newsletter-read-more style="margin:0 0 20px;font-size:16px;line-height:26px;"><a href="${escape(url)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 20px;background-color:#17613a;color:#ffffff;font-weight:bold;text-decoration:none;border-radius:4px;">Weiterlesen →</a></p>` : '';
     const copy = `<div data-newsletter-text>${body}${button}</div>${photos}`;
     const articleLayout = portraits ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;table-layout:fixed;"><tr><td class="newsletter-portrait-column" width="112" valign="top" style="width:112px;vertical-align:top;">${portraits}</td><td class="newsletter-portrait-gap" width="20" style="width:20px;font-size:0;">&nbsp;</td><td class="newsletter-copy-column" data-newsletter-copy valign="top" style="vertical-align:top;">${copy}</td></tr></table>` : `<div data-newsletter-copy>${copy}</div>`;
     const source = article.imported ? `<p style="margin:0 0 12px;color:#17613a;font-size:12px;line-height:18px;font-weight:bold;">AUS DEM STADIONHEFT · ${escape(selection.title)}</p>` : '';
-    rows.push(`<tr><td class="section" id="artikel-${escape(id)}" ${article.imported ? `data-newsletter-excerpt="${escape(id)}"` : 'data-newsletter-article'} style="padding:36px 40px;background-color:${index % 2 ? '#edf0e9' : '#ffffff'};">${source}${state}<h2 style="margin:0 0 18px;color:#17613a;font-size:28px;line-height:34px;">${escape(article.title)}</h2>${article.author ? `<p style="font-size:13px;">${escape(article.author)}</p>` : ''}${articleLayout}</td></tr>`);
-    text.push(`\n${article.imported ? 'AUS DEM STADIONHEFT · ' + selection.title + '\n\n' : ''}${article.title}\n${article.author ? article.author + '\n' : ''}\n${excerpt || ''}${truncated ? '\n\nWeiterlesen: ' + url : ''}`);
+    rows.push(`<tr><td class="section" id="artikel-${escape(id)}" ${article.imported ? `data-newsletter-excerpt="${escape(id)}"` : 'data-newsletter-article'} style="padding:36px 40px;background-color:${index % 2 ? '#edf0e9' : '#ffffff'};">${source}${state}<h2 style="margin:0 0 ${subtitle ? 10 : 18}px;color:#17613a;font-size:28px;line-height:34px;">${escape(article.title)}</h2>${subheading}${article.author ? `<p style="font-size:13px;">${escape(article.author)}</p>` : ''}${articleLayout}</td></tr>`);
     remember(article.layoutKey,articleRowStart,articleTextStart);
     if (index === announcementsAfter) renderAnnouncements();
     if (!newsletterSponsorsFollowArticle(snapshot,article)) continue;
@@ -417,6 +520,13 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   if (coverMarkup || magazineLinks.length) text.push('\nNORDSTERN NEWS · UNSERE STADIONHEFTE\n\nMannschaften, Menschen und Geschichten aus dem Vereinsleben: Hier geht es zu unseren digitalen Stadionheften.\n\n' + magazineLinks.map(link => `${link.title}: ${link.url}`).join('\n'));
   if (coverMarkup) text.push('Cover des aktuellen Stadionhefts: ' + stadiumCover.photo_url + '\nStadionheft öffnen: ' + coverUrl);
   remember('block:stadium',stadiumRowStart,stadiumTextStart);
+  for (const block of snapshot.newsletter_settings?.banners || []) {
+    const banner = renderNewsletterBanner(block,escape,{assetOrigin:stadiumOrigin});
+    const rowStart=rows.length,textStart=text.length;
+    rows.push(`<tr><td class="section" style="padding:18px 40px;background-color:#ffffff;">${banner.html}</td></tr>`);
+    text.push(...banner.text);
+    remember('banner:'+block.id,rowStart,textStart);
+  }
   const unsubscribeUrl = preview ? unsubscribePreviewUrl : NEWSLETTER_UNSUBSCRIBE_LINK;
   const footerText='\nBSV Nordstern e.V. Radolfzell\nSchlesierstraße 43 · 78315 Radolfzell\ninfo@bsvnordstern.de\nImpressum https://bsvnordstern.de/impressum\nDatenschutz https://bsvnordstern.de/datenschutz\nNewsletter abmelden: ' + unsubscribeUrl;
   text.push(footerText);
@@ -460,15 +570,15 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
     followingHtml:metadata+(values.BRAND ? values.HEADLINE : '')+values.INTRO+values.THEME_CAPTION,
   });
   const emailHtml=html.replace(headerPattern,()=>`<!--newsletter-header:start-->${header}<!--newsletter-header:end-->`);
-  // Calendar type colors and photo contrast stay fixed across issue palettes.
-  const eventPattern = /<!--newsletter-event:start-->[\s\S]*?<!--newsletter-event:end-->/g;
-  const eventTiles = [...generated.matchAll(eventPattern)].map(match => match[0]);
-  let eventIndex = 0;
+  // Calendar tiles and user-selected banner colors are independent of the shell palette.
+  const fixedPattern = /<!--newsletter-(event|banner):start-->[\s\S]*?<!--newsletter-\1:end-->/g;
+  const fixedTiles = [...generated.matchAll(fixedPattern)].map(match => match[0]);
+  let tileIndex = 0;
   const readableHtml=neutral?emailHtml.replace(/style="([^"]*)"/g,(attribute,style)=>{
     if(!new RegExp('background(?:-color)?:'+colors.accent+'(?:;|$)','i').test(style))return attribute;
     return 'style="'+style.replace(new RegExp('(?<!-)color:'+colors.ink+';','gi'),'color:'+suiteBrandTextOn(colors.accent,colors.ink)+';')+'"';
   }):emailHtml;
-  const finalHtml = readableHtml.replace(eventPattern,() => eventTiles[eventIndex++]);
+  const finalHtml = readableHtml.replace(fixedPattern,() => fixedTiles[tileIndex++]);
   return { html:finalHtml, text: text.join('\n\n'), subject: title, preheader };
 }
 

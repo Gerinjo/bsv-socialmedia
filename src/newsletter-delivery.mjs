@@ -1,4 +1,6 @@
-export const NEWSLETTER_TEST_RECIPIENT = 'jerome.ernsberger@gmail.com';
+export function newsletterRecipientList(delivery) {
+ return [delivery.recipient,...(delivery.additional_recipients || [])];
+}
 export const NEWSLETTER_DELIVERY_LABELS = {
  scheduled:'Freigegeben · Versand geplant', processing:'Wird an Resend übergeben',
  retry:'Übergabe wird erneut versucht', sent:'An Resend übergeben',

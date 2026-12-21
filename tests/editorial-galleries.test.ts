@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { prepareEditorialGalleries,withEditorialGalleries,withNewsletterGalleryImages } from '../supabase/functions/_shared/editorial-galleries.ts';
+import {saveBannerUploads} from '../supabase/functions/_shared/editorial-galleries.ts';
+import { prepareEditorialGalleries,withEditorialGalleries,withNewsletterGalleryImages,publishedNewsletterImage } from '../supabase/functions/_shared/editorial-galleries.ts';
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG1kAAAAASUVORK5CYII=';
 Deno.test('galleries freeze private images, reuse only own references, strip paths from public response and clean partial uploads',async()=>{
  const uploaded:string[]=[],removed:string[]=[];
@@ -19,6 +20,29 @@ Deno.test('galleries freeze private images, reuse only own references, strip pat
  await assert.rejects(prepareEditorialGalleries(db,'issue',{kind:'board'},input),/freie Beiträge/);
  await assert.rejects(prepareEditorialGalleries(db,'issue',{kind:'free'},[{...input[0],images:[input[0].images[0],{id:'bad',alt:'',dataUrl:'data:image/png;base64,aGVsbG8='}]}]),/gültiges Format/);
  assert.equal(uploaded.length,2);assert.deepEqual(removed,[uploaded[1]]);
+});
+
+Deno.test('banner uploads remain private until publication, preserve pinned links and roll back on stale writes',async()=>{
+  const uploaded:string[]=[],removed:string[]=[];
+  const db={storage:{from(bucket:string){assert.equal(bucket,'editorial-galleries');return {
+    upload:async(path:string)=>{uploaded.push(path);return {error:null};},
+    remove:async(paths:string[])=>{removed.push(...paths);return {error:null};},
+    createSignedUrl:async()=>({data:{signedUrl:'https://example.org/preview'},error:null}),
+  };}}};
+  const settings={banners:[{id:'block',items:[{id:'item',mode:'upload',dataUrl:png}]}]};
+  await assert.rejects(saveBannerUploads(db,'issue',structuredClone(settings),async()=>{throw new Error('conflict');}),/conflict/);
+  assert.deepEqual(removed,uploaded);
+  await saveBannerUploads(db,'issue',settings,async()=>true);
+  assert.equal(uploaded.length,2);
+  assert.doesNotMatch(JSON.stringify(settings),/dataUrl/);
+  const snapshot={id:'issue',version:9,kind:'newsletter',articles:[],newsletter_settings:settings};
+  const preview=await withEditorialGalleries(db,snapshot);
+  const exported=withNewsletterGalleryImages(db,snapshot);
+  assert.equal(preview.newsletter_settings.banners[0].items[0].photo_url,'https://example.org/preview');
+  assert.equal(exported.newsletter_settings.banners[0].items[0].photo_url,'https://suite.bsvnordstern.de/newsletter/issue/bild/block/banner-item?version=9');
+  assert.doesNotMatch(JSON.stringify([preview,exported]),/photo_path/);
+  assert.equal(await publishedNewsletterImage(db,snapshot,'block','banner-item'),'https://example.org/preview');
+  assert.equal(await publishedNewsletterImage(db,snapshot,'other','banner-item'),null);
 });
 
 Deno.test('central team images keep immutable public links in both magazine and newsletter galleries',async()=>{
@@ -44,4 +68,29 @@ Deno.test('central team images keep immutable public links in both magazine and 
  current=null;
  await assert.rejects(()=>prepareEditorialGalleries(db,'issue',{kind:'free'},input),/kein Bild mehr/);
  await assert.rejects(()=>prepareEditorialGalleries(db,'issue',{kind:'free'},[{...input[0],images:[{id:'image',alt:'',team_photo_path:oldPath}]}]),/gehört nicht/);
+});
+
+Deno.test('newsletter uploads retain their group and cover in delivery without disclosing expiring links or storage paths',async()=>{
+ const paths:string[]=[];
+ const db={storage:{from(bucket:string){assert.equal(bucket,'editorial-galleries');return {
+  createSignedUrl:async(path:string)=>{paths.push(path);return {data:{signedUrl:'https://example.org/sign/'+path+'?token=private'}};},
+ };}}};
+ const galleries=[{id:'group',title:'Vereinsleben',cover_id:'second',images:[
+  {id:'first',alt:'Eins',photo_path:'private/first.jpg'},
+  {id:'second',alt:'Zwei',photo_path:'private/second.jpg'},
+ ]}];
+ const snapshot={kind:'newsletter',id:'issue',version:7,articles:[{id:'a',galleries}],newsletter_selection:{articles:[{id:'b',galleries}]}};
+ const mail=withNewsletterGalleryImages(db,snapshot);
+ assert.equal(mail.articles[0].galleries[0].cover_id,'second');
+ assert.equal(mail.articles[0].galleries[0].images[1].photo_url,'https://suite.bsvnordstern.de/newsletter/issue/bild/a/second?version=7');
+ assert.equal(mail.newsletter_selection.articles[0].galleries[0].images[1].photo_url,'https://suite.bsvnordstern.de/newsletter/issue/bild/b/second?version=7');
+ assert.doesNotMatch(JSON.stringify(mail),/photo_path|private|token=/);
+ assert.equal(await publishedNewsletterImage(db,snapshot,'other','second'),null);
+ assert.equal(await publishedNewsletterImage(db,snapshot,'a','private/second.jpg'),null);
+ assert.deepEqual(paths,[]);
+ assert.equal(await publishedNewsletterImage(db,snapshot,'b','second'),'https://example.org/sign/private/second.jpg?token=private');
+ assert.deepEqual(paths,['private/second.jpg']);
+ const reader=await withEditorialGalleries(db,snapshot);
+ assert.equal(reader.newsletter_selection.articles[0].galleries[0].images[1].id,'second');
+ assert.doesNotMatch(JSON.stringify(reader),/photo_path/);
 });

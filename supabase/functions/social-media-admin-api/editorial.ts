@@ -1,8 +1,12 @@
-import {resolveClubEvent,refreshClubEventArticles,hasClubEventReference} from '../_shared/club-events.mjs';
+import { editorialFormat } from '../../../src/editorial-format.mjs';
+import {loadSuiteCalendar,resolveClubEvent,refreshClubEventArticles,hasClubEventReference} from '../_shared/club-events.mjs';
 import {handleNewsletterDelivery} from './newsletter-delivery.ts';
 import {loadNewsletterStadiumCover,loadNewsletterStadiumArchive} from '../_shared/newsletter-stadium.ts';
 import { prepareEditorialTeamPhoto, resolveEditorialTeamPhoto, loadEditorialTeamPhotos } from '../_shared/editorial-team-photo.ts';
-import { prepareEditorialGalleries, withArticleGalleries, withNewsletterGalleryImages } from '../_shared/editorial-galleries.ts';
+import { prepareEditorialGalleries, saveBannerUploads, withArticleGalleries, withBannerPreviews, withNewsletterGalleryImages } from '../_shared/editorial-galleries.ts';
+import {newsletterBannerSettings} from '../../../src/newsletter-banners.mjs';
+import {NEWSLETTER_EDITORS} from '../../../src/newsletter-recipients.mjs';
+import {newsletterSubscribers} from '../_shared/newsletter-subscribers.ts';
 import { loadEditorialPeople, prepareEditorialPeople, publicEditorialPeople, withEditorialPeople } from '../_shared/editorial-people.ts';
 import {
   handleEditorialPublication,
@@ -15,11 +19,11 @@ import {
   editorialSeeds,
   editorialTeamProfile,
   normalizeEditorialIssue,
-  rewriteEditorialText,
+  rewriteEditorialArticle,
 } from "../../../src/editorial.mjs";
 import { editorialSportsSnapshot } from "../../../src/editorial-sports.mjs";
-import { normalizeNewsletterSettings, newsletterSource, newsletterSelection, newsletterArticles, normalizeNewsletterArticleOrder, normalizeNewsletterLayoutOrder, newsletterLayout, newsletterLayoutVisibility } from '../../../src/newsletter.mjs';
-import { normalizeEditorialCoverSettings } from '../../../src/editorial-publication.mjs';
+import { newsletterCalendarSnapshot, newsletterForecastEnd, normalizeNewsletterSettings, newsletterSource, newsletterSelection, newsletterArticles, normalizeNewsletterArticleOrder, normalizeNewsletterLayoutOrder, newsletterLayout, newsletterLayoutVisibility } from '../../../src/newsletter.mjs';
+import { editorialSubtitle, normalizeEditorialCoverSettings } from '../../../src/editorial-publication.mjs';
 import { saveStadiumLayoutSettings } from '../../../src/stadium-layout.mjs';
 
 const fail = (message: string) => {
@@ -66,6 +70,10 @@ async function loadNewsletterSource(db: any, sourceIssueId: unknown, sourceVersi
 
 export async function handleEditorial(db: any, userId: string, body: any, {loadStadiumCover=(stadiumIssue='')=>loadNewsletterStadiumCover(db,stadiumIssue),loadStadiumArchive=()=>loadNewsletterStadiumArchive(db),allowedKinds=['stadium','newsletter']}={}) {
   const action = body.action;
+  if (action === 'editorial_newsletter_subscribers') {
+    if (!allowedKinds.includes('newsletter')) fail('Keine Berechtigung für Newsletter.');
+    return await newsletterSubscribers();
+  }
   if (action === 'editorial_newsletter_stadium_archive') return {covers:await loadStadiumArchive()};
   if (action === 'editorial_newsletter_stadium_cover') return {cover:await loadStadiumCover(body.stadiumIssue ?? '')};
   if(['editorial_approve_newsletter','editorial_cancel_newsletter','editorial_send_newsletter_now'].includes(action))return handleNewsletterDelivery(db,userId,body,{loadStadiumCover});
@@ -100,7 +108,7 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
       row(
         db
           .from("editorial_issues")
-          .select("*,newsletter_delivery:editorial_newsletter_deliveries(id,issue_version,status,scheduled_at,recipient,approved_at,sent_at,provider_id,last_error,send_mode),newsletter_log:editorial_newsletter_delivery_events(id,delivery_id,issue_version,status,send_mode,recipient,attempts,provider_id,detail,created_at)")
+          .select("*,newsletter_delivery:editorial_newsletter_deliveries(id,audience,subscriber_count,issue_version,status,scheduled_at,recipient,additional_recipients,approved_at,sent_at,provider_id,last_error,send_mode),newsletter_log:editorial_newsletter_delivery_events(id,audience,subscriber_count,delivery_id,issue_version,status,send_mode,recipient,additional_recipients,attempts,provider_id,detail,created_at)")
           .in("kind",allowedKinds).order("publishes_on", { ascending: false }),
       ),
       row(
@@ -121,6 +129,7 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     ]);
     return {
       people:await publicEditorialPeople(db,people),
+      ...(allowedKinds.includes('newsletter') ? {newsletterEditors:NEWSLETTER_EDITORS} : {}),
       issues: await Promise.all(
         issues.map((issue: any) => withEditorialCover(db, issue)),
       ),
@@ -186,6 +195,10 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
       const issue=await row(db.from('editorial_issues').select('*').eq('id',body.issueId).single());
       if(!issue.published_at){const refreshed=await refreshClubEventArticles(db,articles,userId);articles=refreshed.articles;if(refreshed.changed)updatedIssue=await row(db.from('editorial_issues').select('*').eq('id',body.issueId).single());}
     }
+    if (body.includeBannerImages === true) {
+      const issue = updatedIssue || await row(db.from('editorial_issues').select('*').eq('id',body.issueId).single());
+      updatedIssue=await withBannerPreviews(db,issue);
+    }
     return {articles:await Promise.all(articles.map((article: any)=>withArticleGalleries(db,article))),...(updatedIssue?{issue:updatedIssue}:{})};
   }
   if (action === 'editorial_newsletter_source') {
@@ -198,7 +211,7 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     let selection = null;
     if (body.sourceIssueId != null) {
       if (!Number.isInteger(body.sourceVersion) || body.sourceVersion < 1) fail('Bitte das Heft erneut laden.');
-      selection = newsletterSelection(await loadNewsletterSource(db, body.sourceIssueId, body.sourceVersion), body.articleIds);
+      selection = newsletterSelection(await loadNewsletterSource(db, body.sourceIssueId, body.sourceVersion), body.articleIds, body.subtitles);
     } else if (!Array.isArray(body.articleIds) || body.articleIds.length) fail('Bitte die Artikelauswahl prüfen.');
     const saved = await row(db.from('editorial_issues').update({newsletter_selection:selection})
       .eq('id', issue.id).eq('version', body.version).select().maybeSingle());
@@ -215,6 +228,18 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
       .eq('id', issue.id).eq('kind','stadium').eq('version', body.version).select().maybeSingle());
     if (!saved) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
     return {issue:saved};
+  }
+  if (action === 'editorial_save_newsletter_banners') {
+    const issue=await row(db.from('editorial_issues').select('*').eq('id',body.issueId).single());
+    if(issue.kind!=='newsletter') fail('Banner sind nur für Newsletter verfügbar.');
+    if(!Number.isInteger(body.version) || issue.version!==body.version) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
+    const settings=newsletterBannerSettings(issue,body.banners);
+    return await saveBannerUploads(db,issue.id,settings,async()=>{
+      const saved=await row(db.from('editorial_issues').update({newsletter_settings:settings})
+        .eq('id',issue.id).eq('kind','newsletter').eq('version',body.version).select().maybeSingle());
+      if(!saved) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
+      return {issue:saved};
+    });
   }
   if (action === 'editorial_save_newsletter_layout') {
     const changeVisibility = body.visibility !== undefined;
@@ -244,10 +269,13 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     const issue = await row(db.from('editorial_issues').select('*').eq('id', body.issueId).single());
     if (issue.kind !== 'newsletter') fail('Diese Angaben sind nur für Newsletter verfügbar.');
     if (issue.version !== body.version) fail('Die Ausgabe wurde geändert. Bitte neu laden.');
+    if (settings.eventForecastEnabled && issue.publishes_on) newsletterForecastEnd(issue.publishes_on,settings.eventForecastWeeks);
+    if (settings.selectedEventIds.length) newsletterCalendarSnapshot({...issue,newsletter_settings:settings},await loadSuiteCalendar(db));
     // General appearance settings must not reset the independently saved layout.
     settings.articleOrder = normalizeNewsletterArticleOrder(issue.newsletter_settings?.articleOrder ?? []);
     settings.layoutOrder = normalizeNewsletterLayoutOrder(issue.newsletter_settings?.layoutOrder ?? []);
     settings.layoutHidden = normalizeNewsletterLayoutOrder(issue.newsletter_settings?.layoutHidden ?? []);
+    if (issue.newsletter_settings?.banners) Object.assign(settings,{banners:issue.newsletter_settings.banners});
     if (settings.stadiumIssue && settings.stadiumIssue !== issue.newsletter_settings?.stadiumIssue) await loadStadiumCover(settings.stadiumIssue);
     const saved = await row(db.from('editorial_issues')
       .update({newsletter_settings: settings}).eq('id', issue.id).eq('version', body.version).select().maybeSingle());
@@ -326,6 +354,10 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     if (status === "ready" && !content.trim())
       fail("Ein leerer Beitrag kann nicht als fertig markiert werden.");
     const articleTitle = title(body.title);
+    const subtitle = editorialSubtitle(body.subtitle === undefined ? current?.subtitle : body.subtitle);
+    const bodyFormat = editorialFormat(content, body.body_format === undefined && current?.body === content
+      ? current.body_format : body.body_format);
+    if (current?.kind === 'sports' && bodyFormat.length) fail('Sporttabellen verwenden ihre eigene Formatierung.');
     const preparedPeople = body.person_ids !== undefined
       ? await prepareEditorialPeople(db, issue.id, current || { kind: 'free' }, body.person_ids) : null;
     let preparedGalleries;
@@ -338,6 +370,8 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     const metadataChanged =
       !current ||
       articleTitle !== current.title ||
+      subtitle !== (current.subtitle || '') ||
+      JSON.stringify(bodyFormat) !== JSON.stringify(current.body_format || []) ||
       JSON.stringify(galleryGroups) !== JSON.stringify(current.gallery_groups || []) ||
       selectedAuthor !== current.author ||
       JSON.stringify(peopleSnapshot) !== JSON.stringify(current.people_snapshot || []) ||
@@ -358,7 +392,9 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
       Boolean(content.trim());
     const payload = {
       title: articleTitle,
+      subtitle,
       body: content,
+      body_format: bodyFormat,
       original_body: contentChanged ? content : current.original_body,
       department_id: body.department_id || null,
       author: selectedAuthor,
@@ -396,17 +432,17 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
     let warning = "";
     if (needsRewrite) {
       try {
-        const revised = await rewriteEditorialText({
+        const revised = await rewriteEditorialArticle({
           text: content,
           title: article.title,
           kind: issue.kind,
           apiKey: Deno.env.get("GROQ_API_KEY"),
           model: Deno.env.get("EDITORIAL_GROQ_MODEL"),
-        });
+        }, bodyFormat);
         const updated = await row(
           db
             .from("editorial_articles")
-            .update({ body: revised, status: "review", updated_by: userId })
+            .update({ ...revised, status: "review", updated_by: userId })
             .eq("id", article.id)
             .eq("version", article.version)
             .select()

@@ -1,6 +1,13 @@
 import {stadiumBlockHidden, stadiumVisibleArticles} from './stadium-layout.mjs';
 import {newsletterVisibleArticles, newsletterVisibleSnapshot} from './newsletter-visibility.mjs';
 
+export function editorialSubtitle(value = '') {
+  if (typeof value !== 'string' || value.length > 240 || /[\u0000-\u001f\u007f]/.test(value)) {
+    throw new Error('Bitte einen einzeiligen Untertitel mit höchstens 240 Zeichen eingeben.');
+  }
+  return value.trim();
+}
+
 export function editorialCoverDefaults(issue, articles = []) {
   const visible = articles.filter(article => article.kind !== 'sports' && article.status !== 'waived' && article.body?.trim() && (article.kind !== 'coach' || article.status === 'ready'));
   const events = visible.filter(article => article.kind === 'event');
@@ -127,10 +134,12 @@ export function editorialPublicSnapshot(issue, articles, teams = []) {
     advertising: stadium && stadiumBlockHidden(issue, 'sponsors') ? null : issue.advertising || null,
     coverMatches: editorialCoverMatches(issue, sourceArticles, teams).filter(match => !stadium || !match.articleId || visibleIds.has(match.articleId)),
     articles: visible.map(
-      ({ id, title, body, author, kind, status, event_snapshot, automatic_sports, people_snapshot, gallery_groups, team_id, department_group, source_snapshot }) => ({
+      ({ id, title, subtitle, body, body_format, author, kind, status, event_snapshot, automatic_sports, people_snapshot, gallery_groups, team_id, department_group, source_snapshot }) => ({
         id,
         title,
+        subtitle: subtitle || '',
         body,
+        ...(body_format?.length ? {body_format} : {}),
         author,
         kind,
         status,

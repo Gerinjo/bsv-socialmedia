@@ -1,3 +1,4 @@
+import { editorialBlocks } from './editorial-format.mjs';
 import {suiteBrandColors,suiteBrandRibbon,suiteBrandPalette,suiteBrandTextOn} from './suite-brand.mjs';
 import { stadiumReaderAssets } from "./stadium-reader-assets.mjs";
 import {stadiumArticleKey, stadiumBlockHidden, stadiumCompactSport, stadiumLayoutEntries, stadiumLayoutSettings, stadiumVisibleArticles} from './stadium-layout.mjs';
@@ -52,6 +53,7 @@ export function renderEditorialMagazine(snapshot, preview = true) {
           .join(" · ")
       : labels[article.kind] || "Vereinsleben",
     title: article.title,
+    subtitle: article.subtitle || "",
     lead: article.event
       ? [article.event.date, article.event.time, article.event.location]
           .filter(Boolean)
@@ -62,7 +64,9 @@ export function renderEditorialMagazine(snapshot, preview = true) {
     compactSports: stadiumCompactSport(article),
     approved: article.status === "ready",
     hasContent: Boolean(article.body?.trim()),
-    blocks: article.kind === 'sports' ? [{ type: 'sports-overview', wide: true, text: String(article.body || 'Noch keine Sportdaten abgerufen.'), compact: stadiumCompactSport(article) }] : String(article.body || "Noch kein Beitrag eingegeben.")
+    blocks: article.kind === 'sports' ? [{ type: 'sports-overview', wide: true, text: String(article.body || 'Noch keine Sportdaten abgerufen.'), compact: stadiumCompactSport(article) }] :
+      article.body_format?.length && article.body?.trim() ? editorialBlocks(article.body,article.body_format) :
+      String(article.body || "Noch kein Beitrag eingegeben.")
       .split(/\n\s*\n/)
       .map((text) => ({ type: "paragraph", text })),
   }));
@@ -85,10 +89,10 @@ export function renderEditorialMagazine(snapshot, preview = true) {
       const blocks = articles[index].blocks;
       // Keep the opening galleries inside the contribution, with the rest at
       // its end. A single long paragraph is split at a sentence/word boundary.
-      if (blocks.length === 1 && blocks[0].type === 'paragraph') {
+      if (blocks.length === 1 && blocks[0].type === 'paragraph' && !blocks[0].list) {
         const text = blocks[0].text, middle = Math.floor(text.length / 2);
         const boundary = text.indexOf(' ', middle);
-        if (boundary > 0) blocks.splice(0,1,{type:'paragraph',text:text.slice(0,boundary)},{type:'paragraph',text:text.slice(boundary)});
+        if (boundary > 0) blocks.splice(0,1,{...blocks[0],text:text.slice(0,boundary)},{...blocks[0],offset:boundary,text:text.slice(boundary)});
       }
       blocks.splice(Math.max(1,Math.ceil(blocks.length / 2)),0,galleryRow(galleries.slice(0,3)));
       blocks.push(galleryRow(galleries.slice(3)));
@@ -115,7 +119,7 @@ export function renderEditorialMagazine(snapshot, preview = true) {
     return { id: pair.find(Boolean).id, articleIds: pair.filter(Boolean).map(article => article.id), keepTogether: true,
       category: 'Aktive · Trainerteam', title: `Grußworte · ${group === 'herren' ? 'Herren' : 'Frauen'}`, lead: '',
       approved: pair.filter(Boolean).every(article => article.approved),
-      blocks: [{type:'coach-grid',wide:true,teams:pair.flatMap((article,index)=>article ? [{title:`${index+1}. Mannschaft`,websiteUrl:article.websiteUrl,author:article.author || '',blocks:article.blocks}] : [])}] };
+      blocks: [{type:'coach-grid',wide:true,teams:pair.flatMap((article,index)=>article ? [{title:`${index+1}. Mannschaft`,websiteUrl:article.websiteUrl,subtitle:article.subtitle,author:article.author || '',blocks:article.blocks}] : [])}] };
   }).filter(Boolean);
   const groupedIds = new Set([...activeGroups, ...coachGroups].flatMap(group => group.articleIds));
   let editorialPages = [];

@@ -1,7 +1,7 @@
 import {withEditorialContacts} from '../_shared/editorial-contacts.ts';
 import {loadNewsletterStadiumCover} from '../_shared/newsletter-stadium.ts';
 import { withEditorialTeamPhotos } from '../_shared/editorial-team-photo.ts';
-import { withEditorialGalleries } from '../_shared/editorial-galleries.ts';
+import { publishedNewsletterImage, withEditorialGalleries } from '../_shared/editorial-galleries.ts';
 import { withEditorialPeople } from '../_shared/editorial-people.ts';
 import { withSupabase } from "npm:@supabase/server@1.4.1";
 import { withEditorialAdvertising } from '../_shared/editorial-advertising.ts';
@@ -19,12 +19,16 @@ const handler = withSupabase(
         { error: "method_not_allowed" },
         { status: 405, headers },
       );
-    const id = new URL(request.url).searchParams.get("id") || "";
+    const params = new URL(request.url).searchParams;
+    const id = params.get("id") || "";
     if (!/^[0-9a-f-]{36}$/i.test(id))
       return Response.json({ error: "not_found" }, { status: 404, headers });
-    const kind = new URL(request.url).searchParams.get('kind') || 'stadium';
+    const kind = params.get('kind') || 'stadium';
     if (!['stadium','newsletter'].includes(kind)) return Response.json({error:'not_found'},{status:404,headers});
-    const version = new URL(request.url).searchParams.get('version');
+    const version = params.get('version');
+    if (params.has('image') && (kind !== 'newsletter' || !version || !params.get('article'))) {
+      return Response.json({error:'not_found'},{status:404,headers});
+    }
     if (version !== null && (!/^[1-9][0-9]{0,9}$/.test(version) || Number(version) > 2147483647)) return Response.json({error:'not_found'},{status:404,headers});
     let query = context.supabaseAdmin
       .from("editorial_publications")
@@ -46,6 +50,14 @@ const handler = withSupabase(
       snapshot: { cover_path: string; [key: string]: unknown };
     };
     const { cover_path, ...snapshot } = kind === 'newsletter' ? newsletterVisibleSnapshot(publication.snapshot) : publication.snapshot;
+    if (params.has('image')) {
+      try {
+        const url = await publishedNewsletterImage(context.supabaseAdmin,snapshot,params.get('article') || '',params.get('image') || '');
+        return url ? Response.json({url},{headers}) : Response.json({error:'not_found'},{status:404,headers});
+      } catch {
+        return Response.json({error:'image_unavailable'},{status:503,headers});
+      }
+    }
     let coverUrl = null;
     if (cover_path) {
       const {data:cover,error:coverError} = await context.supabaseAdmin.storage.from('editorial-covers').createSignedUrl(cover_path,3600);

@@ -1,4 +1,5 @@
 import { newsletterDefaults } from '../src/newsletter.mjs';
+import {NEWSLETTER_EDITORS} from '../src/newsletter-recipients.mjs';
 import assert from "node:assert/strict";
 import { handleEditorial } from "../supabase/functions/social-media-admin-api/editorial.ts";
 import { prepareEditorialPeople, withEditorialPeople } from '../supabase/functions/_shared/editorial-people.ts';
@@ -66,6 +67,30 @@ const request = {
   body: "Neu",
   status: "draft",
 };
+Deno.test('newsletter banner save retains layout, checks versions, and never accepts a foreign upload path',async()=>{
+  const banner={id:crypto.randomUUID(),title:'Vereinsfest',mode:'upload',button:'Mitmachen',url:'/verein/termine/',
+    foreground:'#ffffff',background:'#123456',alt:'Foto',ai:true,photo_path:'own/image.jpg'};
+  const group={id:crypto.randomUUID(),items:[banner]};
+  const issue={id:'newsletter',title:'Verein',kind:'newsletter',version:4,newsletter_settings:{banners:[group],layoutOrder:['banner:'+group.id,'own:lead'],maxWords:121}};
+  const payload={action:'editorial_save_newsletter_banners',issueId:issue.id,version:4,
+    banners:[{...group,items:[{...banner,photo_path:'other/image.jpg',photo_url:'https://example.org/foreign.jpg'}]}]};
+  const ok=database([issue,{...issue,version:5}]);
+  await handleEditorial(ok.db,'actor',payload);
+  const settings=ok.calls[1].update.newsletter_settings;
+  assert.deepEqual(ok.calls[1].filters,[['id','newsletter'],['kind','newsletter'],['version',4]]);
+  assert.equal(settings.maxWords,121);
+  assert.equal(settings.banners[0].items[0].photo_path,'own/image.jpg');
+  assert.equal(settings.banners[0].items[0].photo_url,undefined);
+  assert.equal(settings.banners[0].items[0].ai,true);
+  assert.equal(settings.banners[0].items[0].url,'https://bsvnordstern.de/verein/termine/');
+  await assert.rejects(handleEditorial(database([issue]).db,'actor',{...payload,version:3}),/geändert/);
+  await assert.rejects(handleEditorial(database([{...issue,kind:'stadium'}]).db,'actor',payload),/Newsletter/);
+  await assert.rejects(handleEditorial(database([{...issue,newsletter_settings:{}}]).db,'actor',payload),/hochladen/);
+  const header=database([issue,{...issue,version:5}]);
+  await handleEditorial(header.db,'actor',{action:'editorial_save_newsletter_settings',issueId:issue.id,version:4,settings:{...newsletterDefaults(issue),banners:[]}});
+  assert.deepEqual(header.calls[1].update.newsletter_settings.banners,[group]);
+});
+
 Deno.test('newsletter cover action loads the Suite publication server-side and ignores caller-supplied images',async()=>{
  const cover={photo_url:'https://suite.bsvnordstern.de/covers/20000000-0000-4000-8000-000000000002.jpg',url:'https://suite.bsvnordstern.de/stadionheft/20000000-0000-4000-8000-000000000002?version=3'};
  const {db,calls}=database([]);
@@ -451,6 +476,9 @@ Deno.test('editorial list and issue creation include disabled second adult teams
  const teams=[{id:'second-men',slug:'herren-2',name:'Zweite Herren',active:false},{id:'second-women',slug:'frauen-2',name:'Zweite Frauen',active:false},{id:'young',slug:'u15-junioren',name:'C-Jugend',active:false}];
  const listing=database([[],teams,[],[]]);
  const listed:any=await handleEditorial(listing.db,'actor',{action:'editorial_list'});
+ assert.deepEqual(listed.newsletterEditors,NEWSLETTER_EDITORS);
+ const stadiumOnly:any=await handleEditorial(database([[],teams,[],[]]).db,'actor',{action:'editorial_list'},{allowedKinds:['stadium']});
+ assert.equal(stadiumOnly.newsletterEditors,undefined);
  assert.equal(listed.teams[0].active,true);assert.equal(listed.teams[1].active,true);assert.equal(teams[0].active,false);
  const creation=database([teams,{id:'new'}]);
  await handleEditorial(creation.db,'actor',{action:'editorial_save_issue',kind:'stadium',title:'Neu',starts_on:'2026-09-22',closes_on:'2026-09-23',publishes_on:'2026-09-27'});
@@ -675,14 +703,20 @@ Deno.test('newsletter approval freezes server-rendered mail after versioned prep
  const previous=Deno.env.get('RESEND_API_KEY');Deno.env.set('RESEND_API_KEY','local-test-only');
  try{
   const snapshot={id:'newsletter',version:7,kind:'newsletter',title:'Approved edition',newsletter_settings:{stadiumIssue:'10000000-0000-4000-8000-000000000001'},publishes_on:'2030-07-01',articles:[{id:'article',title:'News',status:'ready',body:'The approved body'}]};
-  const {db,calls}=database([{snapshot,recipient:'jerome.ernsberger@gmail.com',scheduledAt:'2030-07-01T16:00:00Z'},[],{delivery:{status:'scheduled'}}]);
-  const r=await handleEditorial(db,'actor',{action:'editorial_approve_newsletter',issueId:'newsletter',version:7,confirmation:'FREIGABE',to:['bad@example.com'],html:'INJECTED',actor:'spoofed'},{loadStadiumCover:async(slug='')=>{assert.equal(slug,'10000000-0000-4000-8000-000000000001');return {id:slug,slug,version:3,photo_url:'https://suite.bsvnordstern.de/covers/10000000-0000-4000-8000-000000000001.jpg',url:'https://suite.bsvnordstern.de/stadionheft/10000000-0000-4000-8000-000000000001?version=3',title:'Ausgabe 3'};}});
+  const prepared={snapshot,recipient:NEWSLETTER_EDITORS[0],additional_recipients:NEWSLETTER_EDITORS.slice(1),scheduledAt:'2030-07-01T16:00:00Z'};
+  const stale=database([]);
+  await assert.rejects(handleEditorial(stale.db,'actor',{action:'editorial_approve_newsletter',issueId:'newsletter',version:7,confirmation:'FREIGABE',expectedRecipients:NEWSLETTER_EDITORS}),/Abonnenten/);
+  await assert.rejects(handleEditorial(stale.db,'actor',{action:'editorial_approve_newsletter',issueId:'newsletter',version:7,confirmation:'FREIGABE',audience:'subscribers',expectedRecipients:[prepared.recipient]}),/Abonnenten/);
+  assert.equal(stale.calls.length,0);
+  const {db,calls}=database([prepared,[],{delivery:{status:'scheduled'}}]);
+  const r=await handleEditorial(db,'actor',{action:'editorial_approve_newsletter',issueId:'newsletter',version:7,confirmation:'FREIGABE',audience:'subscribers',expectedRecipients:NEWSLETTER_EDITORS,to:['bad@example.com'],html:'INJECTED',actor:'spoofed'},{loadStadiumCover:async(slug='')=>{assert.equal(slug,'10000000-0000-4000-8000-000000000001');return {id:slug,slug,version:3,photo_url:'https://suite.bsvnordstern.de/covers/10000000-0000-4000-8000-000000000001.jpg',url:'https://suite.bsvnordstern.de/stadionheft/10000000-0000-4000-8000-000000000001?version=3',title:'Ausgabe 3'};}});
   assert.equal(r.delivery.status,'scheduled');assert.equal(calls[0].args.actor,'actor');assert.equal(calls[0].args.payload.action,'prepare');
   assert.equal(calls[2].args.payload.action,'approve');assert.equal(calls[2].args.payload.version,7);
+  assert.deepEqual(calls[2].args.payload.expectedAdditionalRecipients,NEWSLETTER_EDITORS.slice(1));
   const mail=calls[2].args.payload.email;
-  assert.match(mail.html,/The approved body/);assert.doesNotMatch(mail.html,/INJECTED|\{\{\{RESEND/);
+  assert.match(mail.html,/The approved body/);assert.doesNotMatch(mail.html,/INJECTED|abmelden\?vorschau=1/);assert.match(mail.html,/\{\{\{RESEND_UNSUBSCRIBE_URL\}\}\}/);
   assert.ok(mail.html.includes('10000000-0000-4000-8000-000000000001.jpg'));
-  assert.match(mail.text,/abmelden\?vorschau=1/);assert.equal(mail.to,undefined);assert.equal(mail.bcc,undefined);
+  assert.match(mail.text,/\{\{\{RESEND_UNSUBSCRIBE_URL\}\}\}/);assert.equal(mail.to,undefined);assert.equal(mail.bcc,undefined);
  }finally{if(previous===undefined)Deno.env.delete('RESEND_API_KEY');else Deno.env.set('RESEND_API_KEY',previous);}
 });
 
@@ -693,11 +727,94 @@ Deno.test('send-now confirmation is required before any work; a scheduled frozen
  assert.equal(denied.calls.length,0);
  const old=Deno.env.get('RESEND_API_KEY');Deno.env.set('RESEND_API_KEY','local-test-only');
  try{
-  const {db,calls}=database([{reuseDelivery:true,recipient:'jerome.ernsberger@gmail.com'}, {delivery:{id:'delivery',status:'scheduled'}}, {delivery:{id:'delivery',status:'sent',provider_id:'test-provider'}}]);
+  const {db,calls}=database([{reuseDelivery:true,recipient:NEWSLETTER_EDITORS[0],additional_recipients:NEWSLETTER_EDITORS.slice(1)}, {delivery:{id:'delivery',status:'scheduled'}}, {delivery:{id:'delivery',status:'sent',provider_id:'test-provider'}}]);
   let handedOff=false;
-  const result=await handleNewsletterDelivery(db,'actor',{action:'editorial_send_newsletter_now',issueId:'newsletter',version:7,confirmation:'VERSENDEN',to:'wrong@example.com'},{deliver:async(actualDb:any,options:any)=>{assert.equal(actualDb,db);assert.equal(options.deliveryId,'delivery');handedOff=true;return {configured:true,sent:1};}});
+  const result=await handleNewsletterDelivery(db,'actor',{action:'editorial_send_newsletter_now',issueId:'newsletter',version:7,confirmation:'VERSENDEN',audience:'subscribers',expectedRecipients:NEWSLETTER_EDITORS,to:'wrong@example.com'},{deliver:async(actualDb:any,options:any)=>{assert.equal(actualDb,db);assert.equal(options.deliveryId,'delivery');handedOff=true;return {configured:true,sent:1};}});
   assert.equal(handedOff,true);assert.equal(result.delivery.status,'sent');
   assert.deepEqual(calls.map(c=>c.args.payload.action),['prepare_now','send_now','status']);
   assert.equal(calls[1].args.payload.email,undefined);assert.equal(calls[1].args.actor,'actor');
  }finally{if(old===undefined)Deno.env.delete('RESEND_API_KEY');else Deno.env.set('RESEND_API_KEY',old);}
+});
+
+Deno.test('overdue FREIGABE returns a cancellable countdown before creating any job and hands off only on completion',async()=>{
+ const {handleNewsletterDelivery}=await import('../supabase/functions/social-media-admin-api/newsletter-delivery.ts');
+ const old=Deno.env.get('RESEND_API_KEY');Deno.env.set('RESEND_API_KEY','local-test-only');
+ try{
+  const args={action:'editorial_approve_newsletter',issueId:'newsletter',version:7,confirmation:'FREIGABE',audience:'subscribers',expectedRecipients:NEWSLETTER_EDITORS};
+  const started={countdownStartedAt:'2026-12-20T12:15:00Z'};
+  const snapshot={id:'newsletter',version:7,kind:'newsletter',title:'Late edition',publishes_on:'2026-12-20',articles:[{id:'a',title:'A',status:'ready',body:'Hello'}]};
+  const prepared={snapshot,recipient:NEWSLETTER_EDITORS[0],additional_recipients:NEWSLETTER_EDITORS.slice(1)};
+  const {db,calls}=database([started,prepared,[],{delivery:{id:'confirmed'}},{delivery:{status:'sent'}}]);
+  const ids:string[]=[];
+  const options={loadStadiumCover:async()=>null,deliver:async(_db:any,options:any)=>{ids.push(options.deliveryId);return {configured:true,sent:1}}};
+  assert.deepEqual(await handleNewsletterDelivery(db,'actor',args,options),started);
+  assert.equal(calls.length,1);assert.deepEqual(ids,[]);
+  await handleNewsletterDelivery(db,'actor',{...args,...started},options);
+  assert.deepEqual(ids,['confirmed']);
+  assert.equal(calls[3].args.payload.countdownStartedAt,started.countdownStartedAt);
+  assert.equal(calls[3].args.payload.action,'approve');
+ }finally{if(old===undefined)Deno.env.delete('RESEND_API_KEY');else Deno.env.set('RESEND_API_KEY',old);}
+});
+
+Deno.test('changing a subtitle preserves the original body but requires a fresh approval',async()=>{
+  const ready={...current,title:'Bericht',subtitle:'Bisher',status:'ready',author:'',department_id:null};
+  const save={...request,body:ready.body,subtitle:'  Neu  ',status:'review'};
+  const {db,calls}=database([issue,ready,{...ready,subtitle:'Neu',status:'review'}]);
+  const result=await handleEditorial(db,'actor',save);
+  assert.equal(result.rewritten,false);
+  assert.equal(calls[2].update.subtitle,'Neu');
+  assert.equal(calls[2].update.original_body,'Original');
+  assert.equal(calls[2].update.status,'review');
+  await assert.rejects(handleEditorial(database([issue,ready]).db,'actor',{...save,status:'ready'}),/freigeben/);
+  for(const subtitle of ['x'.repeat(241),'Mehrere\nZeilen',42]){
+    await assert.rejects(handleEditorial(database([issue,ready]).db,'actor',{...save,subtitle}),/Untertitel/);
+  }
+  const cleared=database([issue,ready,ready]);
+  await handleEditorial(cleared.db,'actor',{...save,subtitle:''});
+  assert.equal(cleared.calls[2].update.subtitle,'');
+});
+
+Deno.test('an imported article accepts a newsletter subtitle without changing its published text',async()=>{
+  const {db,calls}=database([newsletterIssue,sourcePublication,{...newsletterIssue,version:4}]);
+  await handleEditorial(db,'user',{action:'editorial_save_newsletter_selection',issueId:'newsletter',version:3,
+    sourceIssueId:sourcePublication.issue_id,sourceVersion:7,articleIds:['published-article'],subtitles:{'published-article':' Für die Post '}});
+  const saved=calls[2].update.newsletter_selection.articles[0];
+  assert.equal(saved.subtitle,'Für die Post');
+  assert.equal(saved.title,'Öffentlicher Beitrag');
+  assert.ok(!('body' in saved));
+});
+
+Deno.test('article formatting is validated, retained on legacy saves and invalidates approval without a rewrite',async()=>{
+  const ready={...current,title:'Bericht',status:'ready',author:'',department_id:null,body_format:[[0,3,'i']]};
+  const save={...request,body:ready.body,status:'review',body_format:[[0,3,'bu']]};
+  const {db,calls}=database([issue,ready,{...ready,body_format:save.body_format,status:'review'}]);
+  const result=await handleEditorial(db,'actor',save);
+  assert.equal(result.rewritten,false);
+  assert.deepEqual(calls[2].update.body_format,save.body_format);
+  assert.equal(calls[2].update.original_body,'Original');
+  assert.equal(calls[2].update.status,'review');
+  await assert.rejects(handleEditorial(database([issue,ready]).db,'actor',{...save,status:'ready'}),/freigeben/);
+  await assert.rejects(handleEditorial(database([issue,ready]).db,'actor',{...save,body_format:[[0,3,'html']]}),/formatierung/);
+  const legacy=database([issue,ready,ready]);
+  await handleEditorial(legacy.db,'actor',{...save,body_format:undefined});
+  assert.deepEqual(legacy.calls[2].update.body_format,ready.body_format);
+});
+
+Deno.test('newsletter calendar picker includes all published dates and only saves validated references',async()=>{
+  const event={...centralEvent,date:'2020-05-01',end_date:'2020-05-01'};
+  const list=database([[event]]);
+  const response=await handleEditorial(list.db,'actor',{action:'editorial_events',calendarOnly:true});
+  assert.equal(response.events[0].source_id,event.id);
+  assert.equal(response.events[0].event_type,'tournament');
+  assert.equal(response.events[0].description,undefined);
+  assert.ok(list.calls[0].filters.some(([key,value]:any[])=>key==='status'&&value==='published'));
+  const edition={kind:'newsletter',id:'issue',title:'Termine',publishes_on:'2026-11-20',version:4};
+  const settings={...newsletterDefaults(edition),eventForecastEnabled:false,selectedEventIds:[event.id]};
+  const request={action:'editorial_save_newsletter_settings',issueId:edition.id,version:4,settings};
+  const save=database([edition,[event],edition]);
+  await handleEditorial(save.db,'actor',request);
+  assert.deepEqual(save.calls[2].update.newsletter_settings.selectedEventIds,[event.id]);
+  const cancelled=database([edition,[]]);
+  await assert.rejects(handleEditorial(cancelled.db,'actor',request),/nicht mehr veröffentlicht/);
+  assert.ok(cancelled.calls.every(call=>!call.update));
 });

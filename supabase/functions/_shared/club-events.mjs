@@ -4,7 +4,15 @@ const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9
 const conflict=()=>Object.assign(new Error('Der Termin wurde inzwischen geändert oder gelöscht. Bitte neu laden.'),{status:409});
 async function row(query){const {data,error}=await query;if(error)throw new Error('Termine konnten nicht geladen oder gespeichert werden.');return data;}
 export async function publishedClubEvents(db){
-  const events=await row(db.from('club_events').select('id,title,description,location,event_type,calendar_group,date,end_date,all_day,start_time,end_time,team_types,registration_url,registration_required,fee_text,image_alt,public_image_path').eq('status','published').order('date').order('start_time').limit(2000));
+  // The newsletter picker also needs past and distant appointments.
+  const events = [], size = 500;
+  for (let start = 0; ; start += size) {
+    const page = await row(db.from('club_events')
+      .select('id,title,description,location,event_type,calendar_group,date,end_date,all_day,start_time,end_time,team_types,registration_url,registration_required,fee_text,image_alt,public_image_path')
+      .eq('status','published').order('date').order('start_time').order('id').range(start,start+size-1));
+    events.push(...page);
+    if (page.length < size) break;
+  }
   return events.map(({public_image_path,...event})=>({...event,image_url:public_image_path?db.storage.from(publicBucket).getPublicUrl(public_image_path).data.publicUrl:null}));
 }
 export async function loadSuiteCalendar(db){return {sourceUrl:'https://suite.bsvnordstern.de/termine',complete:true,events:(await publishedClubEvents(db)).map(clubEventAnnouncement)};}

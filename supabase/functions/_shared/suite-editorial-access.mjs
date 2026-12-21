@@ -5,7 +5,7 @@ export async function authorizeSuiteEditorial(db,body,hasArea){
  const action=body.action;
  if(action==='editorial_list'||action==='editorial_team_photos'||action==='editorial_events')return kinds;
  if(action==='editorial_cover_defaults'||action==='editorial_save_cover_defaults'){if(!kinds.includes('stadium'))deny();return kinds;}
- if(action==='editorial_newsletter_source'||action==='editorial_newsletter_stadium_archive'||action==='editorial_newsletter_stadium_cover'){if(!kinds.includes('newsletter'))deny();return kinds;}
+ if(action==='editorial_newsletter_source'||action==='editorial_newsletter_stadium_archive'||action==='editorial_newsletter_stadium_cover'||action==='editorial_newsletter_subscribers'){if(!kinds.includes('newsletter'))deny();return kinds;}
  const read=async query=>{const {data,error}=await query;if(error||!data)deny();return data;};
  const checkIssue=async id=>{const issue=await read(db.from('editorial_issues').select('id,kind').eq('id',id).maybeSingle());if(!kinds.includes(issue.kind))deny();};
  if(action==='editorial_save_issue'){

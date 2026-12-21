@@ -1,3 +1,4 @@
+import {newsletterCalendarSnapshot} from '../../../src/newsletter.mjs';
 import {prepareNewsletterSponsors} from '../_shared/newsletter-sponsors.ts';
 import {loadSuiteCalendar,publishedClubEvents,resolveClubEvent,refreshClubEventArticles} from '../_shared/club-events.mjs';
 import {clubEventAnnouncement} from '../../../src/club-events.mjs';
@@ -6,7 +7,7 @@ import { stadiumBlockHidden, stadiumVisibleArticles } from '../../../src/stadium
 import {newsletterLayoutHidden, newsletterVisibleArticles, newsletterVisibleSnapshot} from '../../../src/newsletter-visibility.mjs';
 import {withEditorialContacts} from '../_shared/editorial-contacts.ts';
 import { withEditorialTeamPhotos } from '../_shared/editorial-team-photo.ts';
-import { withEditorialGalleries, withArticleGalleries } from '../_shared/editorial-galleries.ts';
+import { withEditorialGalleries, withArticleGalleries, withNewsletterGalleryImages } from '../_shared/editorial-galleries.ts';
 import { withEditorialPeople, refreshEditorialPeople } from '../_shared/editorial-people.ts';
 import {
   decodeEditorialCover,
@@ -138,6 +139,11 @@ export async function handleEditorialPublication(
     return { removed: true };
   }
   if (body.action === "editorial_events") {
+    if (body.calendarOnly === true) {
+      const calendar = await loadSuiteCalendar(db);
+      return {events:calendar.events.map(({source_id,title,date,end_date,time,location,event_type}:any) =>
+        ({source_id,title,date,end_date,time,location,event_type}))};
+    }
     const stories = await row(
       db
         .from("social_independent_stories")
@@ -234,7 +240,7 @@ export async function handleEditorialPublication(
       // calendar in the same immutable issue snapshot as all other content.
       if (showNewsletterCalendar && body.forExport === true && !issue.newsletter_calendar) throw new Error('Bitte zuerst die aktuelle E-Mail-Vorschau mit den Vereinsterminen öffnen.');
       const newsletter_calendar = body.forExport === true || !showNewsletterCalendar
-        ? issue.newsletter_calendar : await loadSuiteCalendar(db);
+        ? issue.newsletter_calendar : newsletterCalendarSnapshot(issue,await loadSuiteCalendar(db));
       const saved = await row(db.from('editorial_issues').update({brand_settings:brand,newsletter_calendar,advertising:await prepareNewsletterSponsors(db,issue)}).eq('id',issue.id).eq('version',version).select().maybeSingle());
       if (!saved) throw new Error('Die Ausgabe wurde geändert. Bitte erneut öffnen.');
       version = saved.version;
@@ -249,7 +255,9 @@ export async function handleEditorialPublication(
     const permanent = issue.kind === 'newsletter' && body.forExport === true;
     if (permanent && snapshot.articles.some((article: any) => article.status !== 'waived' && (article.status !== 'ready' || !article.body?.trim())))
       throw new Error('Bitte alle Newsletter-Beiträge ausfüllen und freigeben, bevor du die Versanddateien exportierst.');
-    return { snapshot: await withEditorialContacts(db, await withEditorialTeamPhotos(db, await withEditorialGalleries(db, await withEditorialPeople(db, await withEditorialAdvertising(db, await withEditorialCover(db, snapshot)),{permanent})))) };
+    const people = await withEditorialPeople(db, await withEditorialAdvertising(db, await withEditorialCover(db, snapshot)),{permanent});
+    const galleries = permanent ? withNewsletterGalleryImages(db,people) : await withEditorialGalleries(db,people);
+    return { snapshot: await withEditorialContacts(db, await withEditorialTeamPhotos(db,galleries)) };
   }
   if (body.action === "editorial_publish_issue") {
     const issue = await row(
