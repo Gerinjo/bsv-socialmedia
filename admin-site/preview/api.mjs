@@ -1,5 +1,6 @@
 import {editorialFormat} from '/editorial-format.mjs';
 import {newsletterBannerSettings} from '/newsletter-banners.mjs';
+import {SUITE_BRAND_PALETTES} from '/suite-brand.mjs';
 import {clubEventsPreviewApi,previewClubCalendar} from '/preview-club-events.mjs';
 import {newsletterStadiumArchive,selectNewsletterStadiumCover} from '/newsletter-stadium-cover.mjs';
 import {trainerFinancePreviewApi} from '/preview-trainer-finances.mjs';
@@ -248,12 +249,29 @@ function load() {
     state.newsletterNovemberExampleAdded = true;
     upgraded = true;
   }
+  if (!state.newsletterFollowupExampleAdded) {
+    const sentAt=new Date(Date.now()-86400000).toISOString();
+    const title='Nordstern Post · Nachversand (Beispiel)';
+    const issue={id:'demo-followup',title,kind:'newsletter',version:1,previewed_version:1,published_version:1,
+      brand_settings:{color_scheme:SUITE_BRAND_PALETTES.find(p=>p.key==='bsv_white').colors,theme_key:'winter'},
+      starts_on:day(-8),closes_on:day(-2),publishes_on:day(-1),published_at:sentAt,
+      newsletter_delivery:{...previewRecipients,id:crypto.randomUUID(),issue_version:1,subject:title,send_mode:'immediate',
+        status:'sent',sent_at:sentAt,subscriber_count:125,provider_id:'VORSCHAU-ERSTVERSAND'}};
+    const example={...article({title:'Aus dem Vereinsleben',kind:'free',position:0},issue.id),status:'ready',body:'Eine Beispielausgabe für den Nachversand.'};
+    newsletterPreviewEvent(issue,'Lokale Vorschau · keine E-Mail versendet.');
+    issue.newsletter_log[0].created_at=sentAt;
+    state.issues.push(issue);
+    state.articles.push(example);
+    state.publications.push({...editorialPublicSnapshot(issue,[example]),published_at:sentAt,demo:true});
+    state.newsletterFollowupExampleAdded=true;
+    upgraded=true;
+  }
   if (upgraded) localStorage.setItem(storageKey, JSON.stringify(state));
   return state;
 }
 function newsletterPreviewEvent(issue,detail=null){
  const d=issue.newsletter_delivery;if(!d)return;
- (issue.newsletter_log||=[]).push({id:crypto.randomUUID(),delivery_id:d.id,audience:d.audience,issue_version:d.issue_version,status:d.status,send_mode:d.send_mode||'scheduled',recipient:d.recipient,additional_recipients:d.additional_recipients,attempts:d.status==='scheduled'?0:1,provider_id:d.provider_id||null,detail,created_at:new Date().toISOString()});
+ (issue.newsletter_log||=[]).push({id:crypto.randomUUID(),delivery_id:d.id,audience:d.audience,subscriber_count:d.subscriber_count,issue_version:d.issue_version,status:d.status,send_mode:d.send_mode||'scheduled',recipient:d.recipient,additional_recipients:d.additional_recipients,attempts:d.status==='scheduled'?0:1,provider_id:d.provider_id||null,detail,created_at:new Date().toISOString()});
 }
 function touch(state, issueId) {
   const issue = state.issues.find((i) => i.id === issueId);
@@ -343,6 +361,29 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
   const state = load();
   let result;
   switch (body.action) {
+    case 'editorial_newsletter_recipient':
+    case 'editorial_preview_newsletter_followup':
+    case 'editorial_send_newsletter_followup': {
+      const issue=state.issues.find(i=>i.id===body.issueId && i.kind==='newsletter');
+      const delivery=issue?.newsletter_delivery;
+      if (issue?.version!==body.version || delivery?.status!=='sent' || delivery.audience!=='subscribers') throw new Error('Bitte die versendete Ausgabe neu öffnen.');
+      const count=delivery.followups?.length ? 0 : 3;
+      if (body.action==='editorial_newsletter_recipient') {
+        const address=body.address.trim().toLowerCase();
+        return {status:address==='alt@example.org'?'sent':address==='neu@example.org' && !count?'followup':'unknown'};
+      }
+      const token='preview-'+delivery.id;
+      if (body.action==='editorial_preview_newsletter_followup') {
+        return {token,count,headerAdjusted:issue.id==='demo-followup',subject:delivery.subject||issue.title,issueVersion:delivery.issue_version,sentAt:delivery.sent_at};
+      }
+      if (!count || body.count!==count || body.token!==token || body.confirmation!=='NACHSENDEN' || body.audience!=='new_subscribers') {
+        throw new Error('Bitte den Nachversand erneut prüfen und bestätigen.');
+      }
+      const now=new Date().toISOString();
+      delivery.followups=[{id:crypto.randomUUID(),status:'sent',subscriber_count:count,sent_at:now,created_at:now,broadcast_id:'VORSCHAU-NACHVERSAND'}];
+      result={status:'sent',count};
+      break;
+    }
     case 'editorial_approve_newsletter':
     case 'editorial_send_newsletter_now': {
       const manual=body.action==='editorial_send_newsletter_now';
@@ -372,7 +413,7 @@ export async function editorialPreviewApi(method = "GET", body = {}, query = {})
       issue.newsletter_delivery={id,issue_version:issue.version,status:'scheduled',audience:'subscribers',send_mode:manual?'immediate':'scheduled',scheduled_at:now,recipient:target.recipient,additional_recipients:target.additional_recipients,approved_at:now};
       newsletterPreviewEvent(issue,'Lokale Vorschau · keine E-Mail versendet.');
       issue.newsletter_delivery.status='processing';newsletterPreviewEvent(issue);
-      Object.assign(issue.newsletter_delivery,{status:'sent',sent_at:now,provider_id:'VORSCHAU-'+id});
+      Object.assign(issue.newsletter_delivery,{status:'sent',sent_at:now,provider_id:'VORSCHAU-'+id,subject:issue.newsletter_settings?.subject||issue.title});
       newsletterPreviewEvent(issue,'Lokale Vorschau · keine E-Mail versendet.');
       issue.published_version=issue.version;issue.published_at=now;
       const frozen={...editorialPublicSnapshot(issue,state.articles.filter(a=>a.issue_id===issue.id),teams),brand:issue.brand_settings,demo:true,published_at:now};

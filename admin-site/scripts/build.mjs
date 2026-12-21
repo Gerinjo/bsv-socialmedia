@@ -1,9 +1,9 @@
 import '../../scripts/build-stadium-reader.mjs';
-import { christmasHeaderPng, lightHeaderPng } from './build-suite-brand.mjs';
+import { christmasHeaderPng, lightHeaderPng, legacyLightHeaderPng } from './build-suite-brand.mjs';
 import { renderNewsletterUnsubscribePage, NEWSLETTER_UNSUBSCRIBE_LINK } from '../../src/newsletter-unsubscribe.mjs';
 import { editorialCanDeleteArticle } from '../../src/editorial.mjs';
 import {BRAND_THEME_VERSIONS} from '../../src/brand-theme-versions.mjs';
-import {BSV_CHRISTMAS_HEADER,BSV_LIGHT_HEADER} from '../../src/christmas-header.mjs';
+import {BSV_CHRISTMAS_HEADER,BSV_LIGHT_HEADER,BSV_LIGHT_HEADER_V1_IMAGE} from '../../src/christmas-header.mjs';
 import { cashbookManifest, cashbookOfflineHtml } from '../../src/cashbook-pwa.mjs';
 const { renderEditorialMagazine } = await import('../../src/stadium-reader.mjs');
 const { stadiumReaderAssets } = await import('../../src/stadium-reader-assets.mjs');
@@ -40,8 +40,8 @@ for (const name of await readdir(resolve(adminDir,'assets/newsletter-banners')))
   if (name.endsWith('.jpg')) brandAssets['/brand/banners/'+name]={type:'image/jpeg',base64:true,body:(await readFile(resolve(adminDir,'assets/newsletter-banners',name))).toString('base64')};
 }
 for(const key of Object.keys(BRAND_THEME_VERSIONS))for(const version of Array.from({length:BRAND_THEME_VERSIONS[key]},(_,index)=>index+1))brandAssets[`/brand/themes/${key}-v${version}.png`]={type:'image/png',base64:true,body:(await readFile(resolve(adminDir,`assets/brand-themes/${key}-v${version}.png`))).toString('base64')};
-for (const [header,png] of [[BSV_CHRISTMAS_HEADER,christmasHeaderPng],[BSV_LIGHT_HEADER,lightHeaderPng]]) {
-  brandAssets[new URL(header.image).pathname] = {type:'image/png',base64:true,body:png.toString('base64')};
+for (const [image,png] of [[BSV_CHRISTMAS_HEADER.image,christmasHeaderPng],[BSV_LIGHT_HEADER_V1_IMAGE,legacyLightHeaderPng],[BSV_LIGHT_HEADER.image,lightHeaderPng]]) {
+  brandAssets[new URL(image).pathname] = {type:'image/png',base64:true,body:png.toString('base64')};
 }
 const cashbookAssets = {
   ...brandAssets,

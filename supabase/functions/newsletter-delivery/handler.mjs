@@ -3,7 +3,7 @@ import {NEWSLETTER_UNSUBSCRIBE_LINK} from '../../../src/newsletter-unsubscribe.m
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-async function resend(fetcher,key,path,body,idempotencyKey) {
+export async function resend(fetcher,key,path,body,idempotencyKey) {
  const headers={authorization:`Bearer ${key}`,'content-type':'application/json'};
  if(idempotencyKey)headers['idempotency-key']=idempotencyKey;
  for(let attempt=0;;attempt++){

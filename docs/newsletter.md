@@ -121,7 +121,9 @@ Der Erscheinungsmonat kommt aus der Versandplanung in **Vorschau & Versandfreiga
 
 **Newsletter-Angaben speichern** sichert die Felder gemeinsam. Ein Versionskonflikt überschreibt keine neuere Änderung. Ungespeicherte Angaben verhindern den Wechsel zur Vorschau, zum Export oder zu einer anderen Ausgabe; **Änderungen verwerfen** lädt den gespeicherten Stand. Nach einer tatsächlichen Änderung ist vor dem Export eine neue Vorschau erforderlich.
 
-Das E-Mail-Layout nutzt 100 Prozent der verfügbaren Breite bis maximal 960 Pixeln. Auf schmalen Bildschirmen reduzieren sich die Außenabstände, die Terminkacheln stehen untereinander. Der Header behält den gelben Abschluss. Die Outlook-Tabellenbegrenzung und der VML-Header verwenden ebenfalls 960 Pixel. Die übernommene September-Vorlage und das Versandarchiv bleiben unverändert.
+Das E-Mail-Layout nutzt 100 Prozent der verfügbaren Breite bis maximal 960 Pixeln. Auf schmalen Bildschirmen reduzieren sich die Außenabstände, die Terminkacheln stehen untereinander. Die Abschlusslinie des Headers folgt dem gewählten Motiv und Farbschema. Die Outlook-Tabellenbegrenzung und der VML-Header verwenden ebenfalls 960 Pixel. Die übernommene September-Vorlage und das Versandarchiv bleiben unverändert.
+
+Mit **E-Mail-Header → Header vorab ansehen** lässt sich bei **BSV · Weiß & Dunkelgrün** die [helle und dunkle Ansicht vergleichen](../previews/nordstern-post-hell-dunkel.png). **Darstellung simulieren** verändert nur die Vorschau. Die Schrift und der Hintergrund wechseln gemeinsam die Farbe. Mail-Apps können eigene Farbkorrekturen vornehmen. Die Vorschau zeigt die vorgesehenen Farben im Browser.
 
 ## Sponsoren
 
@@ -137,7 +139,7 @@ Die drei HTML-Kommentarmarker und Textüberschriften der Vorlage müssen erhalte
 
 Suite-Ausgaben laden bei ihrer ersten Vorschau die aktuell freigegebenen, aktiven und zum Erscheinungstag vertraglich gültigen Partner aus der Sponsorenverwaltung. Nach jeweils zwei Artikeln – eigene und importierte zusammengezählt – erscheint ein Block mit vier unterschiedlichen Partnern. Enthält das Artikelpaar einen Jugendbeitrag (Jugendrubrik, Jugendabteilung oder Jugendmannschaft), werden vier Jugendpartner verwendet. Ein einzelner Jugendartikel am Ende erhält ebenfalls einen Jugendblock. Sonst kommt der allgemeine Pool ohne reine Stadionheftpartner zum Einsatz.
 
-Der Newsletter nutzt denselben organischen grün-gelben Header-Hintergrund wie die übrigen System-E-Mails, einschließlich Outlook-VML-Hintergrund. Der Header wird nicht durch eine zusätzliche Farbschicht oder die Ausgabenpalette überdeckt; Text und Wappen behalten die passenden hellen Vordergrundfarben. Das Wappen steht oben rechts, Text und Wappen mit 28 px Außenabstand (mobil 20 px). Körper und Fußbereich verwenden weiterhin die gespeicherte Ausgabenpalette.
+Das Standardmotiv nutzt den grün-gelben Hintergrund der System-E-Mails mit VML-Unterstützung für Outlook. Die Varianten für Weihnachten und für Weiß & Dunkelgrün sind unter [Saisonale Gestaltung](seasonal-brand.md) beschrieben. Das Wappen steht oben rechts, Text und Wappen mit 28 px Außenabstand (mobil 20 px). Körper und Fußbereich verwenden weiterhin die gespeicherte Ausgabenpalette.
 
 Die vier Partner eines Blocks stehen nebeneinander in einer Zeile. Der weiße Hintergrund reicht ohne farbigen Seitenstreifen über die gesamte Newsletterbreite; das gilt auch für den Sponsorenfußbereich. Eine dezente durchgehende Linie unter den eingefügten Sponsorenblöcken trennt den nächsten Inhaltsabschnitt ab. Vorschau, Versand-HTML und vollständige Lesefassung verwenden dieselbe Darstellung.
 

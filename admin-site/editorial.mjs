@@ -140,7 +140,19 @@ export function createEditorialWorkspace(
     <dialog id="edEventDialog" aria-labelledby="edEventHeading"><div class="dialog-header"><h2 id="edEventHeading">Veranstaltung ins Heft aufnehmen</h2><button class="ghost" id="edEventClose" type="button" aria-label="Schließen">✕</button></div><form id="edEventForm" class="fields"><label class="wide">Termin auswählen<select id="edEventSource"><option value="">Eigene Veranstaltung</option></select></label><label class="wide">Titel<input name="title" maxlength="180" required></label><label>Datum<input type="date" name="date" required></label><label>Bis einschließlich (optional)<input type="date" name="end_date"></label><label>Uhrzeit<input type="time" name="time"></label><label>Kategorie<select name="category"><option value="auto">Automatisch einordnen</option><option value="club">Vereinsveranstaltung</option><option value="flea">Flohmarkt</option><option value="sport">Sportevent</option></select></label><label class="wide">Ort<input name="location" maxlength="200"></label><label class="wide">Beschreibung im Heft<textarea name="description" required maxlength="30000" rows="6"></textarea></label><p class="small wide">Der Termin erscheint als eigener Beitrag im Heft und lässt sich in der Titelblatt-Karte für das Cover auswählen. Bitte bei wiederkehrenden Stories das gewünschte Veranstaltungsdatum prüfen. Der Beitrag muss anschließend freigegeben werden.</p><div class="toolbar wide"><button type="submit">Veranstaltung aufnehmen</button><span id="edEventMessage" role="status"></span></div></form></dialog>
     <dialog id="edNewsletterSourceDialog" aria-labelledby="edNewsletterSourceHeading"><div class="dialog-header"><h2 id="edNewsletterSourceHeading">Aus dem Stadionheft übernehmen</h2><button type="button" class="ghost" id="edNewsletterSourceClose" aria-label="Schließen">✕</button></div><form id="edNewsletterSourceForm"><label>Veröffentlichtes Stadionheft<select id="edNewsletterSourceIssue"></select></label><p class="small">Wähle die Artikel für deinen Newsletter. Die Vorschau unten zeigt die gekürzten Texte. Gekürzte Texte erhalten einen Link zur vollständigen Newsletter-Ausgabe.</p><p id="edNewsletterSourceInfo" class="small"></p><button type="button" class="ghost" id="edNewsletterSourceLatest" hidden>Aktuelle Heftfassung laden</button><div id="edNewsletterSourceArticles" class="ed-newsletter-source-list"></div><p id="edNewsletterSourceCount" class="small" aria-live="polite"></p><p id="edNewsletterSourceMessage" role="status"></p><div class="toolbar"><button id="edNewsletterSourceSave" type="submit">Artikelauswahl speichern</button></div></form></dialog>
     <dialog id="edNewsletterProtocolDialog" aria-labelledby="edNewsletterProtocolHeading"><div class="dialog-header"><h2 id="edNewsletterProtocolHeading">Versandprotokoll</h2><button type="button" class="ghost" id="edNewsletterProtocolClose">Schließen</button></div><div id="edNewsletterProtocolContent" role="status"></div></dialog>
-    <dialog id="edNewsletterHeaderDialog" aria-labelledby="edNewsletterHeaderPreviewHeading"><div class="dialog-header"><h2 id="edNewsletterHeaderPreviewHeading">Header-Vorschau</h2><button type="button" class="ghost" id="edNewsletterHeaderClose">Schließen</button></div><iframe id="edNewsletterHeaderFrame" title="Angepasster E-Mail-Header" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe></dialog>
+    <dialog id="edNewsletterHeaderDialog" aria-labelledby="edNewsletterHeaderPreviewHeading"><div class="dialog-header"><h2 id="edNewsletterHeaderPreviewHeading">Header-Vorschau</h2><button type="button" class="ghost" id="edNewsletterHeaderClose">Schließen</button></div><div id="edHeaderContrast" hidden>
+      <label>Darstellung simulieren<select id="edHeaderScheme"><option value="auto">Wie auf diesem Gerät</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></label>
+      <p class="small">Die Farben können je nach Mail-App abweichen.</p>
+    </div><iframe id="edNewsletterHeaderFrame" title="Angepasster E-Mail-Header" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe></dialog>
+    <dialog id="edFollowupDialog" aria-labelledby="edFollowupHeading">
+      <div class="dialog-header"><h2 id="edFollowupHeading">An neue Abonnenten senden</h2><button type="button" class="ghost" id="edFollowupClose">Schließen</button></div>
+      <div id="edFollowupSummary"></div>
+      <p id="edFollowupMessage" role="status"></p>
+      <form id="edFollowupForm" hidden>
+        <label>Zur Bestätigung NACHSENDEN eingeben<input name="confirmation" autocomplete="off" spellcheck="false" pattern="NACHSENDEN" required></label>
+        <button type="submit" class="primary-action">Jetzt nachsenden</button>
+      </form>
+    </dialog>
     <dialog id="edNewsletterSendDialog" aria-labelledby="edNewsletterSendHeading"><div class="dialog-header"><h2 id="edNewsletterSendHeading">Newsletter jetzt versenden</h2><button type="button" class="ghost" id="edNewsletterSendClose">Schließen</button></div><form id="edNewsletterSendForm"><div id="edNewsletterSendSummary"></div><p>Damit versendest du sofort an alle aktiven Abonnenten und die Redaktion. Ein geplanter Versand wird vorgezogen.</p><label>Zur Bestätigung VERSENDEN eingeben<input name="confirmation" autocomplete="off" spellcheck="false" pattern="VERSENDEN" required></label><p id="edNewsletterSendMessage" role="status" aria-live="polite"></p><button type="submit" class="primary-action">VERSENDEN</button></form></dialog>
     <dialog id="edNewsletterReleaseDialog" aria-labelledby="edNewsletterReleaseHeading"><div class="dialog-header"><h2 id="edNewsletterReleaseHeading">Newsletter freigeben</h2><button type="button" class="ghost" id="edNewsletterReleaseClose">Schließen</button></div><form id="edNewsletterReleaseForm"><div id="edNewsletterReleaseSummary"></div><p>Nach der Freigabe geht der Newsletter zum Termin an alle aktiven Abonnenten und die Redaktion. Ist der Termin bereits vorbei, hast du 15 Sekunden Zeit, den Versand abzubrechen.</p><label>Zur Bestätigung FREIGABE eingeben<input name="confirmation" autocomplete="off" spellcheck="false" pattern="FREIGABE" required></label><p id="edNewsletterReleaseMessage" role="status" aria-live="polite"></p><button type="submit" class="primary-action">Versand freigeben</button></form></dialog>
     <dialog id="edCountdownDialog" aria-labelledby="edCountdownHeading" aria-describedby="edCountdownHint">
@@ -436,11 +448,14 @@ export function createEditorialWorkspace(
     const ids=event.provider_id?.split(',') || [];
     return newsletterRecipientList(event).map((address,index)=>esc(address)+(ids[index]?`<br>Resend-ID: ${esc(ids[index])}`:'')).join('<br>');
   }
+  function canFollowUp(delivery) {
+    return delivery?.status==='sent' && delivery.audience==='subscribers';
+  }
   function newsletterPublicationCard(release, progress) {
     const delivery=selected.newsletter_delivery;
     const approved=delivery&&['scheduled','processing','retry','sent','needs_review'].includes(delivery.status);
     const pending=[release.pending ? release.pending+' Beiträge warten auf Freigabe.' : '', release.automaticPending ? release.automaticPending+' Sportübersichten benötigen einen Datenabruf.' : '', !release.reviewed ? 'Bitte die aktuelle E-Mail-Vorschau prüfen.' : ''].filter(Boolean).join(' ');
-    return `<section class="ed-context-card" id="edPublicationCard"><h4>Vorschau & Versandfreigabe</h4>${progress}<div class="ed-release" role="status"><strong>${esc(newsletterDeliveryLabel(selected))}</strong>${pending ? `<p>${esc(pending)}</p>` : !approved && release.ready ? '<p>Alle Beiträge sind bereit zur Versandfreigabe.</p>' : ''}${newsletterRecipientsHtml()}${delivery?.last_error?`<p>${esc(delivery.last_error)}</p>`:''}${delivery?.sent_at?`<p>Übergabe an Resend: ${new Date(delivery.sent_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})}</p>`:''}</div><div class="ed-timeline ed-timeline-calendar"><span><small>Redaktionsstart</small>${dateLabel(selected.starts_on)}</span><span><small>Redaktionsschluss</small>${dateLabel(selected.closes_on)}</span><span class="ed-send-date"><small>Versandtermin</small>${dateLabel(selected.publishes_on)} · ${esc((selected.newsletter_send_time||'18:00').slice(0,5))} Uhr (Europe/Berlin)</span><button type="button" class="ghost ed-calendar-trigger" id="edOpenCalendar" aria-label="Newsletter-Kalender öffnen" title="Kalender öffnen" aria-haspopup="dialog" aria-controls="edCalendarDialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2M8 18h2"/></svg></button></div><div class="toolbar ed-newsletter-actions ed-card-actions"><button class="ghost" id="edEditIssue">Planung bearbeiten</button><button id="edPreviewIssue" class="secondary">E-Mail vorab ansehen</button><button class="ghost" id="edRefreshNewsletterLog">Versandprotokoll</button>${delivery?.status==='scheduled'?'<button class="ghost" id="edCancelNewsletter">Freigabe zurücknehmen</button>':''}<div class="ed-newsletter-send-actions"><button class="primary-action" id="edReleaseNewsletter" ${release.ready&&release.reviewed&&!approved?'':'disabled'}>Zum Versand freigeben</button><button class="primary-action" id="edSendNewsletterNow" ${release.ready&&release.reviewed&&(!approved||delivery?.status==='scheduled')?'':'disabled'}>VERSENDEN</button></div></div><p class="small">Erst die ausdrückliche Versandfreigabe plant die Übergabe an Resend. Änderungen vor dem Versand erfordern eine aktuelle Vorschau und eine neue Freigabe. Bei einem vergangenen Termin startet nach der Freigabe ein Countdown von 15 Sekunden.</p></section>`;
+    return `<section class="ed-context-card" id="edPublicationCard"><h4>Vorschau & Versandfreigabe</h4>${progress}<div class="ed-release" role="status"><strong>${esc(newsletterDeliveryLabel(selected))}</strong>${pending ? `<p>${esc(pending)}</p>` : !approved && release.ready ? '<p>Alle Beiträge sind bereit zur Versandfreigabe.</p>' : ''}${newsletterRecipientsHtml()}${delivery?.last_error?`<p>${esc(delivery.last_error)}</p>`:''}${delivery?.sent_at?`<p>Übergabe an Resend: ${new Date(delivery.sent_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})}</p>`:''}</div><div class="ed-timeline ed-timeline-calendar"><span><small>Redaktionsstart</small>${dateLabel(selected.starts_on)}</span><span><small>Redaktionsschluss</small>${dateLabel(selected.closes_on)}</span><span class="ed-send-date"><small>Versandtermin</small>${dateLabel(selected.publishes_on)} · ${esc((selected.newsletter_send_time||'18:00').slice(0,5))} Uhr (Europe/Berlin)</span><button type="button" class="ghost ed-calendar-trigger" id="edOpenCalendar" aria-label="Newsletter-Kalender öffnen" title="Kalender öffnen" aria-haspopup="dialog" aria-controls="edCalendarDialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2M8 18h2"/></svg></button></div><div class="toolbar ed-newsletter-actions ed-card-actions"><button class="ghost" id="edEditIssue">Planung bearbeiten</button><button id="edPreviewIssue" class="secondary">E-Mail vorab ansehen</button><button class="ghost" id="edRefreshNewsletterLog">Versandprotokoll</button>${delivery?.status==='scheduled'?'<button class="ghost" id="edCancelNewsletter">Freigabe zurücknehmen</button>':''}<div class="ed-newsletter-send-actions">${canFollowUp(delivery)?'<button class="primary-action" id="edFollowup" aria-haspopup="dialog">An neue Abonnenten senden</button>':`<button class="primary-action" id="edReleaseNewsletter" ${release.ready&&release.reviewed&&!approved?'':'disabled'}>Zum Versand freigeben</button><button class="primary-action" id="edSendNewsletterNow" ${release.ready&&release.reviewed&&(!approved||delivery?.status==='scheduled')?'':'disabled'}>VERSENDEN</button>`}</div></div><p class="small">${canFollowUp(delivery)?'Vor dem Nachversand siehst du die Zahl der neuen Empfänger. Der Inhalt der freigegebenen E-Mail bleibt erhalten.':'Erst die ausdrückliche Versandfreigabe plant die Übergabe an Resend. Änderungen vor dem Versand erfordern eine aktuelle Vorschau und eine neue Freigabe. Bei einem vergangenen Termin startet nach der Freigabe ein Countdown von 15 Sekunden.'}</p></section>`;
   }
   function newsletterArticleTable(addActions) {
     const entries=newsletterLayout({...selected,articles},{full:true,includeHidden:true,includeStadium:false}).filter(item=>item.type==='article');
@@ -653,9 +668,57 @@ export function createEditorialWorkspace(
     });
   }
 
+  const newsletterTime = date => new Date(date).toLocaleString('de-DE',{timeZone:'Europe/Berlin'});
   function newsletterProtocol(issue=selected) {
-    const events=[...(issue.newsletter_log||[])].reverse().sort((a,b)=>b.created_at.localeCompare(a.created_at));
-    return `<section class="ed-context-card" aria-labelledby="edNewsletterLogHeading"><h4 id="edNewsletterLogHeading">${esc(issue.title || 'Newsletter')}</h4>${events.length?`<ol class="ed-newsletter-log">${events.map(event=>`<li><strong>${event.audience==='subscribers'?'':'Früherer Testversand · '}${esc(newsletterDeliveryEventLabel(event))}</strong><p>${esc(new Date(event.created_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'}))} Uhr · Fassung ${Number(event.issue_version)} · ${event.send_mode==='immediate'?'Sofortversand':'Terminversand'}<br>${newsletterLogRecipients(event)}${event.detail?`<br>${esc(event.detail)}`:''}</p></li>`).join('')}</ol>`:'<p class="small">Noch kein Versand protokolliert. Nach dem Versand erscheinen hier Zeitpunkt, Empfänger und Versandstatus.</p>'}<p class="small">„An Resend übergeben“ bestätigt die Annahme der E-Mail durch Resend.</p></section>`;
+    const delivery=issue.newsletter_delivery;
+    const entries=[...(issue.newsletter_log||[])].reverse().map(event=>({
+      date:event.created_at,
+      label:(event.audience==='subscribers'?'':'Früherer Testversand · ')+newsletterDeliveryEventLabel(event),
+      version:event.issue_version,
+      info:(event.send_mode==='immediate'?'Sofortversand':'Terminversand')+'<br>'+newsletterLogRecipients(event)+(event.detail?`<br>${esc(event.detail)}`:''),
+    }));
+    const labels={preparing:'Vorbereitung läuft',processing:'Übergabe läuft',sent:'An Resend übergeben',cancelled:'Vor dem Versand abgebrochen',needs_review:'Versandstatus bitte prüfen'};
+    for (const item of delivery?.followups || []) entries.push({
+      date:item.sent_at || item.created_at,
+      label:'Nachversand · '+labels[item.status],
+      version:delivery.issue_version,
+      info:Number(item.subscriber_count)+(item.subscriber_count===1?' neuer Abonnent':' neue Abonnenten')+(item.broadcast_id?`<br>Resend-ID: ${esc(item.broadcast_id)}`:''),
+    });
+    entries.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+    const lookup=canFollowUp(delivery)?`<form id="edRecipientForm">
+      <div class="toolbar"><label>Einzelne E-Mail-Adresse prüfen<input type="email" name="address" autocomplete="off" required maxlength="254"></label>
+      <button type="submit" class="secondary">Versand prüfen</button></div>
+      <p class="small" role="status">Die Versanddaten von Resend können bis zu 15 Minuten verzögert sein.</p>
+    </form>`:'';
+    return `<section class="ed-context-card" aria-labelledby="edNewsletterLogHeading"><h4 id="edNewsletterLogHeading">${esc(issue.title || 'Newsletter')}</h4>${lookup}
+      ${entries.length?`<ol class="ed-newsletter-log">${entries.map(entry=>`<li><strong>${esc(entry.label)}</strong><p>${esc(newsletterTime(entry.date))} Uhr · Fassung ${Number(entry.version)} · ${entry.info}</p></li>`).join('')}</ol>`:'<p class="small">Noch kein Versand protokolliert. Nach dem Versand erscheinen hier Zeitpunkt, Empfänger und Versandstatus.</p>'}
+      <p class="small">„An Resend übergeben“ bestätigt die Annahme der E-Mail durch Resend. Die Zustellung im Posteingang bleibt offen.</p></section>`;
+  }
+  function wireRecipientLookup(issue) {
+    const form=$('#edRecipientForm');
+    if (!form) return;
+    const message=form.querySelector('[role=status]');
+    const labels={
+      sent:'Resend hat diese Adresse beim Erstversand angeschrieben.',
+      followup:'Resend hat diese Adresse beim Nachversand angeschrieben.',
+      copy:'Die Suite hat eine Redaktionskopie an Resend übergeben.',
+      accepted:'Nachversand an Resend übergeben. Die Versandbestätigung für diese Adresse steht noch aus.',
+      pending:'Der Nachversand läuft oder der Versandstatus ist ungeklärt.',
+      unknown:'Für diese Adresse ist kein Versand nachweisbar.',
+    };
+    form.oninput=()=>{message.textContent='';};
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const input=form.elements.address, button=form.querySelector('button');
+      if (button.disabled) return;
+      input.disabled=button.disabled=true;
+      message.textContent='Versand wird geprüft …';
+      try {
+        const result=await call('newsletter_recipient',{issueId:issue.id,version:issue.version,address:input.value});
+        message.textContent=labels[result.status] || 'Versandstatus unbekannt.';
+      } catch(error) {message.textContent=error.message;}
+      finally {input.disabled=button.disabled=false;}
+    };
   }
 
   async function populateStadiumChoices(select, value = '', fresh = false) {
@@ -712,12 +775,26 @@ export function createEditorialWorkspace(
       form.querySelector('[data-newsletter-discard]').onclick=async()=>{if(busy)return;coverDirty=false;newsletterDirtyForm=null;try{await refresh();}catch(error){show(error.message,true);}};
     }
     $('#edPreviewNewsletterHeader').onclick=()=>{
-      try{const form=$('#edNewsletterHeaderForm');$('#edNewsletterHeaderFrame').srcdoc=renderNewsletterHeader({...selected,newsletter_settings:readNewsletterSettingsForm(form)},newsletterAssets.template);$('#edNewsletterHeaderDialog').showModal();}
+      try {
+        const brand=selected.brand_settings || {color_scheme:defaultTeamColors,theme_key:defaultBrandTheme};
+        const newsletter_settings=readNewsletterSettingsForm($('#edNewsletterHeaderForm'));
+        const html=renderNewsletterHeader({...selected,brand,newsletter_settings},newsletterAssets.template);
+        const selector=$('#edHeaderScheme'),frame=$('#edNewsletterHeaderFrame');
+        $('#edHeaderContrast').hidden=!html.includes('class="newsletter-light-header"');
+        selector.value='auto';
+        selector.onchange=()=>{
+          // Emulate just the header query inside the private preview.
+          frame.srcdoc=selector.value==='auto'?html:html.replace('@media (prefers-color-scheme: dark)',selector.value==='dark'?'@media all':'@media not all');
+        };
+        selector.onchange();
+        $('#edNewsletterHeaderDialog').showModal();
+      }
       catch(error){$('#edNewsletterHeaderMessage').textContent=error.message;}
     };
   }
   $('#edCalendarClose').onclick=()=>$('#edCalendarDialog').close();
   $('#edNewsletterProtocolClose').onclick=()=>$('#edNewsletterProtocolDialog').close();
+  $('#edNewsletterProtocolDialog').onclose=()=>$('#edNewsletterProtocolContent').replaceChildren();
   $('#edNewsletterHeaderClose').onclick=()=>$('#edNewsletterHeaderDialog').close();
   let newsletterPreviewReader = null;
   async function newsletterMail(snapshot, preview = true) {
@@ -745,16 +822,23 @@ export function createEditorialWorkspace(
     wireNewsletterSettings();
     $('#edRefreshNewsletterLog').onclick=async()=>{
       const issueId=selected.id;$('#edNewsletterProtocolContent').textContent='Versandprotokoll wird geladen …';$('#edNewsletterProtocolDialog').showModal();
-      try{const result=await call('list');const issue=result.issues.find(issue=>issue.id===issueId);$('#edNewsletterProtocolContent').innerHTML=issue?newsletterProtocol(issue):'<p>Diese Ausgabe ist nicht mehr verfügbar.</p>';}
+      try {
+        const result=await call('list');
+        const issue=result.issues.find(issue=>issue.id===issueId);
+        if (!$('#edNewsletterProtocolDialog').open || selected?.id!==issueId) return;
+        $('#edNewsletterProtocolContent').innerHTML=issue?newsletterProtocol(issue):'<p>Diese Ausgabe ist nicht mehr verfügbar.</p>';
+        if (issue) wireRecipientLookup(issue);
+      }
       catch(error){$('#edNewsletterProtocolContent').textContent=error.message;}
     };
-    $('#edSendNewsletterNow').onclick=()=>{
+    if ($('#edFollowup')) $('#edFollowup').onclick = openFollowup;
+    if ($('#edSendNewsletterNow')) $('#edSendNewsletterNow').onclick=()=>{
       if(busy||!canLeaveCover())return;
       const form=$('#edNewsletterSendForm');form.reset();form.dataset.issueId=selected.id;form.dataset.version=String(selected.version);form.dataset.recipients=JSON.stringify(newsletterTargets());
       $('#edNewsletterSendSummary').innerHTML=`<p><strong>${esc(selected.title)}</strong></p><p>Betreff: ${esc(newsletterDefaults(selected).subject||selected.title)}</p>${newsletterRecipientsHtml()}`;
       $('#edNewsletterSendMessage').textContent='';$('#edNewsletterSendDialog').showModal();form.elements.confirmation.focus();
     };
-    $('#edReleaseNewsletter').onclick = () => {
+    if ($('#edReleaseNewsletter')) $('#edReleaseNewsletter').onclick = () => {
       if(busy||!canLeaveCover())return;
       const form=$('#edNewsletterReleaseForm');form.reset();
       form.dataset.issueId=selected.id;form.dataset.version=String(selected.version);form.dataset.recipients=JSON.stringify(newsletterTargets());
@@ -773,6 +857,50 @@ export function createEditorialWorkspace(
       button.onclick = () => openNewsletterSource(button.dataset.importedArticle);
     }
   }
+  const followupDialog=$('#edFollowupDialog'), followupForm=$('#edFollowupForm');
+  const followupMessage=$('#edFollowupMessage'), followupSummary=$('#edFollowupSummary');
+  let followupSelection=null;
+  async function openFollowup() {
+    if (busy || !canLeaveCover()) return;
+    const request={issueId:selected.id,version:selected.version};
+    followupSelection=request;
+    followupForm.reset();
+    followupForm.hidden=true;
+    followupSummary.textContent=selected.title;
+    followupMessage.textContent='Neue Abonnenten werden mit den bisherigen Empfängern abgeglichen …';
+    followupDialog.showModal();
+    try {
+      const result=await call('preview_newsletter_followup',request);
+      if (followupSelection!==request) return;
+      const {count,token,subject,issueVersion,sentAt,headerAdjusted}=result;
+      followupSummary.innerHTML=`<strong>${esc(subject)}</strong><p class="small">Fassung ${Number(issueVersion)} vom ${esc(newsletterTime(sentAt))} Uhr</p>
+        <p><strong>${count===1?'1 neuer Abonnent':Number(count)+' neue Abonnenten'}</strong></p>
+        <p class="small">Nur seit dem Erstversand neu angelegte, aktive Kontakte. Bisherige Empfänger und die Redaktion bleiben ausgenommen.</p>
+        ${headerAdjusted?'<p class="small">Für den Dark Mode wird die Darstellung des Kopfbereichs angepasst. Texte und Links bleiben unverändert.</p>':''}`;
+      followupMessage.textContent=count?'Du sendest diese Ausgabe sofort an die ausgewählten Empfänger.':'Es gibt keine neuen Empfänger für diese Ausgabe.';
+      if (!count) return;
+      followupSelection={...request,count,token};
+      followupForm.hidden=false;
+      followupForm.elements.confirmation.focus();
+    } catch(error) {if (followupSelection===request) followupMessage.textContent=error.message;}
+  }
+  $('#edFollowupClose').onclick=()=>{if (!busy) followupDialog.close();};
+  followupDialog.oncancel=event=>{if (busy) event.preventDefault();};
+  followupDialog.onclose=()=>{followupSelection=null;};
+  followupForm.onsubmit=async event=>{
+    event.preventDefault();
+    if (busy || !followupSelection?.count || followupForm.elements.confirmation.value!=='NACHSENDEN') return;
+    lock(followupForm,true);
+    followupMessage.textContent='Empfänger werden erneut geprüft und der Nachversand wird vorbereitet …';
+    try {
+      const result=await call('send_newsletter_followup',{...followupSelection,audience:'new_subscribers',confirmation:'NACHSENDEN'});
+      followupDialog.close();
+      show(`Nachversand für ${result.count===1?'einen neuen Abonnenten':result.count+' neue Abonnenten'} an Resend übergeben.`);
+    } catch(error) {
+      followupMessage.textContent=error.message;
+      followupForm.hidden=true;
+    } finally {lock(followupForm,false);}
+  };
   $('#edNewsletterSendClose').onclick=()=>{if(!busy)$('#edNewsletterSendDialog').close();};
   $('#edNewsletterSendDialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
   $('#edNewsletterSendForm').onsubmit=async event=>{

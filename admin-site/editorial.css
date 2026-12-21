@@ -632,7 +632,19 @@ dialog.ed-banner-dialog { width: min(990px, 96vw); max-height: 94dvh; }
 #edCountdown { font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; }
 #edCountdownProgress { width: 100%; height: 10px; accent-color: var(--accent); }
 #edCountdownCancel { width: 100%; min-height: 46px; }
-#edNewsletterSendClose, #edNewsletterReleaseClose { flex: none; white-space: nowrap; }
+#edNewsletterSendClose, #edNewsletterReleaseClose, #edFollowupClose { flex: none; white-space: nowrap; }
+#edFollowupDialog { width: min(520px, calc(100% - 24px)); overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  #edFollowupHeading { font-size: 19px; line-height: 1.25; }
+}
+#edFollowupSummary { border-radius: 12px; background: var(--accent-subtle); padding: 16px; }
+#edFollowupSummary p { margin: 6px 0 0; }
+#edFollowupSummary p strong { display: block; font-size: 22px; color: var(--accent); margin-top: 16px; }
+#edFollowupForm button { margin-top: 14px; width: 100%; }
+#edFollowup { white-space: normal; }
+#edRecipientForm { margin: 16px 0; border-bottom: 1px solid var(--outline); }
+#edRecipientForm .toolbar { align-items: flex-end; }
+#edRecipientForm label { flex: 1 1 240px; min-width: 0; }
 .ed-subscriber-summary[hidden] { display: none; }
 .ed-subscriber-summary { display: flex; align-items: center; gap: 14px; flex: none; margin-left: auto; padding: 12px 14px; border: 1px solid var(--outline); border-radius: 12px; background: white; }
 .ed-subscriber-summary [role=status] { display: flex; gap: 12px; align-items: center; }

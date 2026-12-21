@@ -7,23 +7,24 @@ export const BSV_CHRISTMAS_HEADER = {
   position:'right center',
 };
 
+export const BSV_LIGHT_HEADER_V1_IMAGE = 'https://suite.bsvnordstern.de/brand/headers/light-v1.png';
 export const BSV_LIGHT_HEADER = {
   background:'#ffffff',
   ink:'#26332c',
   muted:'#164f32',
   accent:'#164f32',
-  image:'https://suite.bsvnordstern.de/brand/headers/light-v1.png',
+  image:'https://suite.bsvnordstern.de/brand/headers/light-v2.png',
   position:'right center',
 };
 
 export const BSV_ORGANIC_HEADER_VIEWBOX = '0 0 1440 560';
 
-function organicHeaderShapes(background,[upper,middle,lower],stroke) {
+function organicHeaderShapes(background,[upper,middle,lower],stroke,opacity=['.55','.8','.45']) {
   return `
-  <rect width="1440" height="560" fill="${background}"/>
-  <path d="M0 0H1440V216C1220 336 1118 118 885 137C585 162 390 324 0 179Z" fill="${upper}" opacity=".55"/>
-  <path d="M0 383C262 248 397 365 663 401C947 440 1097 263 1440 344V560H0Z" fill="${middle}" opacity=".8"/>
-  <path d="M0 501C279 575 411 413 722 460C981 499 1188 593 1440 451V560H0Z" fill="${lower}" opacity=".45"/>
+  ${background ? `<rect width="1440" height="560" fill="${background}"/>` : ''}
+  <path d="M0 0H1440V216C1220 336 1118 118 885 137C585 162 390 324 0 179Z" fill="${upper}" opacity="${opacity[0]}"/>
+  <path d="M0 383C262 248 397 365 663 401C947 440 1097 263 1440 344V560H0Z" fill="${middle}" opacity="${opacity[1]}"/>
+  <path d="M0 501C279 575 411 413 722 460C981 499 1188 593 1440 451V560H0Z" fill="${lower}" opacity="${opacity[2]}"/>
   <g fill="none" stroke="${stroke}" stroke-width="2">
     <path d="M-30 190C335 345 589 151 889 132C1113 117 1265 331 1470 196" opacity=".22"/>
     <path d="M-30 499C222 587 432 405 729 453C970 492 1226 586 1470 432" opacity=".34"/>
@@ -38,3 +39,7 @@ export const BSV_CHRISTMAS_SHAPES = organicHeaderShapes(BSV_CHRISTMAS_HEADER.bac
 export const BSV_LIGHT_SHAPES = organicHeaderShapes(BSV_LIGHT_HEADER.background,['#e7e9e8','#f1f2f1','#cfd4d2'],'#87928c');
 export const BSV_CHRISTMAS_HEADER_SVG = organicHeaderSvg(BSV_CHRISTMAS_SHAPES);
 export const BSV_LIGHT_HEADER_SVG = organicHeaderSvg(BSV_LIGHT_SHAPES);
+// The same pale grays over white, without an opaque canvas behind live text.
+export const BSV_LIGHT_EMAIL_OVERLAY_SVG = organicHeaderSvg(
+  organicHeaderShapes(null,['#0f2319','#1f2f1f','#0f281e'],'#87928c',['.055','.05','.09'])
+);

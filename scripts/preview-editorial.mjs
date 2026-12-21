@@ -23,6 +23,8 @@ async function previewHtml() {
       "Die Vorschau muss an den geänderten App-Einstieg angepasst werden.",
     );
   html = html
+    .replaceAll("https://suite.bsvnordstern.de/brand/headers/", "/brand/headers/")
+    .replaceAll("https://bsvnordstern.de/images/verein/wappen/bsv-nordstern.png", "/preview-club-crest.png")
     .replace(
       sdkImport,
       "import { createClient, editorialPreviewApi, suitePreviewLogin } from '/preview-api.mjs';",
@@ -190,7 +192,7 @@ const server = createServer(async (request, response) => {
     if (path === '/preview-referee-receipt.png') {
       response.setHeader('Content-Type','image/png');response.end(await readFile(new URL('admin-site/preview/receipt-example.png',root)));return;
     }
-    if (path.startsWith('/kassenbuch/') || path.startsWith('/brand/themes/') || path.startsWith('/brand/banners/') || path === '/suite-sw.js') {
+    if (path.startsWith('/kassenbuch/') || path.startsWith('/brand/themes/') || path.startsWith('/brand/headers/') || path.startsWith('/brand/banners/') || path === '/suite-sw.js') {
       const assets=JSON.parse(await readFile(new URL('.preview/cashbook-assets.json',root),'utf8'));
       const asset=assets[path];if(asset){response.setHeader('Content-Type',asset.type);response.end(asset.base64?Buffer.from(asset.body,'base64'):asset.body);return;}
     }

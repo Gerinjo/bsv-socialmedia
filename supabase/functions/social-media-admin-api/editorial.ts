@@ -1,6 +1,7 @@
 import { editorialFormat } from '../../../src/editorial-format.mjs';
 import {loadSuiteCalendar,resolveClubEvent,refreshClubEventArticles,hasClubEventReference} from '../_shared/club-events.mjs';
 import {handleNewsletterDelivery} from './newsletter-delivery.ts';
+import {handleNewsletterFollowup} from './newsletter-followup.ts';
 import {loadNewsletterStadiumCover,loadNewsletterStadiumArchive} from '../_shared/newsletter-stadium.ts';
 import { prepareEditorialTeamPhoto, resolveEditorialTeamPhoto, loadEditorialTeamPhotos } from '../_shared/editorial-team-photo.ts';
 import { prepareEditorialGalleries, saveBannerUploads, withArticleGalleries, withBannerPreviews, withNewsletterGalleryImages } from '../_shared/editorial-galleries.ts';
@@ -70,6 +71,10 @@ async function loadNewsletterSource(db: any, sourceIssueId: unknown, sourceVersi
 
 export async function handleEditorial(db: any, userId: string, body: any, {loadStadiumCover=(stadiumIssue='')=>loadNewsletterStadiumCover(db,stadiumIssue),loadStadiumArchive=()=>loadNewsletterStadiumArchive(db),allowedKinds=['stadium','newsletter']}={}) {
   const action = body.action;
+  if (['editorial_newsletter_recipient','editorial_preview_newsletter_followup','editorial_send_newsletter_followup'].includes(action)) {
+    if (!allowedKinds.includes('newsletter')) fail('Keine Berechtigung für Newsletter.');
+    return handleNewsletterFollowup(db,userId,body);
+  }
   if (action === 'editorial_newsletter_subscribers') {
     if (!allowedKinds.includes('newsletter')) fail('Keine Berechtigung für Newsletter.');
     return await newsletterSubscribers();
@@ -108,7 +113,7 @@ export async function handleEditorial(db: any, userId: string, body: any, {loadS
       row(
         db
           .from("editorial_issues")
-          .select("*,newsletter_delivery:editorial_newsletter_deliveries(id,audience,subscriber_count,issue_version,status,scheduled_at,recipient,additional_recipients,approved_at,sent_at,provider_id,last_error,send_mode),newsletter_log:editorial_newsletter_delivery_events(id,audience,subscriber_count,delivery_id,issue_version,status,send_mode,recipient,additional_recipients,attempts,provider_id,detail,created_at)")
+          .select("*,newsletter_delivery:editorial_newsletter_deliveries(id,audience,subscriber_count,issue_version,status,scheduled_at,recipient,additional_recipients,approved_at,sent_at,provider_id,last_error,send_mode,followups:editorial_newsletter_followups(id,status,subscriber_count,broadcast_id,created_at,sent_at)),newsletter_log:editorial_newsletter_delivery_events(id,audience,subscriber_count,delivery_id,issue_version,status,send_mode,recipient,additional_recipients,attempts,provider_id,detail,created_at)")
           .in("kind",allowedKinds).order("publishes_on", { ascending: false }),
       ),
       row(
