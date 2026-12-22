@@ -1,4 +1,5 @@
 import { unsubscribeConfirmationEmail } from '../../../src/newsletter-unsubscribe.mjs';
+import { brandClubEmail } from '../../../src/club-email-brand.mjs';
 export const NORDSTERN_SEGMENT_ID = '76a53fca-4c76-40a7-8c56-404806f88364';
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const response = (status, state) => Response.json({status:state},{status,headers:{'cache-control':'no-store'}});
@@ -8,7 +9,7 @@ const checked = async query => {
   return result.data;
 };
 
-export function createUnsubscribeWebhook({ db, verify, config, fetcher = fetch, sleep = ms => new Promise(resolve=>setTimeout(resolve,ms)) }) {
+export function createUnsubscribeWebhook({ db, verify, config, fetcher = fetch, brandEmail = brandClubEmail, sleep = ms => new Promise(resolve=>setTimeout(resolve,ms)) }) {
   async function resend(method,path,body,key) {
     for(let attempt=0;attempt<3;attempt++) {
       const result = await fetcher(`https://api.resend.com${path}`,{
@@ -75,10 +76,11 @@ export function createUnsubscribeWebhook({ db, verify, config, fetcher = fetch, 
         return response(200,'skipped');
       }
       if (typeof contact.email !== 'string' || contact.email.length>254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.email)) throw new Error('invalid_contact');
-      const mail = unsubscribeConfirmationEmail();
+      const idempotencyKey = `nordstern-unsubscribe/${job.notification_id}`;
+      const mail = await brandEmail(unsubscribeConfirmationEmail(), { idempotencyKey });
       const sent = await resend('POST','/emails',{
         from:config.from,to:[contact.email],...mail,
-      },`nordstern-unsubscribe/${job.notification_id}`);
+      },idempotencyKey);
       if (!sent?.id) throw new Error('provider_unavailable');
       const saved = await checked(db.rpc('finish_newsletter_unsubscribe_receipt',{
         p_contact_id:data.id,p_lease_id:job.lease_id,p_status:'sent',p_provider_id:sent.id,

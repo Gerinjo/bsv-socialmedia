@@ -1,6 +1,6 @@
 import { editorialBlocks, editorialBodyHtml, editorialInline, editorialListText } from './editorial-format.mjs';
 import {BSV_EMAIL_CSS,BSV_EMAIL_HEADER,bsvEmailHeader,buildClubSponsorFooter} from './club-email.mjs';
-import {BSV_CHRISTMAS_HEADER,BSV_LIGHT_HEADER,BSV_LIGHT_HEADER_V1_IMAGE} from './christmas-header.mjs';
+import {BSV_CHRISTMAS_HEADER,BSV_LIGHT_HEADER,adaptLightEmailHeader} from './christmas-header.mjs';
 import {renderNewsletterSports} from './newsletter-sports.mjs';
 import {suiteBrandColors,suiteBrandRibbon,suiteBrandBackgroundText,suiteBrandPalette,suiteBrandTextOn,SUITE_BRAND_DEFAULT} from './suite-brand.mjs';
 import {suiteBrandTheme} from './brand-themes.mjs';
@@ -582,36 +582,8 @@ export function renderEditorialNewsletter(snapshot, template, { preview = true, 
   return { html:neutral ? adaptLightNewsletterHeader(finalHtml) : finalHtml, text: text.join('\n\n'), subject: title, preheader };
 }
 
-// Keep the solid table cell behind the transparent artwork so clients that
-// recolor only HTML can adapt the background along with the live text.
-const lightHeaderDarkStyles = prefix => `
-  ${prefix}.newsletter-light-header { background-color:#102e22 !important; color:#f6faf7 !important; border-bottom-color:#94cda8 !important; }
-  ${prefix}.newsletter-light-header p, ${prefix}.newsletter-light-header h1 { color:#f6faf7 !important; }
-  ${prefix}.newsletter-light-header .newsletter-brand { color:#bde8cc !important; }
-`;
-
-// Also works on the archived v1 markup. Only touch the presentation before
-// the gutter, never the editorial content, the logo, or the rest of the mail.
 export function adaptLightNewsletterHeader(html) {
-  const start='<!--newsletter-header:start--><tr data-bsv-email-header>';
-  const position=html.indexOf(start);
-  if (position<0 || !html.includes('</style>')) return html;
-  const end=html.indexOf('<td class="event-header-gutter"',position);
-  if (end<0 || end-position>2048) return html;
-  const opening=html.slice(position+start.length,end);
-  const image=[BSV_LIGHT_HEADER_V1_IMAGE,BSV_LIGHT_HEADER.image].find(url=>
-    opening.startsWith(`<td bgcolor="#ffffff" background="${url}"`));
-  if (!image) return html;
-  const background=opening.match(/background-image:[^"]+?background-repeat:no-repeat;/)?.[0];
-  const table='<table role="presentation" width="100%" cellspacing="0" cellpadding="0">';
-  if (!background || !opening.includes(table)) return html;
-  const layered=opening.replace(` background="${image}"`,' class="newsletter-light-header"')
-    .replace(background,'')
-    .replace(table,`${table.slice(0,-1)} background="${image}" style="${background}">`)
-    .replaceAll(image,BSV_LIGHT_HEADER.image);
-  const styles=`@media (prefers-color-scheme: dark) {${lightHeaderDarkStyles('')}}
-    ${lightHeaderDarkStyles('[data-ogsc] ')}`;
-  return html.slice(0,position).replace('</style>',styles+'</style>')+start+layered+html.slice(end);
+  return adaptLightEmailHeader(html, '<!--newsletter-header:start--><tr data-bsv-email-header>');
 }
 
 export function renderNewsletterReader(snapshot, template, options = {}) {

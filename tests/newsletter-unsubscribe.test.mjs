@@ -8,7 +8,7 @@ const job={status:'processing',notification_id:'notification-one',lease_id:'leas
 function setup({payload=event,replies=[job,true],responses,verify,config={}}={}) {
   const calls=[],requests=[];
   const db={rpc:async(name,args)=>{calls.push({name,args});const reply=replies.shift();return reply instanceof Error?{error:reply}:{data:reply,error:null};}};
-  const options={db,verify:verify || (()=>structuredClone(payload)),config:{enabled:true,apiKey:'fake-key',from:'BSV <info@example.org>',...config},sleep:async()=>{},fetcher:async(url,options)=>{
+  const options={db,brandEmail:mail=>mail,verify:verify || (()=>structuredClone(payload)),config:{enabled:true,apiKey:'fake-key',from:'BSV <info@example.org>',...config},sleep:async()=>{},fetcher:async(url,options)=>{
     requests.push({url,...options,body:options.body?JSON.parse(options.body):null});
     if(responses)return responses.shift();
     return Response.json(options.method==='POST'?{id:'email-one'}:{id,email:'actual@example.org',unsubscribed:true});
